@@ -1,0 +1,5 @@
+{
+    // Let VS Code's C++ checker use the same settings as the real build (made by CMake).
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/compile_commands.json",
+    "C_Cpp.default.cppStandard": "c++20"
+}

@@ -29,8 +29,11 @@ void UpdateDrawFrame(App& app) {
         app.unsimulatedSeconds -= tickSeconds;
     }
 
+    // How far we are towards the next tick, from 0 to 1, for smooth movement.
+    const auto alpha = static_cast<float>(app.unsimulatedSeconds / tickSeconds);
+
     BeginDrawing();
-    app.renderer.draw(app.sim);
+    app.renderer.draw(app.sim, alpha);
     EndDrawing();
 }
 
@@ -40,7 +43,7 @@ int main() {
     try {
         const ff::Config config;
         // Load the map before opening a window, so a bad map gives a clear error.
-        App app{config, ff::Simulation(ff::loadTextMap(config.mapPath)), ff::Renderer2D{}};
+        App app{config, ff::Simulation(ff::loadTextMap(config.mapPath), config), ff::Renderer2D{}};
 
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
         SetTargetFPS(config.targetFps);

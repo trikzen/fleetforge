@@ -8,8 +8,8 @@ namespace ff {
 // Every setting lives here, so there are no magic numbers in the code.
 struct Config {
     // Simulation
-    std::string mapPath = "maps/small_shop.txt";  // relative to where you run the app
-    std::uint32_t seed = 42;       // not used yet (v0.3, random orders)
+    std::string mapPath = "maps/big_warehouse.txt";  // relative to where you run the app
+    std::uint32_t seed = 42;       // one seed for all randomness: same seed, same run
     int robotCount = 10;           // not used yet (v0.3)
     double ordersPerMinute = 20;   // not used yet (v0.3)
     double ticksPerSecond = 5;     // simulation speed, independent of frame rate

@@ -22,7 +22,7 @@ Color colourOf(Cell cell) {
 
 }  // namespace
 
-void Renderer2D::draw(const Simulation& sim) const {
+void Renderer2D::draw(const Simulation& sim, float alpha) const {
     const Map& map = sim.map();
 
     // Use the biggest square cells that fit the window, then centre the map.
@@ -38,6 +38,27 @@ void Renderer2D::draw(const Simulation& sim) const {
             DrawRectangle(left + x * cellSize, top + y * cellSize, cellSize - gap, cellSize - gap,
                           colourOf(map.at(x, y)));
         }
+    }
+
+    // Centre of a cell in pixels. x and y are floats so robots can sit between cells.
+    const auto centre = [&](float x, float y) {
+        return Vector2{left + (x + 0.5f) * cellSize, top + (y + 0.5f) * cellSize};
+    };
+
+    for (const Agent& agent : sim.agents()) {
+        // The rest of the planned route, as small dots, and the target as an outline.
+        for (std::size_t i = agent.nextStep; i < agent.path.size(); ++i) {
+            const GridPos p = agent.path[i];
+            DrawCircleV(centre(static_cast<float>(p.x), static_cast<float>(p.y)), cellSize * 0.08f,
+                        SKYBLUE);
+        }
+        DrawRectangleLines(left + agent.target.x * cellSize, top + agent.target.y * cellSize,
+                           cellSize - gap, cellSize - gap, BLUE);
+
+        // Interpolation: prev + (curr - prev) * alpha.
+        const float x = agent.previous.x + (agent.current.x - agent.previous.x) * alpha;
+        const float y = agent.previous.y + (agent.current.y - agent.previous.y) * alpha;
+        DrawCircleV(centre(x, y), cellSize * 0.35f, BLUE);
     }
 }
 

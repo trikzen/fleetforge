@@ -19,6 +19,14 @@ Cell Map::at(int x, int y) const { return cells_[index(x, y)]; }
 
 void Map::set(int x, int y, Cell cell) { cells_[index(x, y)] = cell; }
 
+bool Map::isWalkable(GridPos pos) const {
+    if (!contains(pos.x, pos.y)) {
+        return false;
+    }
+    const Cell cell = at(pos.x, pos.y);
+    return cell == Cell::Floor || cell == Cell::DropOff;
+}
+
 // Turns a 2D position into a position in the flat array.
 std::size_t Map::index(int x, int y) const {
     if (!contains(x, y)) {

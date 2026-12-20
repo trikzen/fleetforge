@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <vector>
 
+#include "engine/grid_pos.hpp"
+
 namespace ff {
 
 enum class Cell { Floor, Wall, Shelf, DropOff };
@@ -20,6 +22,9 @@ public:
     // Both throw std::out_of_range if (x, y) is outside the map.
     Cell at(int x, int y) const;
     void set(int x, int y, Cell cell);
+
+    // Can a robot drive onto this cell? False for walls, shelves and cells off the map.
+    bool isWalkable(GridPos pos) const;
 
 private:
     std::size_t index(int x, int y) const;
