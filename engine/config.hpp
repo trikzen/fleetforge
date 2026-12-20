@@ -1,0 +1,24 @@
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace ff {
+
+// Every setting lives here, so there are no magic numbers in the code.
+struct Config {
+    // Simulation
+    std::string mapPath = "maps/small_shop.txt";  // relative to where you run the app
+    std::uint32_t seed = 42;       // not used yet (v0.3, random orders)
+    int robotCount = 10;           // not used yet (v0.3)
+    double ordersPerMinute = 20;   // not used yet (v0.3)
+    double ticksPerSecond = 5;     // simulation speed, independent of frame rate
+
+    // Window
+    int windowWidth = 1000;
+    int windowHeight = 800;
+    int targetFps = 60;
+    double maxFrameSeconds = 0.25; // longest pause the simulation tries to catch up on
+};
+
+}  // namespace ff
