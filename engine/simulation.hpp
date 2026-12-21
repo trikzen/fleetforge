@@ -30,6 +30,24 @@ public:
     void setStrategy(StrategyKind kind);
     const Strategy& strategy() const { return *strategy_; }
 
+    // Live controls. They act at once, between two ticks, and are logged. The same calls at
+    // the same ticks give the same run, so a run with controls can still be replayed.
+    void setOrdersPerMinute(double ordersPerMinute);
+
+    // Adds robots on random free cells, or removes the ones with the highest ids. Stops early
+    // if the map is full. An order held by a removed robot goes back to waiting at its shelf.
+    void setRobotCount(int count);
+
+    // Creates `count` orders at once. Shelves without an order get one first; after that
+    // orders pile up on shelves, so exactly `count` are created on any map.
+    void rushHour(int count);
+
+    // A broken robot stops dead and blocks its cell. Its order goes back to waiting at its
+    // shelf. Repairing makes it idle again.
+    void breakRobot(int id);
+    void repairRobot(int id);
+    void breakRandomRobot();  // does nothing if every robot is already broken
+
     const Map& map() const { return map_; }
     const Scenario& scenario() const { return *scenario_; }
     const EventLog& log() const { return log_; }
@@ -40,6 +58,11 @@ public:
 
 private:
     void spawnOrders();
+    std::vector<GridPos> shelvesWithoutOrder() const;
+    void createOrder(GridPos shelf);
+    std::vector<GridPos> startCells() const;
+    void addRobot(std::vector<GridPos>& freeCells);
+    void releaseOrder(Agent& agent);
     void assignOrders();
     void moveAgents();
     void handleArrival(Agent& agent);
@@ -47,7 +70,9 @@ private:
                 double value = 0);
     bool planRoute(Agent& agent, bool avoidRobots);
     void resolveBlock(Agent& agent, Agent& other, std::vector<bool>& moved);
-    bool stepAside(Agent& agent, GridPos keepClear, std::vector<bool>& moved);
+    bool stepAside(Agent& agent, const Agent& winner, std::vector<bool>& moved);
+    bool randomStep(Agent& agent, std::vector<bool>& moved);
+    bool mustLetPass(const Agent& agent, GridPos next) const;
     static bool hasRightOfWay(const Agent& a, const Agent& b);
     Agent* agentAt(GridPos cell);
 

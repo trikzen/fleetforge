@@ -172,6 +172,21 @@ On the big warehouse there is no gain at any load: every trip ends with a long d
 packing row, so the trip is about the same length whichever free robot takes it. The fleet tops
 out at about 82 orders/min either way.
 
+### Update (v1.1): most of the 39% was traffic jams
+
+The yield rule fixes in entry 3 changed these numbers. Same setup, measured again:
+
+| Map | Orders/min | Nearest: before | Nearest: v1.1 | Auction: before | Auction: v1.1 | Auction's lead now |
+| --- | --- | --- | --- | --- | --- | --- |
+| Small shop | 150 | 7811 | 8996 | 8995 | 8996 | none |
+| Small shop | 300 | 11370 | 15831 | 15826 | 17793 | **+12%** |
+| Big warehouse | 150 | 4931 | 4927 | 4922 | 4918 | none |
+
+Nearest-robot was losing so badly because its robots kept jamming. With better traffic rules it
+gains 39% on its own, and the auction gains 12%. The auction still wins when the shop is
+overloaded, by 12% instead of 39%. The lesson: check that a win comes from the thing being
+tested, not from a bug that hurts the other side more.
+
 ### Next
 
 To make the strategy matter on the big warehouse:
@@ -179,3 +194,84 @@ To make the strategy matter on the big warehouse:
 - Don't leave idle robots on the packing row: send them to park around the warehouse
   (later: near where orders are likely, v1.3 forecasting).
 - Assign several orders at once for the cheapest total (v1.2 "smarter auction").
+
+---
+
+## 3. Robots box each other in, and a doorway freezes the fleet
+
+**Seen in:** v1.1, while testing rush hour and the narrow aisle map. **Fixed:** v1.1, three additions to the yield rule.
+
+![Fleet frozen at the narrow aisle](docs/devlog/doorway-before.gif)
+
+*Narrow aisle, seed 4, 50 orders/min, ticks 40–140, with the v1.0 rules. The last order is delivered at tick 86. After that, robots keep moving in and out of the aisle and nothing gets through.*
+
+### What happens
+
+**Boxed in.** After a rush of 100 orders on the small shop, the free robots stay parked on the
+packing row. The yield rule tells a parked robot to step aside, but its neighbours on both sides
+are parked robots too, so it can't, and the last loaded robots wait forever:
+
+```
+#..2.8.9.#     2, 8 and 9 carry an order and want to go down
+#Piiiiiii#     i = parked; each one is boxed in by its neighbours
+```
+
+**The doorway.** An empty robot and a loaded one meet in the narrow aisle. The empty one backs
+out, as it should. On the next tick, if it has the lower id, it moves first and slips straight
+back into the aisle, ahead of the robot it made room for. This repeats forever.
+
+### Try 1 — shuffle up
+
+If a robot that has to step aside is boxed in, the robots around it move up one cell too, like
+people in a full lift letting someone out. Only robots that would have to give way anyway are
+moved. The search is the same breadth-first search as for routes: the nearest free cell, going
+through robots that can be pushed.
+
+Rush of 100 orders on the small shop, 100 seeds with 5, 10 and 15 robots, runs that never
+finished: **211 of 300 before, 7 of 300 after**.
+
+### Try 2 — a random step when stuck
+
+A robot blocked for 20 ticks takes one random step and plans again. That breaks patterns that
+repeat exactly. The random number comes from the simulation's own generator, so runs still
+replay. The 7 left on the small shop went to **0 of 300**. The narrow aisle still froze in
+nearly every run at 50 orders/min.
+
+### Try 3 — let the robot with right of way go first
+
+Before driving into a free cell, a robot checks if one with right of way is already waiting for
+that cell, and lets it go first. This is what fixed the doorway.
+
+![The same run after the fix](docs/devlog/doorway-after.gif)
+
+*Same map, seed and ticks after the fix: 14 orders delivered by tick 140, and still going (before: 8, and frozen).*
+
+20 seeds with 5, 10, 20 and 30 robots, at 50 and 150 orders/min. "Froze" = fewer than 5
+deliveries in the last 5 of 35 simulated minutes.
+
+| Map | Froze: v1.0 rules | Froze: now | Froze: now, but without the random step |
+| --- | --- | --- | --- |
+| Small shop | 72 of 160 | **5 of 160** | 36 of 160 |
+| Big warehouse | 0 of 160 | 0 of 160 | 0 of 160 |
+| Narrow aisle | 160 of 160 | **0 of 160** | 112 of 160 |
+
+The random step looks like a hack, but the last column shows it is needed.
+
+### What the narrow aisle shows now
+
+More robots don't help once the aisle is full. At 100 orders/min: 5 robots deliver 34 per
+minute, 10 deliver 46, 20 deliver 47 and 30 deliver 48.
+
+### Still open
+
+- The 5 small shop runs that still freeze all have 30 robots on a map with 48 cells to drive on.
+- After a rush of 100 orders, 2 of 80 runs on the small shop and 3 of 80 on the narrow aisle
+  never finished, all with 20 or 30 robots.
+- The real fix is still cooperative A* (v1.2).
+
+### Also found: an order delivered from the shelf
+
+If a broken robot cut off the way to the packing stations, a robot that had just picked up had
+no route. Its old route was still there and looked finished, so the order counted as delivered
+right at the shelf. Now the old route is thrown away first, and the robot waits for a way
+through. `LiveControls.NoDeliveryWhileABrokenRobotCutsOffThePacking` tests it.

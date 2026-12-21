@@ -8,24 +8,50 @@ namespace ff {
 
 enum class StrategyKind { NearestRobot, Auction };
 
+// The looks the app can switch between, in the order of the buttons. To add one, see
+// render/renderer.hpp.
+enum class ThemeKind { Light, Dark };
+constexpr std::array kAllThemes = {ThemeKind::Light, ThemeKind::Dark};
+
+struct MapPreset {
+    std::string name;  // shown in the control panel
+    std::string path;  // relative to where you run the app
+};
+
 // Every setting lives here, so there are no magic numbers in the code.
 struct Config {
     // Simulation
-    std::string mapPath = "maps/big_warehouse.txt";  // relative to where you run the app
     std::uint32_t seed = 42;       // one seed for all randomness: same seed, same run
     int robotCount = 10;
     double ordersPerMinute = 50;   // in simulated minutes
     StrategyKind strategy = StrategyKind::Auction;  // who gets each order; S key switches
     double congestionPenalty = 2;  // auction: extra cost (in steps) per robot met on the route
     int replanAfterBlockedTicks = 3;  // a stuck robot looks for a way round other robots
+    int shakeAfterBlockedTicks = 20;  // stuck this long: take one random step and plan again
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
-    std::array<int, 3> speeds = {1, 5, 20};  // keys 1, 2, 3 pick one of these
+
+    // App: what the control panel offers
+    std::array<MapPreset, 3> maps = {{{"Small shop", "maps/small_shop.txt"},
+                                      {"Big warehouse", "maps/big_warehouse.txt"},
+                                      {"Narrow aisle", "maps/narrow_aisle.txt"}}};
+    int startMap = 1;              // index in maps
+    static constexpr int kMaxSpeed = 0;  // special speed: as many ticks as the computer manages
+    std::array<int, 4> speeds = {1, 5, 20, kMaxSpeed};  // keys 1 to 4 pick one of these
+    int maxSliderSpeed = 50;       // the speed slider goes from 1x to this, then to max speed
+    int maxTicksPerFrame = 100;    // limit for max speed, so the event log can't fill the memory
+    int maxRobots = 30;            // top of the robots slider
+    int maxOrdersPerMinute = 300;  // top of the order rate slider
+    int orderRateStep = 5;         // the order rate slider moves in steps of this
+    int rushHourOrders = 100;
 
     // Window
-    int windowWidth = 1000;
+    int windowWidth = 1120;
     int windowHeight = 800;
+    int panelWidth = 320;          // control panel on the right; the map gets the rest
+    ThemeKind theme = ThemeKind::Light;
     int targetFps = 60;
     double maxFrameSeconds = 0.25; // longest pause the simulation tries to catch up on
+    double maxTickSecondsPerFrame = 0.012;  // time a frame may spend on ticks, so it stays smooth
 };
 
 }  // namespace ff

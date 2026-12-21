@@ -2,14 +2,16 @@
 #include <exception>
 #include <iostream>
 #include <memory>
-#include <string>
+#include <optional>
+#include <vector>
 
+#include "apps/app/control_panel.hpp"
 #include "engine/config.hpp"
 #include "engine/simulation.hpp"
 #include "engine/warehouse_scenario.hpp"
 #include "loaders/text_map_loader.hpp"
 #include "raylib.h"
-#include "render/renderer2d.hpp"
+#include "render/renderer.hpp"
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
@@ -17,66 +19,191 @@
 
 namespace {
 
+ff::Settings startSettings(const ff::Config& config) {
+    ff::Settings settings;
+    settings.robotCount = config.robotCount;
+    settings.ordersPerMinute = config.ordersPerMinute;
+    settings.strategy = config.strategy;
+    settings.mapIndex = config.startMap;
+    settings.theme = config.theme;
+    return settings;
+}
+
+// A fresh run: this map, the current settings, and the config's seed.
+ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
+                              const std::vector<ff::Map>& maps) {
+    config.robotCount = settings.robotCount;
+    config.ordersPerMinute = settings.ordersPerMinute;
+    config.strategy = settings.strategy;
+    return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
+                          std::make_unique<ff::WarehouseScenario>(), config);
+}
+
 // Everything the main loop needs to remember between frames.
 struct App {
+    // Members are built in the order they are declared, so sim can use the ones above it.
+    App(const ff::Config& c, std::vector<ff::Map> loadedMaps)
+        : config(c),
+          maps(std::move(loadedMaps)),
+          settings(startSettings(config)),
+          sim(makeSimulation(config, settings, maps)),
+          renderer(ff::makeRenderer(settings.theme)),
+          panel(config) {}
+
     ff::Config config;
+    std::vector<ff::Map> maps;  // same order as config.maps
+    ff::Settings settings;
     ff::Simulation sim;
-    ff::Renderer2D renderer;
+    std::unique_ptr<ff::Renderer> renderer;
+    ff::ControlPanel panel;
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
-    bool paused = false;
-    int speed = 1;                  // 1x, 5x, 20x...
-    ff::StrategyKind strategy;      // which one is running, so S can switch to the other
 };
 
-// Keyboard: Space pauses and resumes, 1 / 2 / 3 pick a speed from the config,
-// S switches between the nearest-robot and auction strategies.
-void handleInput(App& app) {
+// Space pauses, 1 to 4 pick a speed, S switches strategy, T goes to the next theme.
+void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
-        app.paused = !app.paused;
+        settings.paused = !settings.paused;
     }
     if (IsKeyPressed(KEY_S)) {
-        app.strategy = app.strategy == ff::StrategyKind::Auction ? ff::StrategyKind::NearestRobot
-                                                                 : ff::StrategyKind::Auction;
-        app.sim.setStrategy(app.strategy);
+        settings.strategy = settings.strategy == ff::StrategyKind::Auction
+                                ? ff::StrategyKind::NearestRobot
+                                : ff::StrategyKind::Auction;
     }
-    const int speedKeys[] = {KEY_ONE, KEY_TWO, KEY_THREE};
-    for (std::size_t i = 0; i < app.config.speeds.size(); ++i) {
-        if (IsKeyPressed(speedKeys[i])) {
-            app.speed = app.config.speeds[i];
+    if (IsKeyPressed(KEY_T)) {
+        const int next = (static_cast<int>(settings.theme) + 1) %
+                         static_cast<int>(ff::kAllThemes.size());
+        settings.theme = static_cast<ff::ThemeKind>(next);
+    }
+    for (int i = 0; i < static_cast<int>(config.speeds.size()); ++i) {
+        if (IsKeyPressed(KEY_ONE + i)) {
+            settings.speed = config.speeds[static_cast<std::size_t>(i)];
         }
     }
 }
 
-// One frame: update once, draw once, return. The browser build will call this itself.
-void UpdateDrawFrame(App& app) {
-    handleInput(app);
+// Clicking a robot on the map breaks it, clicking a broken one repairs it.
+void handleMapClick(App& app, Rectangle mapArea) {
+    const Vector2 mouse = GetMousePosition();
+    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || app.panel.isMapListOpen() ||
+        !CheckCollisionPointRec(mouse, mapArea)) {
+        return;
+    }
+    const std::optional<ff::GridPos> cell =
+        app.renderer->layout(app.sim.map(), mapArea).cellAt(mouse, app.sim.map());
+    if (!cell) {
+        return;
+    }
+    // A moving robot is drawn between two cells, so both count. The one that is on the cell
+    // now goes before one that just left it.
+    const ff::Agent* clicked = nullptr;
+    for (const ff::Agent& agent : app.sim.agents()) {
+        if (agent.current == *cell || (clicked == nullptr && agent.previous == *cell)) {
+            clicked = &agent;
+        }
+    }
+    if (clicked == nullptr) {
+        return;
+    }
+    if (clicked->state == ff::AgentState::Broken) {
+        app.sim.repairRobot(clicked->id);
+    } else {
+        app.sim.breakRobot(clicked->id);
+    }
+}
+
+// Passes on what the user changed.
+void applySettings(App& app, ff::Settings wanted) {
+    const ff::Settings old = app.settings;
+    if (wanted.mapIndex != old.mapIndex) {
+        app.sim = makeSimulation(app.config, wanted, app.maps);
+        app.unsimulatedSeconds = 0;
+    } else {
+        if (wanted.robotCount != old.robotCount) {
+            app.sim.setRobotCount(wanted.robotCount);
+            wanted.robotCount = static_cast<int>(app.sim.agents().size());  // the map may be full
+        }
+        if (wanted.ordersPerMinute != old.ordersPerMinute) {
+            app.sim.setOrdersPerMinute(wanted.ordersPerMinute);
+        }
+        if (wanted.strategy != old.strategy) {
+            app.sim.setStrategy(wanted.strategy);
+        }
+    }
+    if (wanted.speed != old.speed) {
+        // Keep the same part of a tick. The same time at a higher speed would be many ticks,
+        // and the robots would jump. (At max speed there is never a part of a tick left.)
+        const bool eitherIsMax =
+            wanted.speed == ff::Config::kMaxSpeed || old.speed == ff::Config::kMaxSpeed;
+        app.unsimulatedSeconds *= eitherIsMax ? 0.0 : static_cast<double>(old.speed) / wanted.speed;
+    }
+    if (wanted.theme != old.theme) {
+        app.renderer = ff::makeRenderer(wanted.theme);  // the old one is deleted by unique_ptr
+    }
+    app.settings = wanted;
+}
+
+// Runs the ticks that fit in this frame. Returns alpha: how far we are towards the next tick,
+// from 0 to 1, for smooth movement.
+float runTicks(App& app) {
+    const ff::Config& config = app.config;
+    const int speed = app.settings.speed;
+    const double started = GetTime();
+    // Heavy ticks must not make the window stutter, so a frame stops when its time is up.
+    const auto timeIsUp = [&] { return GetTime() - started > config.maxTickSecondsPerFrame; };
+
+    if (speed == ff::Config::kMaxSpeed) {
+        app.unsimulatedSeconds = 0;
+        for (int i = 0; !app.settings.paused && i < config.maxTicksPerFrame && !timeIsUp(); ++i) {
+            app.sim.step();
+        }
+        return 1;
+    }
 
     // At 5x a tick lasts a fifth as long, so the same frame time fits 5 times as many ticks.
     // Only the state after the last one gets drawn.
-    const double tickSeconds = 1.0 / (app.config.ticksPerSecond * app.speed);
-    if (!app.paused) {
+    const double tickSeconds = 1.0 / (config.ticksPerSecond * speed);
+    if (!app.settings.paused) {
         app.unsimulatedSeconds +=
-            std::min(static_cast<double>(GetFrameTime()), app.config.maxFrameSeconds);
-        while (app.unsimulatedSeconds >= tickSeconds) {
-            app.sim.step();
-            app.unsimulatedSeconds -= tickSeconds;
-        }
+            std::min(static_cast<double>(GetFrameTime()), config.maxFrameSeconds);
     }
+    while (app.unsimulatedSeconds >= tickSeconds) {
+        if (timeIsUp()) {
+            app.unsimulatedSeconds = 0;  // can't keep up: run slower rather than fall behind
+            break;
+        }
+        app.sim.step();
+        app.unsimulatedSeconds -= tickSeconds;
+    }
+    return static_cast<float>(app.unsimulatedSeconds / tickSeconds);
+}
 
-    // How far we are towards the next tick, from 0 to 1, for smooth movement.
-    const auto alpha = static_cast<float>(app.unsimulatedSeconds / tickSeconds);
+// One frame: update once, draw once, return. In the browser, the browser calls this itself.
+void UpdateDrawFrame(App& app) {
+    const float panelWidth = static_cast<float>(app.config.panelWidth);
+    const float mapWidth = static_cast<float>(GetScreenWidth()) - panelWidth;
+    const float height = static_cast<float>(GetScreenHeight());
+    const Rectangle mapArea{0, 0, mapWidth, height};
+    const Rectangle panelArea{mapWidth, 0, panelWidth, height};
+
+    ff::Settings wanted = app.settings;
+    handleKeys(app.config, wanted);
+    handleMapClick(app, mapArea);
+    const float alpha = runTicks(app);
 
     BeginDrawing();
-    app.renderer.draw(app.sim, alpha);
-
-    // Controls, second line, on the right. This is the app's own state, not the simulation's,
-    // so the app draws it rather than the renderer.
-    const std::string status = (app.paused ? "PAUSED" : std::to_string(app.speed) + "x") +
-                               "  Space pause  1/2/3 speed  S strategy";
-    const int fontSize = 20;
-    DrawText(status.c_str(), GetScreenWidth() - MeasureText(status.c_str(), fontSize) - 20, 36,
-             fontSize, app.paused ? ORANGE : GRAY);
+    ClearBackground(BLACK);
+    app.renderer->draw(app.sim, alpha, mapArea);
+    const ff::PanelClicks clicks =
+        app.panel.draw(panelArea, ff::themeFor(app.settings.theme), wanted);
     EndDrawing();
+
+    applySettings(app, wanted);
+    if (clicks.rushHour) {
+        app.sim.rushHour(app.config.rushHourOrders);
+    }
+    if (clicks.breakRobot) {
+        app.sim.breakRandomRobot();
+    }
 }
 
 }  // namespace
@@ -84,31 +211,33 @@ void UpdateDrawFrame(App& app) {
 int main() {
     try {
         const ff::Config config;
-        // Load the map before opening a window, so a bad map gives a clear error.
-        App app{config,
-                ff::Simulation(ff::loadTextMap(config.mapPath),
-                               std::make_unique<ff::WarehouseScenario>(), config),
-                ff::Renderer2D{},
-                0,
-                false,
-                1,
-                config.strategy};
+        // Load the maps before opening a window, so a bad map gives a clear error.
+        std::vector<ff::Map> maps;
+        for (const ff::MapPreset& preset : config.maps) {
+            maps.push_back(ff::loadTextMap(preset.path));
+        }
 
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
+        {
+            // Inside its own braces, so everything in it (a renderer can hold textures) is
+            // cleaned up before CloseWindow.
+            App app(config, std::move(maps));
 #if defined(__EMSCRIPTEN__)
-        // In a browser tab a while loop would freeze the page. Instead the browser calls
-        // UpdateDrawFrame once per screen refresh. 0 = the screen's own rate; 1 = never return
-        // from here, so `app` stays alive. The lambda has no captures, so it converts to the
-        // plain C function pointer emscripten wants; `app` reaches it through the void*.
-        emscripten_set_main_loop_arg([](void* data) { UpdateDrawFrame(*static_cast<App*>(data)); },
-                                     &app, 0, 1);
+            // In a browser tab a while loop would freeze the page. Instead the browser calls
+            // UpdateDrawFrame once per screen refresh. 0 = the screen's own rate; 1 = never
+            // return from here, so `app` stays alive. The lambda has no captures, so it
+            // converts to the plain C function pointer emscripten wants; `app` reaches it
+            // through the void*.
+            emscripten_set_main_loop_arg(
+                [](void* data) { UpdateDrawFrame(*static_cast<App*>(data)); }, &app, 0, 1);
 #else
-        SetTargetFPS(config.targetFps);
-        while (!WindowShouldClose()) {
-            UpdateDrawFrame(app);
+            SetTargetFPS(config.targetFps);
+            while (!WindowShouldClose()) {
+                UpdateDrawFrame(app);
+            }
+#endif
         }
         CloseWindow();
-#endif
     } catch (const std::exception& error) {
         std::cerr << "FleetForge: " << error.what() << '\n';
         return 1;

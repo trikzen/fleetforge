@@ -61,11 +61,15 @@ if(FLEETFORGE_BUILD_TESTS)
 
   enable_testing()
   add_executable(tests
+    tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
     tests/simulation_test.cpp
     tests/event_log_test.cpp
-    tests/strategy_test.cpp)
-  target_link_libraries(tests PRIVATE engine GTest::gtest_main project_warnings)
+    tests/strategy_test.cpp
+    tests/yield_test.cpp)
+  target_link_libraries(tests PRIVATE engine loaders GTest::gtest_main project_warnings)
+  # So the tests find maps/ no matter where they are run from.
+  target_compile_definitions(tests PRIVATE FLEETFORGE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
   include(GoogleTest)
   gtest_discover_tests(tests)
 endif()
@@ -80,9 +84,17 @@ if(FLEETFORGE_BUILD_APP)
   FetchContent_MakeAvailable(raylib)
 
   add_executable(app
+    apps/app/control_panel.cpp
     apps/app/main.cpp
-    render/renderer2d.cpp)
+    apps/app/raygui_impl.cpp
+    render/renderer.cpp
+    render/renderer2d.cpp
+    render/theme.cpp)
   target_link_libraries(app PRIVATE engine loaders raylib project_warnings)
+  # raygui (buttons and sliders) is one header that comes with raylib's examples, so it always
+  # matches our raylib version. SYSTEM and -w: no warnings about code that isn't ours.
+  target_include_directories(app SYSTEM PRIVATE ${raylib_SOURCE_DIR}/examples/shapes)
+  set_source_files_properties(apps/app/raygui_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
 
   if(EMSCRIPTEN)
     # index.html + index.js + index.wasm + index.data (the maps folder, packed for the browser).

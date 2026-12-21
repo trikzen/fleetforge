@@ -17,6 +17,13 @@ enum class EventType {
     RobotReplanned,  // a waiting robot found a route round the robots in its way
     RobotYielded,    // a robot gave way: stepped aside, or re-planned to let another pass
     StrategyChanged, // the assignment strategy was switched during the run
+    OrderReleased,   // the order lost its robot (broken or removed) and waits at its shelf again
+    RobotBroken,     // agentId stopped working
+    RobotRepaired,   // agentId works again
+    RobotAdded,      // agentId joined the fleet during the run
+    RobotRemoved,    // agentId left the fleet during the run
+    OrderRateChanged,  // value = the new orders per minute
+    RushHour,        // value = how many orders were dumped at once
 };
 
 struct Event {

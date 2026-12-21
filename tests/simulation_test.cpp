@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "engine/simulation.hpp"
@@ -89,6 +90,138 @@ TEST(Simulation, RejectsMapsItCannotRun) {
     Config tooMany = test::testConfig();
     tooMany.robotCount = 50;
     EXPECT_THROW(test::makeWarehouseSim(kShop, tooMany), std::runtime_error);  // not enough floor
+}
+
+// --- Live controls (v1.1) ---
+
+int countEvents(const Simulation& sim, EventType type) {
+    const auto& events = sim.log().events();
+    return static_cast<int>(std::count_if(events.begin(), events.end(),
+                                          [type](const Event& e) { return e.type == type; }));
+}
+
+void run(Simulation& sim, int ticks) {
+    for (int i = 0; i < ticks; ++i) {
+        sim.step();
+    }
+}
+
+TEST(LiveControls, OrderRateChangesMidRun) {
+    Config config = test::testConfig();
+    config.robotCount = 0;
+    config.ordersPerMinute = 0;
+    Simulation sim = test::makeWarehouseSim(kShop, config);
+    run(sim, 25);
+    EXPECT_EQ(sim.orders().size(), 0u);
+    sim.setOrdersPerMinute(60);
+    run(sim, 25);  // 5 seconds at one per second
+    EXPECT_EQ(sim.orders().size(), 5u);
+}
+
+TEST(LiveControls, RobotCountGoesUpAndDownWithoutLosingOrders) {
+    Simulation sim = test::makeWarehouseSim(kShop);
+    sim.rushHour(16);
+    run(sim, 6);  // every robot is busy now
+    const std::size_t open = sim.orders().size();
+    sim.setRobotCount(2);
+    ASSERT_EQ(sim.agents().size(), 2u);
+    EXPECT_EQ(sim.orders().size(), open);
+    for (const Order& order : sim.orders()) {
+        EXPECT_LT(order.agentId, 2);  // no order waits for a robot that is gone
+    }
+    sim.setRobotCount(12);
+    ASSERT_EQ(sim.agents().size(), 12u);
+    for (std::size_t i = 0; i < 12; ++i) {
+        EXPECT_EQ(sim.agents()[i].id, static_cast<int>(i));
+        for (std::size_t j = i + 1; j < 12; ++j) {
+            EXPECT_NE(sim.agents()[i].current, sim.agents()[j].current);
+        }
+    }
+    sim.setRobotCount(1000);  // more than fit: fills the free cells and stops
+    EXPECT_LT(sim.agents().size(), 1000u);
+    run(sim, 10);
+}
+
+TEST(LiveControls, RushHourCreatesEveryOrderEvenOnASmallMap) {
+    Config config = test::testConfig();
+    config.ordersPerMinute = 0;
+    Simulation sim = test::makeWarehouseSim(kShop, config);  // only 8 shelf cells
+    sim.rushHour(100);
+    EXPECT_EQ(sim.orders().size(), 100u);
+    run(sim, 6000);
+    EXPECT_EQ(sim.ordersDelivered(), 100);
+}
+
+TEST(LiveControls, BrokenRobotStopsAndItsOrderGoesToAnother) {
+    Simulation sim = test::makeWarehouseSim(kShop);
+    int id = -1;
+    for (int i = 0; i < 1000 && id == -1; ++i) {  // until a robot is carrying an order
+        sim.step();
+        for (const Agent& agent : sim.agents()) {
+            if (agent.isCarrying()) {
+                id = agent.id;
+            }
+        }
+    }
+    ASSERT_NE(id, -1);
+    const int orderId = sim.agents()[id].orderId;
+    const GridPos where = sim.agents()[id].current;
+    sim.breakRobot(id);
+    for (int i = 0; i < 1500; ++i) {
+        sim.step();
+        ASSERT_EQ(sim.agents()[id].current, where);
+        ASSERT_EQ(sim.agents()[id].state, AgentState::Broken);
+    }
+    const auto& events = sim.log().events();
+    EXPECT_TRUE(std::any_of(events.begin(), events.end(), [&](const Event& e) {
+        return e.type == EventType::Delivered && e.orderId == orderId && e.agentId != id;
+    }));
+
+    sim.repairRobot(id);
+    EXPECT_EQ(sim.agents()[id].state, AgentState::Idle);
+    EXPECT_EQ(countEvents(sim, EventType::RobotBroken), 1);
+    EXPECT_EQ(countEvents(sim, EventType::RobotRepaired), 1);
+}
+
+// A robot cut off from the packing stations must keep its order and wait for the repair,
+// not count as delivered where it stands because its old route is finished.
+TEST(LiveControls, NoDeliveryWhileABrokenRobotCutsOffThePacking) {
+    Config config = test::testConfig();
+    config.robotCount = 2;
+    config.ordersPerMinute = 0;
+    // One corridor: the robot nearer the packing stations breaks down and plugs it.
+    Simulation sim = test::makeWarehouseSim(test::makeMap({"S....PP"}), config);
+    const int right = sim.agents()[0].current.x > sim.agents()[1].current.x ? 0 : 1;
+    sim.breakRobot(right);
+    sim.rushHour(1);
+    run(sim, 100);
+    EXPECT_EQ(countEvents(sim, EventType::PickedUp), 1);
+    EXPECT_EQ(sim.ordersDelivered(), 0);
+    sim.repairRobot(right);
+    run(sim, 100);
+    EXPECT_EQ(sim.ordersDelivered(), 1);
+}
+
+TEST(LiveControls, SameControlsGiveTheSameRun) {
+    const auto play = [] {
+        Simulation sim = test::makeWarehouseSim(kShop);
+        run(sim, 100);
+        sim.rushHour(30);
+        run(sim, 100);
+        sim.breakRandomRobot();
+        run(sim, 100);
+        sim.setRobotCount(14);
+        sim.setOrdersPerMinute(80);
+        run(sim, 1700);
+        return sim;
+    };
+    const Simulation a = play();
+    const Simulation b = play();
+    EXPECT_EQ(a.ordersDelivered(), b.ordersDelivered());
+    ASSERT_EQ(a.agents().size(), b.agents().size());
+    for (std::size_t i = 0; i < a.agents().size(); ++i) {
+        EXPECT_EQ(a.agents()[i].current, b.agents()[i].current);
+    }
 }
 
 }  // namespace

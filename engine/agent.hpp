@@ -11,6 +11,7 @@ enum class AgentState {
     Idle,         // no order, standing still
     ToPickup,     // driving to the shelf of its order
     ToDropOff,    // carrying its order to a packing station
+    Broken,       // disabled: stands where it broke down, in everyone's way, until repaired
 };
 
 // One robot. The engine moves it a whole cell per tick.
@@ -29,5 +30,17 @@ struct Agent {
     bool hasArrived() const { return nextStep >= path.size(); }
     bool isCarrying() const { return state == AgentState::ToDropOff; }
 };
+
+// The cells of broken robots. Unlike other robots they won't move out of the way, so routes
+// and bids treat these cells as walls.
+inline std::vector<GridPos> brokenRobotCells(const std::vector<Agent>& robots) {
+    std::vector<GridPos> cells;
+    for (const Agent& robot : robots) {
+        if (robot.state == AgentState::Broken) {
+            cells.push_back(robot.current);
+        }
+    }
+    return cells;
+}
 
 }  // namespace ff

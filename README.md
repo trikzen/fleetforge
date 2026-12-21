@@ -18,13 +18,15 @@ with an engine built to compare strategies.
 The point of the project: try several strategies for handing out orders, and show with numbers
 which one wins and why.
 
-When the small shop gets more orders than the fleet can handle, the **auction gets 39% more
+When the small shop gets more orders than the fleet can handle, the **auction gets 12% more
 orders through** than giving each order to the nearest robot (300 orders/min, 10 seeds,
-60 simulated minutes: 15,826 vs 11,370 delivered).
+60 simulated minutes: 17,793 vs 15,831 delivered).
 
 It is not a free win. Below capacity, both strategies deliver everything, and on the big
-warehouse the auction gains nothing at any load. [DEVLOG.md](DEVLOG.md) has the measurements
-and the reasons.
+warehouse the auction gains nothing at any load. And traffic rules mattered more than either:
+an early version showed a 39% win, but most of it came from nearest-robot getting stuck in
+traffic jams. Fixing the jams gave nearest-robot 39% more deliveries by itself.
+[DEVLOG.md](DEVLOG.md) has the measurements and the reasons.
 
 ## How it works
 
@@ -50,7 +52,11 @@ cmake --build build -j
 ctest --test-dir build       # tests
 ```
 
-Keys: <kbd>Space</kbd> pause, <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> speed 1×/5×/20×, <kbd>S</kbd> switch strategy.
+The panel on the right sets the speed, number of robots, order rate, strategy, map and theme
+(light or dark). It can also dump 100 orders at once or break a robot. Clicking a robot breaks
+it too, and clicking it again fixes it.
+
+Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>T</kbd> switch theme.
 
 Browser build, with the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
 

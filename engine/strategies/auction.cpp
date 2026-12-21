@@ -1,5 +1,7 @@
 #include "engine/strategies/auction.hpp"
 
+#include <algorithm>
+
 #include "engine/pathfinding.hpp"
 
 namespace ff {
@@ -29,9 +31,11 @@ std::optional<double> AuctionStrategy::computeBid(const Agent& robot, const Orde
     // The real route to the shelf, going round shelves and walls, where the nearest-robot
     // strategy only guesses the distance.
     const GridPos shelf = order.shelf;
+    const std::vector<GridPos> broken = brokenRobotCells(world.robots);
     const std::vector<GridPos> route = findPathToNearest(
         world.map, world.scenario, robot.current,
-        [&](GridPos p) { return world.scenario.isPickupSpot(world.map, shelf, p); });
+        [&](GridPos p) { return world.scenario.isPickupSpot(world.map, shelf, p); },
+        [&](GridPos p) { return std::find(broken.begin(), broken.end(), p) != broken.end(); });
     if (route.empty()) {
         return std::nullopt;  // can't get there: no bid
     }
