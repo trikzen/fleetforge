@@ -11,6 +11,10 @@
 #include "raylib.h"
 #include "render/renderer2d.hpp"
 
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#endif
+
 namespace {
 
 // Everything the main loop needs to remember between frames.
@@ -21,12 +25,19 @@ struct App {
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
     bool paused = false;
     int speed = 1;                  // 1x, 5x, 20x...
+    ff::StrategyKind strategy;      // which one is running, so S can switch to the other
 };
 
-// Keyboard: Space pauses and resumes, 1 / 2 / 3 pick a speed from the config.
+// Keyboard: Space pauses and resumes, 1 / 2 / 3 pick a speed from the config,
+// S switches between the nearest-robot and auction strategies.
 void handleInput(App& app) {
     if (IsKeyPressed(KEY_SPACE)) {
         app.paused = !app.paused;
+    }
+    if (IsKeyPressed(KEY_S)) {
+        app.strategy = app.strategy == ff::StrategyKind::Auction ? ff::StrategyKind::NearestRobot
+                                                                 : ff::StrategyKind::Auction;
+        app.sim.setStrategy(app.strategy);
     }
     const int speedKeys[] = {KEY_ONE, KEY_TWO, KEY_THREE};
     for (std::size_t i = 0; i < app.config.speeds.size(); ++i) {
@@ -58,12 +69,12 @@ void UpdateDrawFrame(App& app) {
     BeginDrawing();
     app.renderer.draw(app.sim, alpha);
 
-    // Controls, top right. This is the app's own state, not the simulation's,
+    // Controls, second line, on the right. This is the app's own state, not the simulation's,
     // so the app draws it rather than the renderer.
     const std::string status = (app.paused ? "PAUSED" : std::to_string(app.speed) + "x") +
-                               "   Space: pause   1/2/3: speed";
+                               "  Space pause  1/2/3 speed  S strategy";
     const int fontSize = 20;
-    DrawText(status.c_str(), GetScreenWidth() - MeasureText(status.c_str(), fontSize) - 20, 14,
+    DrawText(status.c_str(), GetScreenWidth() - MeasureText(status.c_str(), fontSize) - 20, 36,
              fontSize, app.paused ? ORANGE : GRAY);
     EndDrawing();
 }
@@ -77,14 +88,27 @@ int main() {
         App app{config,
                 ff::Simulation(ff::loadTextMap(config.mapPath),
                                std::make_unique<ff::WarehouseScenario>(), config),
-                ff::Renderer2D{}};
+                ff::Renderer2D{},
+                0,
+                false,
+                1,
+                config.strategy};
 
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
+#if defined(__EMSCRIPTEN__)
+        // In a browser tab a while loop would freeze the page. Instead the browser calls
+        // UpdateDrawFrame once per screen refresh. 0 = the screen's own rate; 1 = never return
+        // from here, so `app` stays alive. The lambda has no captures, so it converts to the
+        // plain C function pointer emscripten wants; `app` reaches it through the void*.
+        emscripten_set_main_loop_arg([](void* data) { UpdateDrawFrame(*static_cast<App*>(data)); },
+                                     &app, 0, 1);
+#else
         SetTargetFPS(config.targetFps);
         while (!WindowShouldClose()) {
             UpdateDrawFrame(app);
         }
         CloseWindow();
+#endif
     } catch (const std::exception& error) {
         std::cerr << "FleetForge: " << error.what() << '\n';
         return 1;

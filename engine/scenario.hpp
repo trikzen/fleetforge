@@ -31,6 +31,9 @@ public:
 
     // Can an agent standing on `spot` deliver its order there?
     virtual bool isDropOffSpot(const Map& map, GridPos spot) const = 0;
+
+    // What it costs to drive this route (path[0] is the start). Auction bids are built from it.
+    virtual double routeCost(const std::vector<GridPos>& path) const = 0;
 };
 
 }  // namespace ff

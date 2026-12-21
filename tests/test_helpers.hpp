@@ -49,6 +49,8 @@ inline Config testConfig() {
     config.ordersPerMinute = 20;
     config.ticksPerSecond = 5;
     config.replanAfterBlockedTicks = 3;
+    config.strategy = StrategyKind::Auction;
+    config.congestionPenalty = 2;
     return config;
 }
 

@@ -6,12 +6,15 @@
 #include <utility>
 
 #include "engine/pathfinding.hpp"
+#include "engine/strategies/make_strategy.hpp"
 
 namespace ff {
 
 Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config& config)
     : map_(std::move(map)),
       scenario_(std::move(scenario)),
+      strategy_(makeStrategy(config.strategy, config)),
+      config_(config),
       ordersPerTick_(config.ordersPerMinute / 60.0 / config.ticksPerSecond),
       replanAfterBlockedTicks_(config.replanAfterBlockedTicks),
       rng_(config.seed) {
@@ -86,30 +89,49 @@ void Simulation::spawnOrders() {
     }
 }
 
-// v0.3 rule: the oldest waiting order goes to the idle robot with the lowest id.
-// (v1.0 replaces this with pluggable strategies: nearest robot, auction.)
+// Waiting orders, oldest first, are offered to the free robots; the strategy picks one.
 void Simulation::assignOrders() {
     for (Order& order : orders_) {
         if (order.status != OrderStatus::Waiting) {
             continue;
         }
-        for (Agent& agent : agents_) {
-            if (agent.state != AgentState::Idle) {
-                continue;
+        std::vector<const Agent*> freeRobots;
+        for (const Agent& agent : agents_) {
+            if (agent.state == AgentState::Idle) {
+                freeRobots.push_back(&agent);
             }
-            agent.state = AgentState::ToPickup;
-            agent.orderId = order.id;
-            if (!planRoute(agent, false)) {
-                agent.state = AgentState::Idle;  // can't reach the shelf; try the next robot
-                agent.orderId = -1;
-                continue;
-            }
-            order.status = OrderStatus::Assigned;
-            order.agentId = agent.id;
-            record(EventType::OrderAssigned, &agent, order.id, agent.current);
-            break;
         }
+        if (freeRobots.empty()) {
+            return;  // nobody free; the rest wait too
+        }
+
+        const Assignment choice =
+            strategy_->choose(order, freeRobots, World{map_, *scenario_, agents_});
+        for (const Bid& bid : choice.bids) {
+            record(EventType::BidPlaced, &agents_[bid.agentId], order.id,
+                   agents_[bid.agentId].current, bid.cost);
+        }
+        if (choice.agentId < 0) {
+            continue;  // no robot can take it yet
+        }
+
+        Agent& agent = agents_[choice.agentId];  // robot ids are their index in agents_
+        agent.state = AgentState::ToPickup;
+        agent.orderId = order.id;
+        if (!planRoute(agent, false)) {
+            agent.state = AgentState::Idle;  // can't reach the shelf after all; retry next tick
+            agent.orderId = -1;
+            continue;
+        }
+        order.status = OrderStatus::Assigned;
+        order.agentId = agent.id;
+        record(EventType::OrderAssigned, &agent, order.id, agent.current, choice.cost);
     }
+}
+
+void Simulation::setStrategy(StrategyKind kind) {
+    strategy_ = makeStrategy(kind, config_);  // the old strategy is deleted here, by unique_ptr
+    record(EventType::StrategyChanged, nullptr, -1, {});
 }
 
 // Robots move one at a time, in id order, at most one cell per tick. A robot can follow
@@ -276,8 +298,9 @@ bool Simulation::planRoute(Agent& agent, bool avoidRobots) {
 }
 
 // Adds one entry to the event log. agent is a pointer so it can be nullptr ("no robot").
-void Simulation::record(EventType type, const Agent* agent, int orderId, GridPos where) {
-    log_.add({tick_, type, orderId, agent ? agent->id : -1, where});
+void Simulation::record(EventType type, const Agent* agent, int orderId, GridPos where,
+                        double value) {
+    log_.add({tick_, type, orderId, agent ? agent->id : -1, where, value});
 }
 
 bool Simulation::isOccupied(GridPos cell) const {

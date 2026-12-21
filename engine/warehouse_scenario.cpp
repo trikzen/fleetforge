@@ -32,4 +32,9 @@ bool WarehouseScenario::isDropOffSpot(const Map& map, GridPos spot) const {
     return map.contains(spot.x, spot.y) && map.at(spot.x, spot.y) == Cell::DropOff;
 }
 
+// v1.0: cost = number of steps. Later: congestion, battery.
+double WarehouseScenario::routeCost(const std::vector<GridPos>& path) const {
+    return path.empty() ? 0.0 : static_cast<double>(path.size() - 1);
+}
+
 }  // namespace ff

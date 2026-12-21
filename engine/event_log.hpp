@@ -9,12 +9,14 @@ namespace ff {
 
 enum class EventType {
     OrderCreated,    // where = the shelf
-    OrderAssigned,   // agentId = the robot that got it
+    BidPlaced,       // auction: agentId bid `value` for orderId
+    OrderAssigned,   // agentId = the robot that got it, value = its cost
     PickedUp,        // where = the robot's cell
     Delivered,       // where = the packing station
     RobotBlocked,    // a robot started waiting because its next cell was taken
     RobotReplanned,  // a waiting robot found a route round the robots in its way
     RobotYielded,    // a robot gave way: stepped aside, or re-planned to let another pass
+    StrategyChanged, // the assignment strategy was switched during the run
 };
 
 struct Event {
@@ -23,6 +25,7 @@ struct Event {
     int orderId = -1;  // -1 if the event isn't about an order
     int agentId = -1;  // -1 if the event isn't about a robot
     GridPos where;
+    double value = 0;  // a number that goes with the event, e.g. a bid
 };
 
 // Everything that happened, in order. The engine writes it; stats, batch mode, replay and

@@ -11,7 +11,7 @@ namespace ff {
 namespace {
 
 constexpr int kMargin = 20;     // empty space around the map, in pixels
-constexpr int kTopBar = 40;     // room above the map for the counters
+constexpr int kTopBar = 64;     // room above the map for two lines of text
 constexpr int kFontSize = 20;
 
 Color colourOf(Cell cell) {
@@ -101,7 +101,9 @@ void Renderer2D::draw(const Simulation& sim, float alpha) const {
                              "   Waiting " + std::to_string(waiting) +
                              "   Busy " + std::to_string(sim.orders().size() - waiting) +
                              "   Tick " + std::to_string(sim.tick());
-    DrawText(text.c_str(), kMargin, (kTopBar - kFontSize) / 2 + 4, kFontSize, RAYWHITE);
+    DrawText(text.c_str(), kMargin, 10, kFontSize, RAYWHITE);
+    const std::string strategy = "Strategy: " + sim.strategy().name();
+    DrawText(strategy.c_str(), kMargin, 36, kFontSize, SKYBLUE);
 }
 
 }  // namespace ff

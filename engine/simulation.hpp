@@ -12,6 +12,7 @@
 #include "engine/map.hpp"
 #include "engine/order.hpp"
 #include "engine/scenario.hpp"
+#include "engine/strategy.hpp"
 
 namespace ff {
 
@@ -24,6 +25,10 @@ public:
     Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config& config);
 
     void step();  // advance the world by exactly one tick
+
+    // Switch how orders are handed out, from the next tick on. Orders already handed out stay.
+    void setStrategy(StrategyKind kind);
+    const Strategy& strategy() const { return *strategy_; }
 
     const Map& map() const { return map_; }
     const Scenario& scenario() const { return *scenario_; }
@@ -38,7 +43,8 @@ private:
     void assignOrders();
     void moveAgents();
     void handleArrival(Agent& agent);
-    void record(EventType type, const Agent* agent, int orderId, GridPos where);
+    void record(EventType type, const Agent* agent, int orderId, GridPos where,
+                double value = 0);
     bool planRoute(Agent& agent, bool avoidRobots);
     void resolveBlock(Agent& agent, Agent& other, std::vector<bool>& moved);
     bool stepAside(Agent& agent, GridPos keepClear, std::vector<bool>& moved);
@@ -51,6 +57,8 @@ private:
 
     Map map_;
     std::unique_ptr<Scenario> scenario_;
+    std::unique_ptr<Strategy> strategy_;
+    Config config_;  // kept so a strategy switched in mid-run gets the same settings
     EventLog log_;
     double ordersPerTick_;
     int replanAfterBlockedTicks_;

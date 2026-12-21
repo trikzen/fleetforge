@@ -7,12 +7,25 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON) # lets VS Code find headers
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
-  set(CMAKE_BUILD_TYPE RelWithDebInfo) # optimised, but still debuggable
+  if(EMSCRIPTEN)
+    set(CMAKE_BUILD_TYPE Release)        # browser: small and fast to download
+  else()
+    set(CMAKE_BUILD_TYPE RelWithDebInfo) # optimised, but still debuggable
+  endif()
 endif()
 
 # Turn this off to build only the non-graphical parts. raylib is then never downloaded.
 option(FLEETFORGE_BUILD_APP "Build the raylib app" ON)
 option(FLEETFORGE_BUILD_TESTS "Build the tests" ON)
+
+# Browser build: configure with `emcmake cmake -S . -B build-web` (see CLAUDE.md).
+if(EMSCRIPTEN)
+  set(FLEETFORGE_BUILD_TESTS OFF CACHE BOOL "" FORCE)  # tests run on the desktop build
+  set(PLATFORM Web CACHE STRING "" FORCE)               # tells raylib to target the browser
+  # Our map loader reports errors with exceptions; Emscripten leaves them off unless asked.
+  add_compile_options(-fexceptions)
+  add_link_options(-fexceptions)
+endif()
 
 # Our warnings. Linked only to our own targets, so raylib's code is left alone.
 add_library(project_warnings INTERFACE)
@@ -23,6 +36,9 @@ add_library(engine STATIC
   engine/map.cpp
   engine/pathfinding.cpp
   engine/simulation.cpp
+  engine/strategies/auction.cpp
+  engine/strategies/make_strategy.cpp
+  engine/strategies/nearest_robot.cpp
   engine/warehouse_scenario.cpp)
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(engine PRIVATE project_warnings)
@@ -47,7 +63,8 @@ if(FLEETFORGE_BUILD_TESTS)
   add_executable(tests
     tests/pathfinding_test.cpp
     tests/simulation_test.cpp
-    tests/event_log_test.cpp)
+    tests/event_log_test.cpp
+    tests/strategy_test.cpp)
   target_link_libraries(tests PRIVATE engine GTest::gtest_main project_warnings)
   include(GoogleTest)
   gtest_discover_tests(tests)
@@ -66,4 +83,14 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/main.cpp
     render/renderer2d.cpp)
   target_link_libraries(app PRIVATE engine loaders raylib project_warnings)
+
+  if(EMSCRIPTEN)
+    # index.html + index.js + index.wasm + index.data (the maps folder, packed for the browser).
+    set_target_properties(app PROPERTIES OUTPUT_NAME index SUFFIX ".html")
+    target_link_options(app PRIVATE
+      "--preload-file=${PROJECT_SOURCE_DIR}/maps@/maps"
+      "--shell-file=${PROJECT_SOURCE_DIR}/web/shell.html"
+      "-sALLOW_MEMORY_GROWTH=1")
+    set_property(TARGET app APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html")
+  endif()
 endif()

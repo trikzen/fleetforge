@@ -105,3 +105,77 @@ Same seeds and the same ticks as the GIFs above, after the fix:
 - Small shop at 50/min, seed 3, delivered 4505 instead of ~5000: congestion slows it down,
   though it never freezes.
 - The real fix is still cooperative A* (robots reserve cells in time), planned for v1.2.
+
+---
+
+## 2. The auction only wins when the fleet is overloaded
+
+**Seen in:** v1.0, steps 9–10. **Status:** understood; auction wins only above capacity, and only on the small shop.
+
+### What I expected
+
+The nearest-robot strategy guesses distance in a straight line, ignoring shelves and walls.
+The auction makes every free robot bid its **real** route length to the shelf. So the auction
+should pick better robots and deliver faster.
+
+### What I measured
+
+10 seeds each, 60 simulated minutes, 10 robots. Order time = from the order appearing to its delivery.
+
+| Map | Orders/min | Nearest: delivered | Auction: delivered | Nearest: order time | Auction: order time |
+| --- | --- | --- | --- | --- | --- |
+| Small shop | 20 | 1197 | 1197 | 3.9 s | 2.8 s |
+| Small shop | 50 | 2994 | 2995 | 1.9 s | 1.7 s |
+| Small shop | 80 | 4780 | 4795 | 1.9 s | 2.6 s |
+| Big warehouse | 20 | 1197 | 1197 | 5.7 s | 5.7 s |
+| Big warehouse | 50 | 2995 | 2995 | 5.9 s | 5.9 s |
+| Big warehouse | 80 | 4787 | 4789 | 8.6 s | 8.6 s |
+
+I also tried a test map with long unbroken shelf rows (where a straight line lies the most):
+the same, within 0.1 s.
+
+So: no real difference. The small-shop numbers move around both ways, which is noise.
+
+### Why
+
+After a delivery, a robot goes idle **on the packing row**. So nearly every free robot is
+standing in the same row when a new order appears, and the robot that is closest in a straight
+line is also the closest by real route. Both strategies pick the same robot almost every time.
+
+The strategy only matters when free robots are spread out with walls between them, and with
+distance-only bids that rarely happens.
+
+### Try: add a congestion cost to the bid
+
+Bid = route length + 2 × (robots met along the route: standing on it, or planning to drive
+through it). Below capacity (20–80 orders/min) it changed nothing that isn't noise:
+the big warehouse stayed within 0.2 s of nearest-robot at every rate, with penalty 2 or 5.
+
+### Then: push the fleet past what it can handle
+
+At 20–80 orders/min, every order gets delivered whichever strategy runs, so "delivered" can't
+differ. Above capacity, it shows how many orders the fleet can really get through.
+Same setup (10 seeds, 60 min); on the small shop extra orders are dropped while every shelf is busy.
+
+| Map | Orders/min | Nearest: delivered | Auction (distance only) | Auction (+ congestion 2) |
+| --- | --- | --- | --- | --- |
+| Small shop | 150 | 7811 | 8950 (+15%) | 8995 (**+15%**) |
+| Small shop | 300 | 11370 | 14776 (+30%) | 15826 (**+39%**) |
+| Big warehouse | 150 | 4931 | — | 4922 (same) |
+| Big warehouse | 300 | 4931 | — | 4926 (same) |
+
+So in the small shop, when overloaded, the auction gets **39% more orders through**. Most of
+that comes from using the real route instead of a straight line (shelves sit between robots
+and the spot next to them); congestion adds the last 9 points.
+
+On the big warehouse there is no gain at any load: every trip ends with a long drive to the
+packing row, so the trip is about the same length whichever free robot takes it. The fleet tops
+out at about 82 orders/min either way.
+
+### Next
+
+To make the strategy matter on the big warehouse:
+
+- Don't leave idle robots on the packing row: send them to park around the warehouse
+  (later: near where orders are likely, v1.3 forecasting).
+- Assign several orders at once for the cheapest total (v1.2 "smarter auction").
