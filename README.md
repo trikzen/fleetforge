@@ -4,7 +4,7 @@ A multi-agent task allocation engine in C++20. Ten warehouse robots plan their r
 win orders in an auction, and get out of each other's way. It is drawn with raylib and also
 compiled to WebAssembly to run in the browser.
 
-FleetForge grew out of an earlier project of mine, **PathForge**, a 2D robot path-planning
+FleetForge grew out of an earlier project of mine, [**PathForge**](https://github.com/trikzen/pathforge), a 2D robot path-planning
 simulation in Python. PathForge was the first version of the idea: one robot finding its way
 on a grid. FleetForge takes it further, to a whole fleet sharing a warehouse, rewritten in C++
 with an engine built to compare strategies.
