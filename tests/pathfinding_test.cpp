@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "engine/pathfinding.hpp"
@@ -87,6 +88,25 @@ TEST(FindPath, SameInputGivesSamePath) {
                                    "......",
                                    "......"});
     EXPECT_EQ(findPath(map, kWarehouse, {0, 0}, {5, 3}), findPath(map, kWarehouse, {0, 0}, {5, 3}));
+}
+
+TEST(FindPath, PicksTheClosestOfSeveralGoals) {
+    const Map map = test::makeMap({".....#.",  //
+                                   ".....#.",  //
+                                   "......."});
+    // (6, 0) looks closest in a straight line, but the wall makes it the longer way round.
+    const auto path = findPath(map, kWarehouse, {4, 0}, {{6, 0}, {0, 0}});
+    ASSERT_EQ(path.size(), 5u);
+    EXPECT_EQ(path.back(), (GridPos{0, 0}));
+}
+
+TEST(FindPath, GoesAroundBlockedCells) {
+    const Map map = test::makeMap({"...",  //
+                                   "..."});
+    const auto isBlocked = [](GridPos p) { return p == GridPos{1, 0}; };
+    const auto path = findPath(map, kWarehouse, {0, 0}, {{2, 0}}, isBlocked);
+    ASSERT_EQ(path.size(), 5u);  // down, right, right, up
+    EXPECT_EQ(std::find(path.begin(), path.end(), GridPos{1, 0}), path.end());
 }
 
 TEST(FindPathToNearest, PicksTheClosestGoal) {

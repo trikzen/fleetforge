@@ -2,12 +2,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <random>
 #include <vector>
 
 #include "engine/agent.hpp"
 #include "engine/config.hpp"
 #include "engine/event_log.hpp"
+#include "engine/fleet_planner.hpp"
 #include "engine/grid_pos.hpp"
 #include "engine/map.hpp"
 #include "engine/order.hpp"
@@ -29,6 +31,10 @@ public:
     // Switch how orders are handed out, from the next tick on. Orders already handed out stay.
     void setStrategy(StrategyKind kind);
     const Strategy& strategy() const { return *strategy_; }
+
+    // Switch how robots find their way, from the next tick on. Every robot keeps its order.
+    void setPathfinding(PathfindingKind kind);
+    PathfindingKind pathfinding() const { return config_.pathfinding; }
 
     // Live controls. They act at once, between two ticks, and are logged. The same calls at
     // the same ticks give the same run, so a run with controls can still be replayed.
@@ -64,10 +70,14 @@ private:
     void addRobot(std::vector<GridPos>& freeCells);
     void releaseOrder(Agent& agent);
     void assignOrders();
-    void moveAgents();
-    void handleArrival(Agent& agent);
-    void record(EventType type, const Agent* agent, int orderId, GridPos where,
-                double value = 0);
+
+    // Cooperative A*
+    std::vector<TimedPath> planFleet();
+    void moveByPlan(const std::vector<TimedPath>& plans);
+    void showRoute(Agent& agent, const TimedPath& plan);
+
+    // Plain A* with the yield rule (engine/yield_rule.cpp)
+    void moveWithYieldRule();
     bool planRoute(Agent& agent, bool avoidRobots);
     void resolveBlock(Agent& agent, Agent& other, std::vector<bool>& moved);
     bool stepAside(Agent& agent, const Agent& winner, std::vector<bool>& moved);
@@ -75,6 +85,18 @@ private:
     bool mustLetPass(const Agent& agent, GridPos next) const;
     static bool hasRightOfWay(const Agent& a, const Agent& b);
     Agent* agentAt(GridPos cell);
+
+    void handleArrival(Agent& agent);
+    void planOwnRoute(Agent& agent);
+    void record(EventType type, const Agent* agent, int orderId, GridPos where,
+                double value = 0);
+
+    const StepsToGoal& goalOf(const Agent& agent);
+    const StepsToGoal& stepsToShelf(GridPos shelf);
+    const StepsToGoal& stepsToDropOff();
+    std::vector<GridPos> pickupSpots(GridPos shelf) const;
+    std::vector<GridPos> dropOffSpots() const;
+    void forgetDistances();
 
     bool isOccupied(GridPos cell) const;
     Order& orderById(int id);
@@ -86,8 +108,11 @@ private:
     Config config_;  // kept so a strategy switched in mid-run gets the same settings
     EventLog log_;
     double ordersPerTick_;
-    int replanAfterBlockedTicks_;
     std::vector<GridPos> shelves_;
+    FleetPlanner planner_;
+    // Distances to each shelf and to the packing stations, worked out when first needed.
+    std::vector<std::optional<StepsToGoal>> shelfSteps_;  // index = cell of the shelf
+    std::optional<StepsToGoal> dropOffSteps_;
     std::vector<Agent> agents_;
     std::vector<Order> orders_;
     std::mt19937 rng_;  // the one random number generator, seeded from the config

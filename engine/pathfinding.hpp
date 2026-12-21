@@ -16,6 +16,13 @@ namespace ff {
 std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
                               GridPos goal);
 
+// The same, but to whichever of the goals is closest, e.g. "any packing station".
+// If isBlocked is given, cells where it returns true are treated like walls (e.g. other
+// robots). The start is allowed even if it is blocked.
+std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
+                              const std::vector<GridPos>& goals,
+                              const std::function<bool(GridPos)>& isBlocked = nullptr);
+
 // Breadth-first search for the closest cell where isGoal(cell) is true, e.g. "any packing
 // station". Returns the path there, start included, or an empty vector if none can be reached.
 // If isBlocked is given, cells where it returns true are treated like walls (e.g. other robots).

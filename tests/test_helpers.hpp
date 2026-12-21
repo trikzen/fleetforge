@@ -48,6 +48,9 @@ inline Config testConfig() {
     config.robotCount = 10;
     config.ordersPerMinute = 20;
     config.ticksPerSecond = 5;
+    config.pathfinding = PathfindingKind::Cooperative;
+    config.planWindowTicks = 16;
+    config.planAttempts = 3;
     config.replanAfterBlockedTicks = 3;
     config.shakeAfterBlockedTicks = 20;
     config.strategy = StrategyKind::Auction;

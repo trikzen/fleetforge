@@ -23,6 +23,9 @@ TEST(Simulation, RobotsMoveAtMostOneCellPerTickAndNeverShareACell) {
                       1);
             for (std::size_t j = i + 1; j < robots.size(); ++j) {
                 ASSERT_NE(robots[i].current, robots[j].current) << "tick " << tick;
+                ASSERT_FALSE(robots[i].current == robots[j].previous &&
+                             robots[j].current == robots[i].previous)
+                    << "swapped places at tick " << tick;
             }
         }
     }

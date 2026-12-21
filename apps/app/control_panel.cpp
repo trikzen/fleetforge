@@ -12,7 +12,7 @@ namespace {
 
 constexpr float kPadding = 20;
 constexpr float kControlHeight = 38;
-constexpr float kGap = 14;       // between controls
+constexpr float kGap = 12;       // between controls
 constexpr float kLabelGap = 8;   // between a label and its control
 constexpr float kShadow = 4;     // hard shadow, like the buttons in old games
 constexpr int kBorder = 3;
@@ -161,6 +161,9 @@ PanelClicks ControlPanel::draw(Rectangle area, const Theme& theme, Settings& set
     column.label("Strategy");
     settings.strategy = static_cast<StrategyKind>(
         column.choice({"Nearest", "Auction"}, static_cast<int>(settings.strategy)));
+    column.label("Pathfinding");
+    settings.pathfinding = static_cast<PathfindingKind>(
+        column.choice({"Plain A*", "Cooperative"}, static_cast<int>(settings.pathfinding)));
 
     column.label("Map");
     const Rectangle mapBox = column.nextControl();  // drawn last, see below

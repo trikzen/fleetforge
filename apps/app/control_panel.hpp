@@ -14,6 +14,7 @@ struct Settings {
     int robotCount = 0;
     double ordersPerMinute = 0;
     StrategyKind strategy = StrategyKind::Auction;
+    PathfindingKind pathfinding = PathfindingKind::Cooperative;
     int mapIndex = 0;    // index in Config::maps
     ThemeKind theme = ThemeKind::Light;
 };

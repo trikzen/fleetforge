@@ -19,15 +19,14 @@ struct Agent {
     int id = 0;
     AgentState state = AgentState::Idle;
     int orderId = -1;          // the order it is handling, or -1 for none
-    bool blocked = false;      // wanted to move this tick but the next cell was taken
-    int blockedTicks = 0;      // how many ticks in a row it has been blocked
+    bool blocked = false;      // has a job but had to wait this tick, to let others pass
+    int blockedTicks = 0;      // yield rule only: how many ticks in a row it has been blocked
 
     GridPos previous;  // where it was at the start of this tick (for smooth drawing)
     GridPos current;   // where it is now
-    std::vector<GridPos> path;  // planned route; path[0] is the cell it started from
+    std::vector<GridPos> path;  // the route ahead; path[0] is where it is now
     std::size_t nextStep = 0;   // index in path of the next cell to drive to
 
-    bool hasArrived() const { return nextStep >= path.size(); }
     bool isCarrying() const { return state == AgentState::ToDropOff; }
 };
 

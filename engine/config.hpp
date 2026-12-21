@@ -8,6 +8,10 @@ namespace ff {
 
 enum class StrategyKind { NearestRobot, Auction };
 
+// How robots find their way. PlainAStar: each robot plans alone, and the yield rule decides who
+// gives way when they meet. Cooperative: the whole fleet plans together, ahead of time.
+enum class PathfindingKind { PlainAStar, Cooperative };
+
 // The looks the app can switch between, in the order of the buttons. To add one, see
 // render/renderer.hpp.
 enum class ThemeKind { Light, Dark };
@@ -26,6 +30,11 @@ struct Config {
     double ordersPerMinute = 50;   // in simulated minutes
     StrategyKind strategy = StrategyKind::Auction;  // who gets each order; S key switches
     double congestionPenalty = 2;  // auction: extra cost (in steps) per robot met on the route
+    PathfindingKind pathfinding = PathfindingKind::Cooperative;  // P key switches
+    // Cooperative A*
+    int planWindowTicks = 16;      // robots reserve their cells this many ticks ahead
+    int planAttempts = 3;          // planning orders to try before robots just push through
+    // Plain A* with the yield rule
     int replanAfterBlockedTicks = 3;  // a stuck robot looks for a way round other robots
     int shakeAfterBlockedTicks = 20;  // stuck this long: take one random step and plan again
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate

@@ -13,10 +13,11 @@ enum class EventType {
     OrderAssigned,   // agentId = the robot that got it, value = its cost
     PickedUp,        // where = the robot's cell
     Delivered,       // where = the packing station
-    RobotBlocked,    // a robot started waiting because its next cell was taken
-    RobotReplanned,  // a waiting robot found a route round the robots in its way
-    RobotYielded,    // a robot gave way: stepped aside, or re-planned to let another pass
+    RobotBlocked,    // a robot with a job started waiting to let others pass
+    RobotReplanned,  // yield rule only: a waiting robot found a route round the others
+    RobotYielded,    // a robot made way: an idle one moved, or a busy one backed up
     StrategyChanged, // the assignment strategy was switched during the run
+    PathfindingChanged,  // plain A* or cooperative A* was switched on during the run
     OrderReleased,   // the order lost its robot (broken or removed) and waits at its shelf again
     RobotBroken,     // agentId stopped working
     RobotRepaired,   // agentId works again

@@ -33,13 +33,15 @@ target_compile_options(project_warnings INTERFACE -Wall -Wextra -Wpedantic)
 
 # --- Engine: the simulation. Must never know about raylib. ---
 add_library(engine STATIC
+  engine/fleet_planner.cpp
   engine/map.cpp
   engine/pathfinding.cpp
   engine/simulation.cpp
   engine/strategies/auction.cpp
   engine/strategies/make_strategy.cpp
   engine/strategies/nearest_robot.cpp
-  engine/warehouse_scenario.cpp)
+  engine/warehouse_scenario.cpp
+  engine/yield_rule.cpp)
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(engine PRIVATE project_warnings)
 
@@ -61,12 +63,13 @@ if(FLEETFORGE_BUILD_TESTS)
 
   enable_testing()
   add_executable(tests
+    tests/fleet_planner_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
     tests/simulation_test.cpp
     tests/event_log_test.cpp
     tests/strategy_test.cpp
-    tests/yield_test.cpp)
+    tests/traffic_test.cpp)
   target_link_libraries(tests PRIVATE engine loaders GTest::gtest_main project_warnings)
   # So the tests find maps/ no matter where they are run from.
   target_compile_definitions(tests PRIVATE FLEETFORGE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

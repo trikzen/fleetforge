@@ -24,6 +24,7 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.robotCount = config.robotCount;
     settings.ordersPerMinute = config.ordersPerMinute;
     settings.strategy = config.strategy;
+    settings.pathfinding = config.pathfinding;
     settings.mapIndex = config.startMap;
     settings.theme = config.theme;
     return settings;
@@ -35,6 +36,7 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.robotCount = settings.robotCount;
     config.ordersPerMinute = settings.ordersPerMinute;
     config.strategy = settings.strategy;
+    config.pathfinding = settings.pathfinding;
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
                           std::make_unique<ff::WarehouseScenario>(), config);
 }
@@ -59,7 +61,8 @@ struct App {
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
-// Space pauses, 1 to 4 pick a speed, S switches strategy, T goes to the next theme.
+// Space pauses, 1 to 4 pick a speed, S switches strategy, P switches pathfinding, T goes to
+// the next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
@@ -68,6 +71,11 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
         settings.strategy = settings.strategy == ff::StrategyKind::Auction
                                 ? ff::StrategyKind::NearestRobot
                                 : ff::StrategyKind::Auction;
+    }
+    if (IsKeyPressed(KEY_P)) {
+        settings.pathfinding = settings.pathfinding == ff::PathfindingKind::Cooperative
+                                   ? ff::PathfindingKind::PlainAStar
+                                   : ff::PathfindingKind::Cooperative;
     }
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %
@@ -127,6 +135,9 @@ void applySettings(App& app, ff::Settings wanted) {
         }
         if (wanted.strategy != old.strategy) {
             app.sim.setStrategy(wanted.strategy);
+        }
+        if (wanted.pathfinding != old.pathfinding) {
+            app.sim.setPathfinding(wanted.pathfinding);
         }
     }
     if (wanted.speed != old.speed) {

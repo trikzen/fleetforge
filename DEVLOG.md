@@ -267,7 +267,7 @@ minute, 10 deliver 46, 20 deliver 47 and 30 deliver 48.
 - The 5 small shop runs that still freeze all have 30 robots on a map with 48 cells to drive on.
 - After a rush of 100 orders, 2 of 80 runs on the small shop and 3 of 80 on the narrow aisle
   never finished, all with 20 or 30 robots.
-- The real fix is still cooperative A* (v1.2).
+- The real fix is still cooperative A* (v1.2). **Update:** done, see entry 4. These freezes are gone.
 
 ### Also found: an order delivered from the shelf
 
@@ -275,3 +275,122 @@ If a broken robot cut off the way to the packing stations, a robot that had just
 no route. Its old route was still there and looked finished, so the order counted as delivered
 right at the shelf. Now the old route is thrown away first, and the robot waits for a way
 through. `LiveControls.NoDeliveryWhileABrokenRobotCutsOffThePacking` tests it.
+
+---
+
+## 4. Planning together replaces the yield rule
+
+**Seen in:** v1.1, crowded maps. **Fixed:** v1.2, cooperative A\* with pushing as a fallback.
+
+![30 robots frozen in the small shop](docs/devlog/crowded-before.gif)
+
+*Small shop, seed 3, 30 robots, 150 orders/min, ticks 4460–4560, with the v1.1 yield rule. 2 orders are delivered in the clip, and the last one ever is at tick 4485.*
+
+### What happens
+
+Every robot planned its route as if it were alone, and the yield rule sorted out the meetings
+afterwards. With 30 robots on 48 cells, nearly every step is a meeting. Each fix in entries 1
+and 3 was another rule for one more kind of knot, and there was always a next kind.
+
+### Try 1 — cooperative A\*
+
+Plan time as well as place. Robots plan one after another, 16 ticks ahead, and each one reserves
+its cell for every tick of its plan. The next robot treats those reservations as walls that are
+only there at that moment. If a robot is left without any plan, it moves to the front and
+everybody plans again, up to 10 times. If that fails too, the fleet keeps its old plans.
+
+Great where there is some room, and terrible where there isn't:
+
+| Map | Robots | Orders/min | v1.1 yield rule | Try 1 |
+| --- | --- | --- | --- | --- |
+| Narrow aisle | 10 | 150 | 46/min | 57/min |
+| Small shop | 20 | 150 | 140/min | **28/min, 3 of 3 runs froze** |
+| Small shop | 30 | 50 | 50/min | **5/min, 3 of 3 runs froze** |
+
+A boxed-in idle robot that gets to plan first simply stays where it is, and then the robot that
+needed its cell can't go anywhere. When no plan is found, nobody moves, so the next tick has the
+same problem, for good.
+
+### Try 2 — more attempts, longer or shorter plans
+
+10, 30 and 100 attempts, with windows of 6, 10 and 16 ticks. Still froze in most of the crowded
+runs, and a tick took up to 2 ms.
+
+### Try 3 — push when planning fails
+
+When cooperative A\* can't find a plan for everybody after 3 attempts, the fleet makes that tick's
+move by pushing (PIBT, *priority inheritance with backtracking*). The most important robot claims
+its best next cell. If somebody stands there, that one has to move first and may push the next
+one, and so on. If the last in the chain can't move, the chain tries another way. It looks only
+one tick ahead, but it always finds an answer, so the fleet never stands still.
+
+A robot carrying an order is more important than one fetching an order, then the oldest order
+goes first, and idle robots come last.
+
+![The same run with planning ahead](docs/devlog/crowded-after.gif)
+
+*Same map, seed and ticks: 50 orders delivered in the clip.*
+
+### Numbers
+
+20 seeds with 5, 10, 20 and 30 robots at 50 and 150 orders/min, on all three maps, 35 simulated
+minutes each: **0 of 480 runs froze** (v1.1: 5). A rush of 100 orders was always finished, in
+all 90 runs (v1.1: 7 of 120 weren't).
+
+Deliveries per minute at 150 orders/min, 6 seeds, 20 simulated minutes:
+
+| Map | Robots | v1.1 | v1.2 |
+| --- | --- | --- | --- |
+| Small shop | 20 | 139.8 | **149.9** |
+| Small shop | 30 | 53.5 | **149.9** |
+| Narrow aisle | 5 | 34.3 | **38.4** |
+| Narrow aisle | 10 | 46.1 | **57.3** |
+| Narrow aisle | 30 | 48.7 | **62.3** |
+| Big warehouse | 10 | 81.8 | 84.9 |
+| Big warehouse | 30 | 149.3 | 149.3 |
+
+### The surprise: pushing does most of the work
+
+I also ran it with pushing only, so cooperative A\* switched off (`planAttempts = 0`):
+
+| Map (150 orders/min) | Robots | Both | Pushing only | Time per tick, both | Time per tick, pushing only |
+| --- | --- | --- | --- | --- | --- |
+| Small shop | 30 | 149.9 | 149.9 | 0.19 ms | 0.03 ms |
+| Narrow aisle | 10 | 57.3 | 57.0 | 0.14 ms | 0.01 ms |
+| Narrow aisle | 30 | 62.3 | 60.5 | 1.09 ms | 0.03 ms |
+| Big warehouse | 10 | 84.9 | 84.0 | 0.11 ms | 0.02 ms |
+
+Looking ahead gains 0 to 3%, and costs 2 to 35 times the computing time. It is still fast enough
+to draw smoothly, so both stay in for now. For thousands of batch runs (v1.3), pushing only is
+the better setting.
+
+### And the auction's lead shrinks again
+
+With less traffic trouble, the fleet can do more, so the small shop is only overloaded at a much
+higher rate. 10 robots, 10 seeds, 60 simulated minutes:
+
+| Small shop, orders/min | Nearest: per min | Auction: per min | Auction's lead |
+| --- | --- | --- | --- |
+| 150 | 150.0 | 150.0 | none |
+| 300 | 294.8 | 299.3 | +2% |
+| 600 | 424.2 | 452.9 | **+7%** |
+
+On the big warehouse (150/min) and the narrow aisle (100/min), the two are within 1%.
+
+### Both stay in
+
+The old way is still there: the *Pathfinding* option in the control panel (or P) switches between
+*Plain A\** with the yield rule and *Cooperative*, also in the middle of a run. Fill the small shop
+with 30 robots at 150 orders/min and switch, and you can watch the jam clear up.
+
+One thing changed. The v1.1 routes came from a breadth-first search; now they really come from A\*.
+They are just as short, but where two routes are equally long it can pick the other one, so the
+numbers differ a little from the v1.1 column above: 10 seeds of 60 simulated minutes give 61/min
+for the small shop with 30 robots, and 47/min for the narrow aisle with 10.
+
+### Still open
+
+- No robot ever waits for good in these tests, but pushing doesn't promise that on every map. A
+  long dead end could still trap robots.
+- On the narrow aisle, 30 robots deliver no more than 20. The aisle is the limit now, not the
+  traffic rules.

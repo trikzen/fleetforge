@@ -47,11 +47,13 @@ void Renderer::drawCounters(const Simulation& sim, Rectangle area) const {
                                  "   Waiting " + std::to_string(waiting) +
                                  "   Busy " + std::to_string(sim.orders().size() - waiting) +
                                  "   Tick " + std::to_string(sim.tick());
-    const std::string strategy = "Strategy: " + sim.strategy().name();
+    const bool cooperative = sim.pathfinding() == PathfindingKind::Cooperative;
+    const std::string methods = "Strategy: " + sim.strategy().name() + "   Pathfinding: " +
+                                (cooperative ? "cooperative A*" : "plain A*");
     const int left = static_cast<int>(area.x) + kMargin;
     const int top = static_cast<int>(area.y);
     DrawText(counters.c_str(), left, top + 10, kFontSize, theme_.text);
-    DrawText(strategy.c_str(), left, top + 36, kFontSize, theme_.accentText);
+    DrawText(methods.c_str(), left, top + 36, kFontSize, theme_.accentText);
 }
 
 std::unique_ptr<Renderer> makeRenderer(ThemeKind kind) {

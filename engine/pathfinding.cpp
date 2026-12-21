@@ -26,9 +26,24 @@ struct Candidate {
 
 std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
                               GridPos goal) {
-    if (!scenario.canEnter(map, start) || !scenario.canEnter(map, goal)) {
+    return findPath(map, scenario, start, std::vector<GridPos>{goal});
+}
+
+std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
+                              const std::vector<GridPos>& goals,
+                              const std::function<bool(GridPos)>& isBlocked) {
+    if (!scenario.canEnter(map, start) || goals.empty()) {
         return {};
     }
+    // The estimate to the closest goal. Still never more than the real number of steps, so A*
+    // still finds the shortest path.
+    const auto estimate = [&](GridPos p) {
+        int best = std::numeric_limits<int>::max();
+        for (const GridPos goal : goals) {
+            best = std::min(best, scenario.estimateSteps(p, goal));
+        }
+        return best;
+    };
 
     const int width = map.width();
     const int cellCount = width * map.height();
@@ -44,9 +59,8 @@ std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos 
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> open;
 
     const int startIndex = indexOf(start);
-    const int goalIndex = indexOf(goal);
     stepsFromStart[startIndex] = 0;
-    const int startEstimate = scenario.estimateSteps(start, goal);
+    const int startEstimate = estimate(start);
     open.push({startEstimate, startEstimate, startIndex});
 
     while (!open.empty()) {
@@ -57,20 +71,20 @@ std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos 
         }
         done[current] = true;
 
-        if (current == goalIndex) {
+        const GridPos here = posOf(current);
+        if (std::find(goals.begin(), goals.end(), here) != goals.end()) {
             // Walk back from the goal to the start, then flip the list round.
             std::vector<GridPos> path;
-            for (int i = goalIndex; i != -1; i = cameFrom[i]) {
+            for (int i = current; i != -1; i = cameFrom[i]) {
                 path.push_back(posOf(i));
             }
             std::reverse(path.begin(), path.end());
             return path;
         }
 
-        const GridPos here = posOf(current);
         for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (!scenario.canEnter(map, next)) {
+            if (!scenario.canEnter(map, next) || (isBlocked && isBlocked(next))) {
                 continue;
             }
             const int nextIndex = indexOf(next);
@@ -78,7 +92,7 @@ std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos 
             if (steps < stepsFromStart[nextIndex]) {
                 stepsFromStart[nextIndex] = steps;
                 cameFrom[nextIndex] = current;
-                const int h = scenario.estimateSteps(next, goal);
+                const int h = estimate(next);
                 open.push({steps + h, h, nextIndex});
             }
         }
