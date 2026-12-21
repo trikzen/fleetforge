@@ -93,4 +93,51 @@ std::vector<GridPos> findPath(const Map& map, GridPos start, GridPos goal) {
     return {};  // searched everything reachable without finding the goal
 }
 
+std::vector<GridPos> findPathToNearest(const Map& map, GridPos start,
+                                       const std::function<bool(GridPos)>& isGoal,
+                                       const std::function<bool(GridPos)>& isBlocked) {
+    if (!map.isWalkable(start)) {
+        return {};
+    }
+
+    const int width = map.width();
+    const auto indexOf = [width](GridPos p) { return p.y * width + p.x; };
+    const auto posOf = [width](int i) { return GridPos{i % width, i / width}; };
+
+    // Every step costs the same, so plain breadth-first search finds the nearest goal:
+    // it looks at all cells 1 step away, then all cells 2 steps away, and so on.
+    std::vector<int> cameFrom(width * map.height(), -1);
+    std::vector<bool> seen(width * map.height(), false);
+    std::queue<int> frontier;
+    frontier.push(indexOf(start));
+    seen[indexOf(start)] = true;
+
+    constexpr GridPos kDirections[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+
+    while (!frontier.empty()) {
+        const int current = frontier.front();
+        frontier.pop();
+        const GridPos here = posOf(current);
+
+        if (isGoal(here)) {
+            std::vector<GridPos> path;
+            for (int i = current; i != -1; i = cameFrom[i]) {
+                path.push_back(posOf(i));
+            }
+            std::reverse(path.begin(), path.end());
+            return path;
+        }
+
+        for (const GridPos d : kDirections) {
+            const GridPos next{here.x + d.x, here.y + d.y};
+            if (map.isWalkable(next) && !seen[indexOf(next)] && !(isBlocked && isBlocked(next))) {
+                seen[indexOf(next)] = true;
+                cameFrom[indexOf(next)] = current;
+                frontier.push(indexOf(next));
+            }
+        }
+    }
+    return {};
+}
+
 }  // namespace ff

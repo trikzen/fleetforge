@@ -7,15 +7,27 @@
 
 namespace ff {
 
+enum class AgentState {
+    Idle,         // no order, standing still
+    ToPickup,     // driving to the shelf of its order
+    ToDropOff,    // carrying its order to a packing station
+};
+
 // One robot. The engine moves it a whole cell per tick.
 struct Agent {
+    int id = 0;
+    AgentState state = AgentState::Idle;
+    int orderId = -1;          // the order it is handling, or -1 for none
+    bool blocked = false;      // wanted to move this tick but the next cell was taken
+    int blockedTicks = 0;      // how many ticks in a row it has been blocked
+
     GridPos previous;  // where it was at the start of this tick (for smooth drawing)
     GridPos current;   // where it is now
-    GridPos target;    // where it is heading
     std::vector<GridPos> path;  // planned route; path[0] is the cell it started from
     std::size_t nextStep = 0;   // index in path of the next cell to drive to
 
     bool hasArrived() const { return nextStep >= path.size(); }
+    bool isCarrying() const { return state == AgentState::ToDropOff; }
 };
 
 }  // namespace ff

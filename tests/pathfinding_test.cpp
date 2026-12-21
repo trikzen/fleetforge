@@ -86,5 +86,35 @@ TEST(FindPath, SameInputGivesSamePath) {
     EXPECT_EQ(findPath(map, {0, 0}, {5, 3}), findPath(map, {0, 0}, {5, 3}));
 }
 
+TEST(FindPathToNearest, PicksTheClosestGoal) {
+    // Two packing cells; the one on the right is closer to the start.
+    const Map map = test::makeMap({"P....S.P"});
+    const auto isPacking = [&map](GridPos p) { return map.at(p.x, p.y) == Cell::DropOff; };
+    // From x=4 the left P is 4 steps away and the right one is blocked by the shelf.
+    EXPECT_EQ(findPathToNearest(map, {4, 0}, isPacking).back(), (GridPos{0, 0}));
+    // From x=6 the right P is 1 step away.
+    EXPECT_EQ(findPathToNearest(map, {6, 0}, isPacking).size() - 1, 1u);
+}
+
+TEST(FindPathToNearest, AvoidsBlockedCells) {
+    const Map map = test::makeMap({".....",
+                                   ".....",
+                                   "....."});
+    const auto isGoal = [](GridPos p) { return p == GridPos{4, 1}; };
+    const auto robotInTheWay = [](GridPos p) { return p == GridPos{2, 1}; };
+    const auto path = findPathToNearest(map, {0, 1}, isGoal, robotInTheWay);
+    ASSERT_EQ(path.size() - 1, 6u);  // 4 steps straight would cross (2,1), so it goes round
+    for (const GridPos p : path) {
+        EXPECT_NE(p, (GridPos{2, 1}));
+    }
+}
+
+TEST(FindPathToNearest, EmptyWhenNoGoalReachable) {
+    const Map map = test::makeMap({"..#P"});
+    EXPECT_TRUE(findPathToNearest(map, {0, 0}, [&map](GridPos p) {
+                    return map.at(p.x, p.y) == Cell::DropOff;
+                }).empty());
+}
+
 }  // namespace
 }  // namespace ff
