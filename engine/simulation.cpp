@@ -1,7 +1,6 @@
 #include "engine/simulation.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <functional>
 #include <stdexcept>
 #include <utility>
@@ -10,29 +9,32 @@
 
 namespace ff {
 
-Simulation::Simulation(Map map, const Config& config)
+Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config& config)
     : map_(std::move(map)),
+      scenario_(std::move(scenario)),
       ordersPerTick_(config.ordersPerMinute / 60.0 / config.ticksPerSecond),
       replanAfterBlockedTicks_(config.replanAfterBlockedTicks),
       rng_(config.seed) {
-    std::vector<GridPos> freeCells;
-    bool hasPacking = false;
+    std::vector<GridPos> freeCells;  // where robots may start: enterable, but not a drop-off
+    bool hasDropOff = false;
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
-            const Cell cell = map_.at(x, y);
-            if (cell == Cell::Shelf) {
-                shelves_.push_back({x, y});
-            } else if (cell == Cell::Floor) {
-                freeCells.push_back({x, y});
+            const GridPos cell{x, y};
+            if (map_.at(x, y) == Cell::Shelf) {
+                shelves_.push_back(cell);
             }
-            hasPacking = hasPacking || cell == Cell::DropOff;
+            if (scenario_->isDropOffSpot(map_, cell)) {
+                hasDropOff = true;
+            } else if (scenario_->canEnter(map_, cell)) {
+                freeCells.push_back(cell);
+            }
         }
     }
-    if (shelves_.empty() || !hasPacking) {
+    if (shelves_.empty() || !hasDropOff) {
         throw std::runtime_error("the map needs at least one shelf (S) and one packing station (P)");
     }
     if (static_cast<int>(freeCells.size()) < config.robotCount) {
-        throw std::runtime_error("the map has fewer floor cells than robots");
+        throw std::runtime_error("the map has fewer free cells than robots");
     }
 
     // Put each robot on a different random floor cell. Taking the picked cell out of the
@@ -80,6 +82,7 @@ void Simulation::spawnOrders() {
         order.shelf = freeShelves[randomBelow(freeShelves.size())];
         order.createdTick = tick_;
         orders_.push_back(order);
+        record(EventType::OrderCreated, nullptr, order.id, order.shelf);
     }
 }
 
@@ -103,40 +106,122 @@ void Simulation::assignOrders() {
             }
             order.status = OrderStatus::Assigned;
             order.agentId = agent.id;
+            record(EventType::OrderAssigned, &agent, order.id, agent.current);
             break;
         }
     }
 }
 
-// Robots move one at a time, in id order. If the next cell is taken, the robot waits.
-// A robot can follow right behind another, because the one in front moved first.
-// After waiting a few ticks in a row, it looks for a route that goes round the other robots.
+// Robots move one at a time, in id order, at most one cell per tick. A robot can follow
+// right behind another, because the one in front moved first. If the next cell is taken,
+// the yield rule decides what happens (see resolveBlock).
 void Simulation::moveAgents() {
+    // First, for every robot: where it was at the start of this tick, for smooth drawing.
+    // Done in its own loop, because a robot can be pushed aside before its own turn comes.
     for (Agent& agent : agents_) {
         agent.previous = agent.current;
         agent.blocked = false;
-        if (agent.state == AgentState::Idle) {
+    }
+    std::vector<bool> moved(agents_.size(), false);  // index = robot id
+
+    for (Agent& agent : agents_) {
+        if (agent.state == AgentState::Idle || moved[agent.id]) {
             continue;
+        }
+        if (agent.path.empty() && !planRoute(agent, false)) {
+            continue;  // working but without a route (e.g. after stepping aside): try again next tick
         }
         if (!agent.hasArrived()) {
             const GridPos next = agent.path[agent.nextStep];
-            if (isOccupied(next)) {
+            if (Agent* other = agentAt(next)) {  // declare and test in one go: null = cell free
                 agent.blocked = true;
                 ++agent.blockedTicks;
-                if (agent.blockedTicks >= replanAfterBlockedTicks_ && planRoute(agent, true)) {
-                    agent.blockedTicks = 0;  // found a way round; it starts on it next tick
+                if (agent.blockedTicks == 1) {  // log when it starts waiting, not every tick
+                    record(EventType::RobotBlocked, &agent, agent.orderId, agent.current);
                 }
+                resolveBlock(agent, *other, moved);
                 continue;
             }
             agent.blockedTicks = 0;
             agent.current = next;
             ++agent.nextStep;
+            moved[agent.id] = true;
         }
-        // An empty path means no route was found; the robot then stays put.
-        if (agent.hasArrived() && !agent.path.empty()) {
+        if (agent.hasArrived()) {
             handleArrival(agent);
         }
     }
+}
+
+// The yield rule: `agent` wants the cell where `other` is standing.
+void Simulation::resolveBlock(Agent& agent, Agent& other, std::vector<bool>& moved) {
+    // 1. An idle robot is in the way: it steps aside. Working robots have right of way.
+    if (other.state == AgentState::Idle) {
+        if (!moved[other.id] && stepAside(other, agent.current, moved)) {
+            record(EventType::RobotYielded, &other, -1, other.current);
+        }
+        return;  // agent drives on next tick, once the cell is free
+    }
+
+    // 2. Head-on: each wants the other's cell. If both re-planned, they would do it on the
+    //    same tick and could meet again forever, so exactly one of them gives way.
+    const bool headOn = !other.hasArrived() && other.path[other.nextStep] == agent.current;
+    if (headOn) {
+        Agent& loser = hasRightOfWay(agent, other) ? other : agent;
+        Agent& winner = (&loser == &agent) ? other : agent;  // & compares addresses: same robot?
+        if (planRoute(loser, true)) {
+            record(EventType::RobotYielded, &loser, loser.orderId, loser.current);
+        } else if (!moved[loser.id] && stepAside(loser, winner.current, moved)) {
+            // No way round from here: back off a cell, then plan from the new spot.
+            if (!planRoute(loser, true)) {
+                planRoute(loser, false);
+            }
+            record(EventType::RobotYielded, &loser, loser.orderId, loser.current);
+        }
+        loser.blockedTicks = 0;
+        return;
+    }
+
+    // 3. Anything else (e.g. a queue behind a busy robot): wait, and after a few ticks
+    //    look for a route round the robots in the way.
+    if (agent.blockedTicks >= replanAfterBlockedTicks_ && planRoute(agent, true)) {
+        agent.blockedTicks = 0;  // found a way round; it starts on it next tick
+        record(EventType::RobotReplanned, &agent, agent.orderId, agent.current);
+    }
+}
+
+// Moves a robot one cell to any free neighbour other than keepClear (the cell the other robot
+// is coming from, so we don't step into its way again). Returns false if there is no room.
+bool Simulation::stepAside(Agent& agent, GridPos keepClear, std::vector<bool>& moved) {
+    for (const GridPos d : scenario_->moves()) {
+        const GridPos cell{agent.current.x + d.x, agent.current.y + d.y};
+        if (cell != keepClear && scenario_->canEnter(map_, cell) && !isOccupied(cell)) {
+            agent.current = cell;
+            agent.path.clear();  // the old route started from the old cell
+            agent.nextStep = 0;
+            moved[agent.id] = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+// Who goes first when two robots meet head-on: one carrying an order beats one that isn't
+// (it is closer to finishing). Otherwise the lower id goes first, so the answer never changes.
+bool Simulation::hasRightOfWay(const Agent& a, const Agent& b) {
+    if (a.isCarrying() != b.isCarrying()) {
+        return a.isCarrying();
+    }
+    return a.id < b.id;
+}
+
+Agent* Simulation::agentAt(GridPos cell) {
+    for (Agent& agent : agents_) {
+        if (agent.current == cell) {
+            return &agent;
+        }
+    }
+    return nullptr;
 }
 
 void Simulation::handleArrival(Agent& agent) {
@@ -145,12 +230,14 @@ void Simulation::handleArrival(Agent& agent) {
     if (agent.state == AgentState::ToPickup) {
         order.status = OrderStatus::PickedUp;
         agent.state = AgentState::ToDropOff;
+        record(EventType::PickedUp, &agent, order.id, agent.current);
         planRoute(agent, false);  // if there is no route, the path is empty and it stays put
         return;
     }
 
     // Arrived at a packing station: the order is done.
     const int id = order.id;
+    record(EventType::Delivered, &agent, id, agent.current);
     std::erase_if(orders_, [id](const Order& o) { return o.id == id; });
     ++ordersDelivered_;
     agent.state = AgentState::Idle;
@@ -163,14 +250,15 @@ void Simulation::handleArrival(Agent& agent) {
 // the nearest packing station. With avoidRobots, cells with other robots count as walls.
 // Returns false, and leaves the old route alone, if there is no route.
 bool Simulation::planRoute(Agent& agent, bool avoidRobots) {
+    // The scenario decides what counts as "at the shelf" and "at a drop-off".
+    const Scenario& scenario = *scenario_;
+    const Map& map = map_;
     std::function<bool(GridPos)> isGoal;
     if (agent.state == AgentState::ToPickup) {
-        // Robots can't drive onto a shelf, so the goal is any cell next to it.
         const GridPos shelf = orderById(agent.orderId).shelf;
-        isGoal = [shelf](GridPos p) { return std::abs(p.x - shelf.x) + std::abs(p.y - shelf.y) == 1; };
+        isGoal = [&scenario, &map, shelf](GridPos p) { return scenario.isPickupSpot(map, shelf, p); };
     } else {
-        const Map& map = map_;
-        isGoal = [&map](GridPos p) { return map.at(p.x, p.y) == Cell::DropOff; };
+        isGoal = [&scenario, &map](GridPos p) { return scenario.isDropOffSpot(map, p); };
     }
 
     std::function<bool(GridPos)> isBlocked;
@@ -178,13 +266,18 @@ bool Simulation::planRoute(Agent& agent, bool avoidRobots) {
         isBlocked = [this](GridPos p) { return isOccupied(p); };
     }
 
-    std::vector<GridPos> path = findPathToNearest(map_, agent.current, isGoal, isBlocked);
+    std::vector<GridPos> path = findPathToNearest(map_, scenario, agent.current, isGoal, isBlocked);
     if (path.empty()) {
         return false;
     }
     agent.path = std::move(path);
     agent.nextStep = 1;  // path[0] is where it already is
     return true;
+}
+
+// Adds one entry to the event log. agent is a pointer so it can be nullptr ("no robot").
+void Simulation::record(EventType type, const Agent* agent, int orderId, GridPos where) {
+    log_.add({tick_, type, orderId, agent ? agent->id : -1, where});
 }
 
 bool Simulation::isOccupied(GridPos cell) const {

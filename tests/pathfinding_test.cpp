@@ -3,15 +3,18 @@
 #include <cstdlib>
 
 #include "engine/pathfinding.hpp"
+#include "engine/warehouse_scenario.hpp"
 #include "test_helpers.hpp"
 
 namespace ff {
 namespace {
 
+const WarehouseScenario kWarehouse;
+
 // Every step of a path is one cell up, down, left or right, onto a walkable cell.
 void expectValidPath(const Map& map, const std::vector<GridPos>& path) {
     for (std::size_t i = 0; i < path.size(); ++i) {
-        EXPECT_TRUE(map.isWalkable(path[i])) << "step " << i;
+        EXPECT_TRUE(kWarehouse.canEnter(map, path[i])) << "step " << i;
         if (i > 0) {
             EXPECT_EQ(std::abs(path[i].x - path[i - 1].x) + std::abs(path[i].y - path[i - 1].y), 1)
                 << "step " << i;
@@ -23,7 +26,7 @@ TEST(FindPath, StraightLineOnOpenFloor) {
     const Map map = test::makeMap({"#####",
                                    "#...#",
                                    "#####"});
-    const auto path = findPath(map, {1, 1}, {3, 1});
+    const auto path = findPath(map, kWarehouse, {1, 1}, {3, 1});
     ASSERT_EQ(path.size(), 3u);  // 2 steps, plus the start cell
     EXPECT_EQ(path.front(), (GridPos{1, 1}));
     EXPECT_EQ(path.back(), (GridPos{3, 1}));
@@ -31,7 +34,7 @@ TEST(FindPath, StraightLineOnOpenFloor) {
 
 TEST(FindPath, StartIsGoal) {
     const Map map = test::makeMap({"..."});
-    EXPECT_EQ(findPath(map, {1, 0}, {1, 0}), (std::vector<GridPos>{{1, 0}}));
+    EXPECT_EQ(findPath(map, kWarehouse, {1, 0}, {1, 0}), (std::vector<GridPos>{{1, 0}}));
 }
 
 TEST(FindPath, GoesAroundAShelf) {
@@ -40,7 +43,7 @@ TEST(FindPath, GoesAroundAShelf) {
                                    "..S..",
                                    "..S..",
                                    "#####"});
-    const auto path = findPath(map, {1, 2}, {3, 2});
+    const auto path = findPath(map, kWarehouse, {1, 2}, {3, 2});
     ASSERT_FALSE(path.empty());
     EXPECT_EQ(path.size() - 1, 6u);  // 2 up, 2 right, 2 down
     expectValidPath(map, path);
@@ -57,7 +60,7 @@ TEST(FindPath, ShortestRouteOnTheSmallShop) {
                                    "#........#",
                                    "#PPPPPPPP#",
                                    "##########"});
-    const auto path = findPath(map, {1, 1}, {8, 7});
+    const auto path = findPath(map, kWarehouse, {1, 1}, {8, 7});
     ASSERT_FALSE(path.empty());
     EXPECT_EQ(path.size() - 1, 13u);  // 7 right + 6 down; the aisles allow a straight route
     expectValidPath(map, path);
@@ -67,14 +70,14 @@ TEST(FindPath, NoRouteWhenWalledOff) {
     const Map map = test::makeMap({"..#..",
                                    "..#..",
                                    "..#.."});
-    EXPECT_TRUE(findPath(map, {0, 0}, {4, 0}).empty());
+    EXPECT_TRUE(findPath(map, kWarehouse, {0, 0}, {4, 0}).empty());
 }
 
 TEST(FindPath, NoRouteToAShelfOrOffTheMap) {
     const Map map = test::makeMap({"..S.."});
-    EXPECT_TRUE(findPath(map, {0, 0}, {2, 0}).empty());   // shelves can't be driven onto
-    EXPECT_TRUE(findPath(map, {0, 0}, {9, 0}).empty());   // outside the map
-    EXPECT_TRUE(findPath(map, {-1, 0}, {1, 0}).empty());  // start outside the map
+    EXPECT_TRUE(findPath(map, kWarehouse, {0, 0}, {2, 0}).empty());   // shelves can't be driven onto
+    EXPECT_TRUE(findPath(map, kWarehouse, {0, 0}, {9, 0}).empty());   // outside the map
+    EXPECT_TRUE(findPath(map, kWarehouse, {-1, 0}, {1, 0}).empty());  // start outside the map
 }
 
 TEST(FindPath, SameInputGivesSamePath) {
@@ -83,7 +86,7 @@ TEST(FindPath, SameInputGivesSamePath) {
                                    "......",
                                    "......",
                                    "......"});
-    EXPECT_EQ(findPath(map, {0, 0}, {5, 3}), findPath(map, {0, 0}, {5, 3}));
+    EXPECT_EQ(findPath(map, kWarehouse, {0, 0}, {5, 3}), findPath(map, kWarehouse, {0, 0}, {5, 3}));
 }
 
 TEST(FindPathToNearest, PicksTheClosestGoal) {
@@ -91,9 +94,9 @@ TEST(FindPathToNearest, PicksTheClosestGoal) {
     const Map map = test::makeMap({"P....S.P"});
     const auto isPacking = [&map](GridPos p) { return map.at(p.x, p.y) == Cell::DropOff; };
     // From x=4 the left P is 4 steps away and the right one is blocked by the shelf.
-    EXPECT_EQ(findPathToNearest(map, {4, 0}, isPacking).back(), (GridPos{0, 0}));
+    EXPECT_EQ(findPathToNearest(map, kWarehouse, {4, 0}, isPacking).back(), (GridPos{0, 0}));
     // From x=6 the right P is 1 step away.
-    EXPECT_EQ(findPathToNearest(map, {6, 0}, isPacking).size() - 1, 1u);
+    EXPECT_EQ(findPathToNearest(map, kWarehouse, {6, 0}, isPacking).size() - 1, 1u);
 }
 
 TEST(FindPathToNearest, AvoidsBlockedCells) {
@@ -102,7 +105,7 @@ TEST(FindPathToNearest, AvoidsBlockedCells) {
                                    "....."});
     const auto isGoal = [](GridPos p) { return p == GridPos{4, 1}; };
     const auto robotInTheWay = [](GridPos p) { return p == GridPos{2, 1}; };
-    const auto path = findPathToNearest(map, {0, 1}, isGoal, robotInTheWay);
+    const auto path = findPathToNearest(map, kWarehouse, {0, 1}, isGoal, robotInTheWay);
     ASSERT_EQ(path.size() - 1, 6u);  // 4 steps straight would cross (2,1), so it goes round
     for (const GridPos p : path) {
         EXPECT_NE(p, (GridPos{2, 1}));
@@ -111,7 +114,7 @@ TEST(FindPathToNearest, AvoidsBlockedCells) {
 
 TEST(FindPathToNearest, EmptyWhenNoGoalReachable) {
     const Map map = test::makeMap({"..#P"});
-    EXPECT_TRUE(findPathToNearest(map, {0, 0}, [&map](GridPos p) {
+    EXPECT_TRUE(findPathToNearest(map, kWarehouse, {0, 0}, [&map](GridPos p) {
                     return map.at(p.x, p.y) == Cell::DropOff;
                 }).empty());
 }

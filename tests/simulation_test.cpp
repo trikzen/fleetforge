@@ -8,23 +8,15 @@
 namespace ff {
 namespace {
 
-const Map kShop = test::makeMap({"##########",
-                                 "#..S..S..#",
-                                 "#..S..S..#",
-                                 "#........#",
-                                 "#..S..S..#",
-                                 "#..S..S..#",
-                                 "#........#",
-                                 "#PPPPPPPP#",
-                                 "##########"});
+const Map kShop = test::smallShop();
 
 TEST(Simulation, RobotsMoveAtMostOneCellPerTickAndNeverShareACell) {
-    Simulation sim(kShop, Config{});
+    Simulation sim = test::makeWarehouseSim(kShop);
     for (int tick = 0; tick < 2000; ++tick) {
         sim.step();
         const auto& robots = sim.agents();
         for (std::size_t i = 0; i < robots.size(); ++i) {
-            EXPECT_TRUE(sim.map().isWalkable(robots[i].current));
+            EXPECT_TRUE(sim.scenario().canEnter(sim.map(), robots[i].current));
             EXPECT_LE(std::abs(robots[i].current.x - robots[i].previous.x) +
                           std::abs(robots[i].current.y - robots[i].previous.y),
                       1);
@@ -36,11 +28,11 @@ TEST(Simulation, RobotsMoveAtMostOneCellPerTickAndNeverShareACell) {
 }
 
 TEST(Simulation, OrdersAppearOnShelvesAtTheConfiguredRate) {
-    Config config;
+    Config config = test::testConfig();
     config.ordersPerMinute = 60;  // one per simulated second
     config.ticksPerSecond = 5;
     config.robotCount = 0;        // no robots, so nothing gets delivered
-    Simulation sim(kShop, config);
+    Simulation sim = test::makeWarehouseSim(kShop, config);
     for (int i = 0; i < 25; ++i) {
         sim.step();
     }
@@ -52,7 +44,7 @@ TEST(Simulation, OrdersAppearOnShelvesAtTheConfiguredRate) {
 }
 
 TEST(Simulation, RobotsDeliverOrders) {
-    Simulation sim(kShop, Config{});
+    Simulation sim = test::makeWarehouseSim(kShop);
     for (int i = 0; i < 1500; ++i) {  // 5 simulated minutes, about 100 orders
         sim.step();
     }
@@ -60,8 +52,8 @@ TEST(Simulation, RobotsDeliverOrders) {
 }
 
 TEST(Simulation, SameSeedGivesSameRun) {
-    Simulation a(kShop, Config{});
-    Simulation b(kShop, Config{});
+    Simulation a = test::makeWarehouseSim(kShop);
+    Simulation b = test::makeWarehouseSim(kShop);
     for (int tick = 0; tick < 1000; ++tick) {
         a.step();
         b.step();
@@ -72,12 +64,31 @@ TEST(Simulation, SameSeedGivesSameRun) {
     EXPECT_EQ(a.ordersDelivered(), b.ordersDelivered());
 }
 
+// Before the yield rule, these runs froze for good (DEVLOG.md #1): small shop seeds 1 and 7
+// at 50 orders/min. Now orders must still be getting delivered at the end.
+TEST(Simulation, BusyRunsDoNotFreeze) {
+    for (const std::uint32_t seed : {1u, 7u}) {
+        Config config = test::testConfig();
+        config.seed = seed;
+        config.ordersPerMinute = 50;
+        Simulation sim = test::makeWarehouseSim(kShop, config);
+        for (int i = 0; i < 12000; ++i) {  // 40 simulated minutes
+            sim.step();
+        }
+        const int before = sim.ordersDelivered();
+        for (int i = 0; i < 1500; ++i) {  // 5 more minutes
+            sim.step();
+        }
+        EXPECT_GT(sim.ordersDelivered() - before, 200) << "seed " << seed;  // ~250 expected
+    }
+}
+
 TEST(Simulation, RejectsMapsItCannotRun) {
-    EXPECT_THROW(Simulation(test::makeMap({"#....P#"}), Config{}), std::runtime_error);  // no shelf
-    EXPECT_THROW(Simulation(test::makeMap({"#..S..#"}), Config{}), std::runtime_error);  // no packing
-    Config tooMany;
+    EXPECT_THROW(test::makeWarehouseSim(test::makeMap({"#....P#"})), std::runtime_error);  // no shelf
+    EXPECT_THROW(test::makeWarehouseSim(test::makeMap({"#..S..#"})), std::runtime_error);  // no packing
+    Config tooMany = test::testConfig();
     tooMany.robotCount = 50;
-    EXPECT_THROW(Simulation(kShop, tooMany), std::runtime_error);  // not enough floor
+    EXPECT_THROW(test::makeWarehouseSim(kShop, tooMany), std::runtime_error);  // not enough floor
 }
 
 }  // namespace

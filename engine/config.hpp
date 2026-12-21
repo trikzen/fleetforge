@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 
@@ -11,9 +12,10 @@ struct Config {
     std::string mapPath = "maps/big_warehouse.txt";  // relative to where you run the app
     std::uint32_t seed = 42;       // one seed for all randomness: same seed, same run
     int robotCount = 10;
-    double ordersPerMinute = 20;   // in simulated minutes
+    double ordersPerMinute = 50;   // in simulated minutes
     int replanAfterBlockedTicks = 3;  // a stuck robot looks for a way round other robots
-    double ticksPerSecond = 5;     // simulation speed, independent of frame rate
+    double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
+    std::array<int, 3> speeds = {1, 5, 20};  // keys 1, 2, 3 pick one of these
 
     // Window
     int windowWidth = 1000;

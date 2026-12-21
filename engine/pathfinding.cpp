@@ -1,7 +1,6 @@
 #include "engine/pathfinding.hpp"
 
 #include <algorithm>
-#include <cstdlib>
 #include <functional>
 #include <limits>
 #include <queue>
@@ -10,12 +9,6 @@
 namespace ff {
 
 namespace {
-
-// Estimated steps left: the distance if nothing were in the way.
-// It never overestimates, which is what makes A* find a shortest path.
-int manhattan(GridPos a, GridPos b) {
-    return std::abs(a.x - b.x) + std::abs(a.y - b.y);
-}
 
 // One entry in the "cells to look at next" queue.
 struct Candidate {
@@ -31,8 +24,9 @@ struct Candidate {
 
 }  // namespace
 
-std::vector<GridPos> findPath(const Map& map, GridPos start, GridPos goal) {
-    if (!map.isWalkable(start) || !map.isWalkable(goal)) {
+std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
+                              GridPos goal) {
+    if (!scenario.canEnter(map, start) || !scenario.canEnter(map, goal)) {
         return {};
     }
 
@@ -52,9 +46,8 @@ std::vector<GridPos> findPath(const Map& map, GridPos start, GridPos goal) {
     const int startIndex = indexOf(start);
     const int goalIndex = indexOf(goal);
     stepsFromStart[startIndex] = 0;
-    open.push({manhattan(start, goal), manhattan(start, goal), startIndex});
-
-    constexpr GridPos kDirections[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};  // up, right, down, left
+    const int startEstimate = scenario.estimateSteps(start, goal);
+    open.push({startEstimate, startEstimate, startIndex});
 
     while (!open.empty()) {
         const int current = open.top().index;
@@ -75,9 +68,9 @@ std::vector<GridPos> findPath(const Map& map, GridPos start, GridPos goal) {
         }
 
         const GridPos here = posOf(current);
-        for (const GridPos d : kDirections) {
+        for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (!map.isWalkable(next)) {
+            if (!scenario.canEnter(map, next)) {
                 continue;
             }
             const int nextIndex = indexOf(next);
@@ -85,7 +78,7 @@ std::vector<GridPos> findPath(const Map& map, GridPos start, GridPos goal) {
             if (steps < stepsFromStart[nextIndex]) {
                 stepsFromStart[nextIndex] = steps;
                 cameFrom[nextIndex] = current;
-                const int h = manhattan(next, goal);
+                const int h = scenario.estimateSteps(next, goal);
                 open.push({steps + h, h, nextIndex});
             }
         }
@@ -93,10 +86,10 @@ std::vector<GridPos> findPath(const Map& map, GridPos start, GridPos goal) {
     return {};  // searched everything reachable without finding the goal
 }
 
-std::vector<GridPos> findPathToNearest(const Map& map, GridPos start,
+std::vector<GridPos> findPathToNearest(const Map& map, const Scenario& scenario, GridPos start,
                                        const std::function<bool(GridPos)>& isGoal,
                                        const std::function<bool(GridPos)>& isBlocked) {
-    if (!map.isWalkable(start)) {
+    if (!scenario.canEnter(map, start)) {
         return {};
     }
 
@@ -112,8 +105,6 @@ std::vector<GridPos> findPathToNearest(const Map& map, GridPos start,
     frontier.push(indexOf(start));
     seen[indexOf(start)] = true;
 
-    constexpr GridPos kDirections[] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
-
     while (!frontier.empty()) {
         const int current = frontier.front();
         frontier.pop();
@@ -128,9 +119,9 @@ std::vector<GridPos> findPathToNearest(const Map& map, GridPos start,
             return path;
         }
 
-        for (const GridPos d : kDirections) {
+        for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (map.isWalkable(next) && !seen[indexOf(next)] && !(isBlocked && isBlocked(next))) {
+            if (scenario.canEnter(map, next) && !seen[indexOf(next)] && !(isBlocked && isBlocked(next))) {
                 seen[indexOf(next)] = true;
                 cameFrom[indexOf(next)] = current;
                 frontier.push(indexOf(next));

@@ -1,9 +1,13 @@
 #pragma once
 
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "engine/config.hpp"
 #include "engine/map.hpp"
+#include "engine/simulation.hpp"
+#include "engine/warehouse_scenario.hpp"
 
 namespace ff::test {
 
@@ -22,6 +26,34 @@ inline Map makeMap(const std::vector<std::string>& rows) {
         }
     }
     return map;
+}
+
+// maps/small_shop.txt
+inline Map smallShop() {
+    return makeMap({"##########",
+                    "#..S..S..#",
+                    "#..S..S..#",
+                    "#........#",
+                    "#..S..S..#",
+                    "#..S..S..#",
+                    "#........#",
+                    "#PPPPPPPP#",
+                    "##########"});
+}
+
+// Settings written out in full, so tests don't change when you tweak config.hpp.
+inline Config testConfig() {
+    Config config;
+    config.seed = 42;
+    config.robotCount = 10;
+    config.ordersPerMinute = 20;
+    config.ticksPerSecond = 5;
+    config.replanAfterBlockedTicks = 3;
+    return config;
+}
+
+inline Simulation makeWarehouseSim(const Map& map, const Config& config = testConfig()) {
+    return Simulation(map, std::make_unique<WarehouseScenario>(), config);
 }
 
 }  // namespace ff::test

@@ -22,7 +22,8 @@ target_compile_options(project_warnings INTERFACE -Wall -Wextra -Wpedantic)
 add_library(engine STATIC
   engine/map.cpp
   engine/pathfinding.cpp
-  engine/simulation.cpp)
+  engine/simulation.cpp
+  engine/warehouse_scenario.cpp)
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(engine PRIVATE project_warnings)
 
@@ -45,7 +46,8 @@ if(FLEETFORGE_BUILD_TESTS)
   enable_testing()
   add_executable(tests
     tests/pathfinding_test.cpp
-    tests/simulation_test.cpp)
+    tests/simulation_test.cpp
+    tests/event_log_test.cpp)
   target_link_libraries(tests PRIVATE engine GTest::gtest_main project_warnings)
   include(GoogleTest)
   gtest_discover_tests(tests)

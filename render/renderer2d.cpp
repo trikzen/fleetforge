@@ -97,10 +97,10 @@ void Renderer2D::draw(const Simulation& sim, float alpha) const {
     for (const Order& order : sim.orders()) {
         waiting += order.status == OrderStatus::Waiting ? 1 : 0;
     }
-    const std::string text = "Delivered: " + std::to_string(sim.ordersDelivered()) +
-                             "    Waiting: " + std::to_string(waiting) +
-                             "    In progress: " + std::to_string(sim.orders().size() - waiting) +
-                             "    Tick: " + std::to_string(sim.tick());
+    const std::string text = "Delivered " + std::to_string(sim.ordersDelivered()) +
+                             "   Waiting " + std::to_string(waiting) +
+                             "   Busy " + std::to_string(sim.orders().size() - waiting) +
+                             "   Tick " + std::to_string(sim.tick());
     DrawText(text.c_str(), kMargin, (kTopBar - kFontSize) / 2 + 4, kFontSize, RAYWHITE);
 }
 
