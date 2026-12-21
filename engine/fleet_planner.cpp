@@ -22,6 +22,12 @@ struct Candidate {
     auto operator<=>(const Candidate&) const = default;
 };
 
+// Like the scenario's canEnter, but charging stations are only for the robot that claimed them.
+bool mayEnter(const Map& map, const Scenario& scenario, const PlanRequest& robot, GridPos cell) {
+    return scenario.canEnter(map, cell) &&
+           (!scenario.isChargingSpot(map, cell) || robot.charger == cell);
+}
+
 }  // namespace
 
 StepsToGoal::StepsToGoal(const Map& map, const Scenario& scenario,
@@ -41,6 +47,9 @@ StepsToGoal::StepsToGoal(const Map& map, const Scenario& scenario,
     while (!frontier.empty()) {
         const GridPos here = frontier.front();
         frontier.pop();
+        if (scenario.isChargingSpot(map, here) && from(here) != 0) {
+            continue;  // a robot can drive out of a charging station, but never through one
+        }
         for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x - d.x, here.y - d.y};  // minus: we search backwards
             if (scenario.canEnter(map, next) && from(next) == kUnreachable && !isObstacle(next)) {
@@ -162,7 +171,7 @@ bool FleetPlanner::push(PushState& state, int id, int pushedBy) {
     addOption(here, 0);
     for (const GridPos d : state.scenario.moves()) {
         const GridPos p{here.x + d.x, here.y + d.y};
-        if (state.scenario.canEnter(state.map, p)) {
+        if (mayEnter(state.map, state.scenario, request, p)) {
             addOption(p, 1);  // a robot without a job would rather stay
         }
     }
@@ -253,7 +262,7 @@ bool FleetPlanner::planOne(const Map& map, const Scenario& scenario, const PlanR
         };
         for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (scenario.canEnter(map, next)) {
+            if (mayEnter(map, scenario, robot, next)) {
                 tryGo(next, true);
             }
         }

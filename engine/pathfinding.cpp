@@ -10,6 +10,16 @@ namespace ff {
 
 namespace {
 
+// Can a route go through this cell? Not through a charging station: that is only a place to end
+// up, and a robot may be standing there for a long time.
+bool canPass(const Map& map, const Scenario& scenario, GridPos cell) {
+    return scenario.canEnter(map, cell) && !scenario.isChargingSpot(map, cell);
+}
+
+}  // namespace
+
+namespace {
+
 // One entry in the "cells to look at next" queue.
 struct Candidate {
     int f;      // steps so far + estimated steps left
@@ -84,7 +94,9 @@ std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos 
 
         for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (!scenario.canEnter(map, next) || (isBlocked && isBlocked(next))) {
+            const bool isGoal = std::find(goals.begin(), goals.end(), next) != goals.end();
+            if (!(isGoal ? scenario.canEnter(map, next) : canPass(map, scenario, next)) ||
+                (isBlocked && isBlocked(next))) {
                 continue;
             }
             const int nextIndex = indexOf(next);
@@ -135,7 +147,7 @@ std::vector<GridPos> findPathToNearest(const Map& map, const Scenario& scenario,
 
         for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (scenario.canEnter(map, next) && !seen[indexOf(next)] && !(isBlocked && isBlocked(next))) {
+            if (canPass(map, scenario, next) && !seen[indexOf(next)] && !(isBlocked && isBlocked(next))) {
                 seen[indexOf(next)] = true;
                 cameFrom[indexOf(next)] = current;
                 frontier.push(indexOf(next));
@@ -161,7 +173,7 @@ RoutesFrom::RoutesFrom(const Map& map, const Scenario& scenario, GridPos start,
         const int current = cellsByDistance_[i];
         for (const GridPos d : scenario.moves()) {
             const GridPos next{current % width_ + d.x, current / width_ + d.y};
-            if (!scenario.canEnter(map, next) || (isBlocked && isBlocked(next))) {
+            if (!canPass(map, scenario, next) || (isBlocked && isBlocked(next))) {
                 continue;
             }
             const int nextIndex = next.y * width_ + next.x;

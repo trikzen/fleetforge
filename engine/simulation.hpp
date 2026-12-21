@@ -36,6 +36,13 @@ public:
     void setPathfinding(PathfindingKind kind);
     PathfindingKind pathfinding() const { return config_.pathfinding; }
 
+    // Switch batteries on or off. Every robot starts with a full one. On a map without charging
+    // stations this does nothing.
+    void setBattery(bool on);
+    bool batteryOn() const;
+    double batteryLevel(const Agent& agent) const;  // 0 (empty) to 1 (full)
+    bool batteryLow(const Agent& agent) const;      // needs to charge before its next order
+
     // Live controls. They act at once, between two ticks, and are logged. The same calls at
     // the same ticks give the same run, so a run with controls can still be replayed.
     void setOrdersPerMinute(double ordersPerMinute);
@@ -49,7 +56,7 @@ public:
     void rushHour(int count);
 
     // A broken robot stops dead and blocks its cell. Its order goes back to waiting at its
-    // shelf. Repairing makes it idle again.
+    // shelf. Repairing makes it idle again, with a full battery.
     void breakRobot(int id);
     void repairRobot(int id);
     void breakRandomRobot();  // does nothing if every robot is already broken
@@ -71,6 +78,13 @@ private:
     void releaseOrder(Agent& agent);
     void assignOrders();
 
+    // Batteries (engine/battery.cpp)
+    void sendToChargers();
+    void updateBatteries();
+    bool isRecovering(const Agent& agent) const;
+    bool isOnCharger(const Agent& agent) const;
+    const StepsToGoal& stepsToCharger(GridPos charger);
+
     // Cooperative A*
     std::vector<TimedPath> planFleet();
     void moveByPlan(const std::vector<TimedPath>& plans);
@@ -88,6 +102,7 @@ private:
 
     void handleArrival(Agent& agent);
     void planOwnRoute(Agent& agent);
+    bool isGoingSomewhere(const Agent& agent) const;
     void record(EventType type, const Agent* agent, int orderId, GridPos where,
                 double value = 0);
 
@@ -109,9 +124,11 @@ private:
     EventLog log_;
     double ordersPerTick_;
     std::vector<GridPos> shelves_;
+    std::vector<GridPos> chargers_;
     FleetPlanner planner_;
-    // Distances to each shelf and to the packing stations, worked out when first needed.
-    std::vector<std::optional<StepsToGoal>> shelfSteps_;  // index = cell of the shelf
+    // Distances to each shelf, charging station and to the nearest packing station, worked out
+    // when first needed.
+    std::vector<std::optional<StepsToGoal>> cellSteps_;  // index = cell of the shelf or station
     std::optional<StepsToGoal> dropOffSteps_;
     std::vector<Agent> agents_;
     std::vector<Order> orders_;

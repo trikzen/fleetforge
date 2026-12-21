@@ -473,3 +473,49 @@ isn't so: all three delivered the same mix (14.3 rows).
 - On the narrow aisle at 150 orders/min, the slowest 5% do wait longer (104 s instead of 83 s).
 - In the small shop everything is close by, so there is little to gain.
 - A robot that is already on its way never swaps orders with another one.
+
+---
+
+## 6. Batteries: one empty robot can stop everybody
+
+**Added:** v1.2, with a switch. Off is the default, and then nothing changes at all.
+
+Every step costs battery. A robot that runs low finishes its order, claims a free charging
+station, fills up and goes back to work. The stations are bays in the outer wall, so a robot can
+stand there for half a minute without being in the way.
+
+### What went wrong
+
+- **Bays next to each other became a side lane.** In a crowd, robots drove through the four
+  stations on the side of the big warehouse as a shortcut, even with batteries off. Now a route can
+  end in a station, but never go through one, and only the robot that claimed it may enter.
+- **A dead robot blocks the fleet.** At first a robot that ran empty stopped where it was. With 30
+  robots on the narrow aisle, sooner or later that happened inside the aisle, and nothing could
+  pass again: 6 of 6 runs froze, at 17 deliveries a minute. A bigger reserve only made it rarer.
+  Now an empty robot crawls on at a quarter of the speed. The same map does 70 a minute, and none
+  of 10 runs froze.
+- **Nobody let the low robot out.** With plain A\*, a robot leaving the aisle to charge had to give
+  way to robots coming in for new orders. They filled the doorway, so nobody moved. A robot on its
+  way to charge now has the same right of way as one carrying an order.
+
+### What it costs
+
+Cooperative A\* and the global auction, 10 seeds of 30 simulated minutes:
+
+| Map | Robots | Orders/min | Battery off | Battery on | Time spent charging |
+| --- | --- | --- | --- | --- | --- |
+| Big warehouse | 10 | 50 | 49.8/min | 49.8/min | 18% |
+| Big warehouse | 10 | 75 | 74.7/min | 73.8/min | 24% |
+| Big warehouse | 10 | 90 | 89.6/min | **75.5/min** | 24% |
+| Small shop | 30 | 150 | 149.9/min | 149.9/min | 7% |
+| Narrow aisle | 10 | 50 | 49.7/min | 49.5/min | 23% |
+
+As long as the fleet has time to spare, charging fits in the gaps. After that it costs about as
+much as the time spent charging. It also makes a good strategy worth more: at 75 orders/min with
+batteries, nearest-robot and the auction only manage 60, and the global auction 74.
+
+### Still open
+
+- *Plain A\** with 20 or more robots on the narrow aisle gets much slower with batteries on
+  (46 to 25 a minute with 30 robots), and 1 of 10 runs froze.
+- Robots only charge when they are low. Topping up in quiet moments would help before a rush.

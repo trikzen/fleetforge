@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include "render/status_colours.hpp"
 
@@ -13,8 +14,40 @@ Color Renderer2D::colourOf(Cell cell) const {
         case Cell::Wall:    return theme_.wall;
         case Cell::Shelf:   return theme_.shelf;
         case Cell::DropOff: return theme_.dropOff;
+        case Cell::Charger: return theme_.charger;
     }
     return MAGENTA;  // can't happen; bright, so a forgotten cell type stands out
+}
+
+// A lightning bolt, as two triangles. raylib wants the corners counterclockwise.
+void Renderer2D::drawBolt(Vector2 middle, float size) {
+    const auto at = [&](float x, float y) {
+        return Vector2{middle.x + x * size, middle.y + y * size};
+    };
+    DrawTriangle(at(0.12f, -0.36f), at(-0.22f, 0.06f), at(0.06f, 0.06f), kChargerBolt);
+    DrawTriangle(at(-0.06f, -0.06f), at(-0.12f, 0.36f), at(0.22f, -0.06f), kChargerBolt);
+}
+
+// A small bar across the top of a robot: red when it is low, green otherwise.
+void Renderer2D::drawBattery(Vector2 middle, float size, float level, bool low) {
+    const float width = size * 0.8f;
+    const float height = std::max(5.0f, size * 0.24f);
+    const Rectangle box{middle.x - width / 2, middle.y - size * 0.5f, width, height};
+    DrawRectangleRec(box, kBatteryCase);
+    DrawRectangleRec({box.x + 1, box.y + 1, (width - 2) * level, height - 2},
+                     low ? kBatteryLow : kBatteryOk);
+}
+
+// "73%" in a little box above a robot.
+void Renderer2D::drawPercentage(Vector2 middle, float size, double level) const {
+    constexpr int kFont = 20;
+    constexpr int kPad = 4;
+    const std::string text = std::to_string(static_cast<int>(std::lround(level * 100))) + "%";
+    const int width = MeasureText(text.c_str(), kFont) + 2 * kPad;
+    const int x = static_cast<int>(middle.x) - width / 2;
+    const int y = static_cast<int>(middle.y - size * 0.5f) - kFont - 2 * kPad - 2;
+    DrawRectangle(x, y, width, kFont + 2 * kPad, kBatteryCase);
+    DrawText(text.c_str(), x + kPad, y + kPad, kFont, theme_.text);
 }
 
 void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const {
@@ -33,7 +66,12 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
     // 1. The map.
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
-            drawCell({x, y}, colourOf(map.at(x, y)));
+            // Without batteries there are no charging stations: just the wall they are set in.
+            const bool charger = map.at(x, y) == Cell::Charger;
+            drawCell({x, y}, colourOf(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y)));
+            if (charger && sim.batteryOn()) {
+                drawBolt(at.centre(static_cast<float>(x), static_cast<float>(y)), size);
+            }
         }
     }
 
@@ -60,6 +98,8 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
     }
 
     // 4. Robots. Interpolation: prev + (curr - prev) * alpha.
+    // The one under the mouse also shows its battery, so you can see it before it runs low.
+    const Agent* hovered = sim.batteryOn() ? robotUnder(sim, at, GetMousePosition()) : nullptr;
     for (const Agent& agent : sim.agents()) {
         const Vector2 middle =
             at.centre(agent.previous.x + (agent.current.x - agent.previous.x) * alpha,
@@ -78,6 +118,21 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
             DrawLineEx({middle.x - arm, middle.y + arm}, {middle.x + arm, middle.y - arm},
                        thickness, kBrokenMarkColour);
         }
+        const bool charging = agent.state == AgentState::Charging;
+        // By default only when it matters, to keep the map calm.
+        const bool matters = charging || sim.batteryLow(agent);
+        const bool showBar = batteryBars_ == BatteryBars::All ||
+                             (batteryBars_ == BatteryBars::LowOrCharging && matters);
+        if (sim.batteryOn() && (showBar || &agent == hovered)) {
+            const bool low = sim.batteryLow(agent) && !charging;
+            drawBattery(middle, size, static_cast<float>(sim.batteryLevel(agent)), low);
+        }
+    }
+    if (hovered != nullptr) {  // last, so no other robot is drawn over it
+        const Vector2 middle =
+            at.centre(hovered->previous.x + (hovered->current.x - hovered->previous.x) * alpha,
+                      hovered->previous.y + (hovered->current.y - hovered->previous.y) * alpha);
+        drawPercentage(middle, size, sim.batteryLevel(*hovered));
     }
 
     drawCounters(sim, area);

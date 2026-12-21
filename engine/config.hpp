@@ -41,6 +41,13 @@ struct Config {
     // Plain A* with the yield rule
     int replanAfterBlockedTicks = 3;  // a stuck robot looks for a way round other robots
     int shakeAfterBlockedTicks = 20;  // stuck this long: take one random step and plan again
+    // Battery
+    bool battery = false;          // robots drain and must recharge; B key switches
+    int batterySteps = 400;        // a full battery lasts this many steps
+    int lowBatterySteps = 120;     // below this: no new orders, go and charge. Must be enough to
+                                   // finish an order across the whole map and reach a station.
+    int crawlTicks = 4;            // a robot that ran empty only moves once every 4 ticks
+    int chargePerTick = 3;         // steps gained per tick of charging
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
 
     // App: what the control panel offers

@@ -15,6 +15,7 @@ std::optional<Cell> cellFromChar(char c) {
         case 'S': return Cell::Shelf;
         case '.': return Cell::Floor;
         case 'P': return Cell::DropOff;
+        case 'C': return Cell::Charger;
         default:  return std::nullopt;
     }
 }

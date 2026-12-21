@@ -33,6 +33,7 @@ target_compile_options(project_warnings INTERFACE -Wall -Wextra -Wpedantic)
 
 # --- Engine: the simulation. Must never know about raylib. ---
 add_library(engine STATIC
+  engine/battery.cpp
   engine/fleet_planner.cpp
   engine/map.cpp
   engine/min_cost_matching.cpp
@@ -66,6 +67,7 @@ if(FLEETFORGE_BUILD_TESTS)
 
   enable_testing()
   add_executable(tests
+    tests/battery_test.cpp
     tests/fleet_planner_test.cpp
     tests/global_auction_test.cpp
     tests/map_presets_test.cpp

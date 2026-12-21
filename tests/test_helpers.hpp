@@ -12,7 +12,8 @@
 namespace ff::test {
 
 // Builds a Map from rows of text, so a test can show its map right next to it.
-// Uses the same characters as the map files: # wall, S shelf, . floor, P packing.
+// Uses the same characters as the map files: # wall, S shelf, . floor, P packing,
+// C charging station.
 inline Map makeMap(const std::vector<std::string>& rows) {
     Map map(static_cast<int>(rows[0].size()), static_cast<int>(rows.size()));
     for (int y = 0; y < map.height(); ++y) {
@@ -21,6 +22,7 @@ inline Map makeMap(const std::vector<std::string>& rows) {
                 case '#': map.set(x, y, Cell::Wall); break;
                 case 'S': map.set(x, y, Cell::Shelf); break;
                 case 'P': map.set(x, y, Cell::DropOff); break;
+                case 'C': map.set(x, y, Cell::Charger); break;
                 default: break;  // floor
             }
         }
@@ -39,6 +41,16 @@ inline Map smallShop() {
                     "#........#",
                     "#PPPPPPPP#",
                     "##########"});
+}
+
+// The small shop with charging stations set in the side walls, like the real map file.
+inline Map shopWithChargers() {
+    Map map = smallShop();
+    for (const int y : {3, 6}) {
+        map.set(0, y, Cell::Charger);
+        map.set(9, y, Cell::Charger);
+    }
+    return map;
 }
 
 // Long aisles, so it matters which robot gets which order.
@@ -63,6 +75,11 @@ inline Config testConfig() {
     config.replanAfterBlockedTicks = 3;
     config.shakeAfterBlockedTicks = 20;
     config.strategy = StrategyKind::Auction;
+    config.battery = false;
+    config.batterySteps = 400;
+    config.lowBatterySteps = 120;
+    config.crawlTicks = 4;
+    config.chargePerTick = 3;
     config.congestionPenalty = 2;
     config.waitingBonus = 0.1;
     return config;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "engine/grid_pos.hpp"
@@ -30,7 +31,9 @@ private:
 struct PlanRequest {
     GridPos start;
     const StepsToGoal* goal = nullptr;  // nullptr: no job, happy anywhere, but will move aside
-    bool canMove = true;                // false: broken, stays where it is
+    bool canMove = true;                // false: broken or resting, stays where it is
+    // The only charging station it may drive into, if any.
+    std::optional<GridPos> charger = std::nullopt;
 };
 
 // A robot's plan: where it is after 0, 1, 2... ticks, up to the end of the window.

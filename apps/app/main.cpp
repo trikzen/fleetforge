@@ -25,6 +25,7 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.ordersPerMinute = config.ordersPerMinute;
     settings.strategy = config.strategy;
     settings.pathfinding = config.pathfinding;
+    settings.battery = config.battery;
     settings.mapIndex = config.startMap;
     settings.theme = config.theme;
     return settings;
@@ -37,6 +38,7 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.ordersPerMinute = settings.ordersPerMinute;
     config.strategy = settings.strategy;
     config.pathfinding = settings.pathfinding;
+    config.battery = settings.battery;
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
                           std::make_unique<ff::WarehouseScenario>(), config);
 }
@@ -61,8 +63,8 @@ struct App {
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
-// Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, T goes to
-// the next theme.
+// Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
+// T goes to the next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
@@ -76,6 +78,9 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
         settings.pathfinding = settings.pathfinding == ff::PathfindingKind::Cooperative
                                    ? ff::PathfindingKind::PlainAStar
                                    : ff::PathfindingKind::Cooperative;
+    }
+    if (IsKeyPressed(KEY_B)) {
+        settings.battery = !settings.battery;
     }
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %
@@ -96,19 +101,8 @@ void handleMapClick(App& app, Rectangle mapArea) {
         !CheckCollisionPointRec(mouse, mapArea)) {
         return;
     }
-    const std::optional<ff::GridPos> cell =
-        app.renderer->layout(app.sim.map(), mapArea).cellAt(mouse, app.sim.map());
-    if (!cell) {
-        return;
-    }
-    // A moving robot is drawn between two cells, so both count. The one that is on the cell
-    // now goes before one that just left it.
-    const ff::Agent* clicked = nullptr;
-    for (const ff::Agent& agent : app.sim.agents()) {
-        if (agent.current == *cell || (clicked == nullptr && agent.previous == *cell)) {
-            clicked = &agent;
-        }
-    }
+    const ff::Agent* clicked =
+        ff::robotUnder(app.sim, app.renderer->layout(app.sim.map(), mapArea), mouse);
     if (clicked == nullptr) {
         return;
     }
@@ -139,6 +133,9 @@ void applySettings(App& app, ff::Settings wanted) {
         if (wanted.pathfinding != old.pathfinding) {
             app.sim.setPathfinding(wanted.pathfinding);
         }
+        if (wanted.battery != old.battery) {
+            app.sim.setBattery(wanted.battery);
+        }
     }
     if (wanted.speed != old.speed) {
         // Keep the same part of a tick. The same time at a higher speed would be many ticks,
@@ -150,6 +147,7 @@ void applySettings(App& app, ff::Settings wanted) {
     if (wanted.theme != old.theme) {
         app.renderer = ff::makeRenderer(wanted.theme);  // the old one is deleted by unique_ptr
     }
+    app.renderer->setBatteryBars(wanted.batteryBars);  // a new renderer needs it too
     app.settings = wanted;
 }
 

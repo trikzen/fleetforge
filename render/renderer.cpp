@@ -26,6 +26,20 @@ std::optional<GridPos> MapLayout::cellAt(Vector2 point, const Map& map) const {
     return GridPos{x, y};
 }
 
+const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 point) {
+    const std::optional<GridPos> cell = layout.cellAt(point, sim.map());
+    if (!cell) {
+        return nullptr;
+    }
+    const Agent* found = nullptr;
+    for (const Agent& agent : sim.agents()) {
+        if (agent.current == *cell || (found == nullptr && agent.previous == *cell)) {
+            found = &agent;
+        }
+    }
+    return found;
+}
+
 MapLayout Renderer::layout(const Map& map, Rectangle area) const {
     const int width = static_cast<int>(area.width);
     const int height = static_cast<int>(area.height);

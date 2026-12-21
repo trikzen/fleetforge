@@ -11,8 +11,8 @@ namespace ff {
 namespace {
 
 constexpr float kPadding = 20;
-constexpr float kControlHeight = 38;
-constexpr float kGap = 12;       // between controls
+constexpr float kControlHeight = 34;
+constexpr float kGap = 10;       // between controls
 constexpr float kLabelGap = 8;   // between a label and its control
 constexpr float kShadow = 4;     // hard shadow, like the buttons in old games
 constexpr int kBorder = 3;
@@ -97,6 +97,22 @@ public:
         return chosen;
     }
 
+    // A label with a row of choices next to it, on one line. Returns the index of the chosen one.
+    int labelledChoice(const std::string& text, const std::vector<std::string>& names,
+                       int current) {
+        DrawText(text.c_str(), static_cast<int>(x_),
+                 static_cast<int>(y_ + (kControlHeight - kFontSize) / 2), kFontSize,
+                 theme_.panelText);
+        const float x = x_;
+        const float width = width_;
+        x_ += width / 2;  // only the right half, for as long as this control takes
+        width_ = width / 2;
+        const int chosen = choice(names, current);
+        x_ = x;
+        width_ = width;
+        return chosen;
+    }
+
     double slider(double value, double min, double max) {
         float edited = static_cast<float>(value);
         GuiSliderBar({x_, y_, width_, 18}, nullptr, nullptr, &edited, static_cast<float>(min),
@@ -164,6 +180,10 @@ PanelClicks ControlPanel::draw(Rectangle area, const Theme& theme, Settings& set
     column.label("Pathfinding");
     settings.pathfinding = static_cast<PathfindingKind>(
         column.choice({"Plain A*", "Cooperative"}, static_cast<int>(settings.pathfinding)));
+
+    settings.battery = column.labelledChoice("Battery", {"Off", "On"}, settings.battery ? 1 : 0) == 1;
+    settings.batteryBars = static_cast<BatteryBars>(column.labelledChoice(
+        "Bars", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
 
     column.label("Map");
     const Rectangle mapBox = column.nextControl();  // drawn last, see below

@@ -50,12 +50,17 @@ reasons, and the times a result turned out to be something else.
   - **Plain A\***: each robot plans the shortest route as if it were alone. When two meet,
     right-of-way rules decide who steps aside. Just as good with room to spare, but crowded
     fleets can freeze ([GIFs of both](DEVLOG.md#4-planning-together-replaces-the-yield-rule)).
-- **Maps** are text files (`#` wall, `S` shelf, `.` floor, `P` packing station).
+- **Maps** are text files (`#` wall, `S` shelf, `.` floor, `P` packing station,
+  `C` charging station).
 - **Auction-based task allocation:** every free robot bids its cost for an order (the real route
   length plus a penalty for robots in the way), and the lowest bid wins. Nearest-robot is the baseline.
 - **Global auction:** the same bids, but for all waiting orders at once, matched for the lowest
   total cost with the Hungarian algorithm. Orders that have waited longer count for more, so
   far-away ones aren't left behind.
+- **Batteries**, if you switch them on: robots drain as they drive, and go to a charging station
+  before they run out. Hover over a robot to see its battery, or show
+  every robot's battery bar with the *Bars* switch. Then planning well matters earlier: with 10 robots and 75 orders per minute
+  in the big warehouse, the global auction still delivers 74 a minute, and the other two 60.
 - **Deterministic:** fixed time step and one seeded random generator, so every run can be replayed exactly.
 - **Engine separate from drawing:** the engine is a library with no graphics. It records an event
   log that stats and exports read. Scenarios (the world's rules) and strategies are plug-ins.
@@ -72,11 +77,11 @@ cmake --build build -j
 ctest --test-dir build       # tests
 ```
 
-The panel on the right sets the speed, number of robots, order rate, strategy, pathfinding, map
-and theme (light or dark). It can also dump 100 orders at once or break a robot. Clicking a robot breaks
+The panel on the right sets the speed, number of robots, order rate, strategy, pathfinding, batteries,
+map and theme (light or dark). It can also dump 100 orders at once or break a robot. Clicking a robot breaks
 it too, and clicking it again fixes it.
 
-Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>T</kbd> switch theme.
+Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>T</kbd> switch theme.
 
 Browser build, with the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
 

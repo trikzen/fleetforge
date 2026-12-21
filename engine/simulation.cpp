@@ -27,6 +27,9 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
             if (scenario_->isDropOffSpot(map_, cell)) {
                 hasDropOff = true;
             }
+            if (scenario_->isChargingSpot(map_, cell)) {
+                chargers_.push_back(cell);
+            }
         }
     }
     if (shelves_.empty() || !hasDropOff) {
@@ -43,14 +46,15 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
     forgetDistances();
 }
 
-// Where a new robot may appear: a cell it can enter, that isn't a drop-off or taken.
+// Where a new robot may appear: a cell it can enter, that isn't a drop-off, a
+// charging station or taken.
 std::vector<GridPos> Simulation::startCells() const {
     std::vector<GridPos> cells;
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
             const GridPos cell{x, y};
             if (scenario_->canEnter(map_, cell) && !scenario_->isDropOffSpot(map_, cell) &&
-                !isOccupied(cell)) {
+                !scenario_->isChargingSpot(map_, cell) && !isOccupied(cell)) {
                 cells.push_back(cell);
             }
         }
@@ -65,6 +69,7 @@ void Simulation::addRobot(std::vector<GridPos>& freeCells) {
     Agent robot;
     robot.id = static_cast<int>(agents_.size());  // ids are always 0, 1, 2... with no gaps
     robot.current = robot.previous = freeCells[i];
+    robot.battery = config_.batterySteps;
     agents_.push_back(robot);
     std::swap(freeCells[i], freeCells.back());
     freeCells.pop_back();
@@ -73,12 +78,14 @@ void Simulation::addRobot(std::vector<GridPos>& freeCells) {
 void Simulation::step() {
     ++tick_;
     spawnOrders();
+    sendToChargers();
     assignOrders();
     if (config_.pathfinding == PathfindingKind::Cooperative) {
         moveByPlan(planFleet());
     } else {
         moveWithYieldRule();
     }
+    updateBatteries();
 }
 
 // Orders arrive at a steady rate. backlog collects fractions, e.g. 0.067 orders per tick,
@@ -167,6 +174,7 @@ void Simulation::repairRobot(int id) {
     Agent& agent = agents_.at(static_cast<std::size_t>(id));
     if (agent.state == AgentState::Broken) {
         agent.state = AgentState::Idle;
+        agent.battery = config_.batterySteps;
         record(EventType::RobotRepaired, &agent, -1, agent.current);
         forgetDistances();
     }
@@ -210,7 +218,7 @@ void Simulation::assignOrders() {
         }
         std::vector<const Agent*> freeRobots;
         for (const Agent& agent : agents_) {
-            if (agent.state == AgentState::Idle) {
+            if (agent.state == AgentState::Idle && !batteryLow(agent)) {
                 freeRobots.push_back(&agent);
             }
         }
@@ -254,6 +262,13 @@ void Simulation::setPathfinding(PathfindingKind kind) {
     record(EventType::PathfindingChanged, nullptr, -1, {}, static_cast<double>(kind));
 }
 
+// Does it have somewhere to be? For its order, to charge, or out of the charging station when it
+// is done there, to make room for the next one.
+bool Simulation::isGoingSomewhere(const Agent& agent) const {
+    return agent.orderId != -1 || agent.state == AgentState::ToCharger ||
+           (agent.state == AgentState::Idle && isOnCharger(agent));
+}
+
 // With plain A*, gives a robot that just got a new job (or none) its route. If there is no way,
 // the route stays empty and moveWithYieldRule() tries again every tick. The old route has to go
 // first: a finished one would look like "arrived", and an order would count as delivered.
@@ -261,7 +276,7 @@ void Simulation::setPathfinding(PathfindingKind kind) {
 void Simulation::planOwnRoute(Agent& agent) {
     agent.path.clear();
     agent.nextStep = 0;
-    if (config_.pathfinding == PathfindingKind::PlainAStar && agent.orderId != -1) {
+    if (config_.pathfinding == PathfindingKind::PlainAStar && isGoingSomewhere(agent)) {
         planRoute(agent, false);
     }
 }
@@ -273,21 +288,26 @@ std::vector<TimedPath> Simulation::planFleet() {
     for (const Agent& agent : agents_) {
         PlanRequest request;
         request.start = agent.current;
-        request.canMove = agent.state != AgentState::Broken;
+        request.canMove = agent.state != AgentState::Broken && !isRecovering(agent);
         // Cut off from its goal (a broken robot in the aisle)? Then it plans as if it had no
         // job: it waits, and makes way for others.
-        if (agent.orderId != -1 &&
+        if (isGoingSomewhere(agent) &&
             goalOf(agent).from(agent.current) != StepsToGoal::kUnreachable) {
             request.goal = &goalOf(agent);
+        }
+        if (agent.state == AgentState::ToCharger) {
+            request.charger = agent.charger;
         }
         requests.push_back(request);
         order.push_back(agent.id);
     }
     // Who plans first gets the best route. A robot carrying an order goes before one fetching
     // an order, because it is closer to finishing; then the oldest order; idle robots last.
+    // One on its way to charge goes first too, before its battery runs out.
     const auto rank = [this](int id) {
         const Agent& agent = agents_[static_cast<std::size_t>(id)];
-        const int group = agent.isCarrying() ? 0 : agent.orderId != -1 ? 1 : 2;
+        const int group = agent.isCarrying() || agent.state == AgentState::ToCharger ? 0
+                          : agent.orderId != -1 ? 1 : 2;
         return std::tuple(group, agent.orderId, agent.id);  // compared left to right
     };
     std::sort(order.begin(), order.end(), [&](int a, int b) { return rank(a) < rank(b); });
@@ -300,25 +320,27 @@ std::vector<TimedPath> Simulation::planFleet() {
 void Simulation::moveByPlan(const std::vector<TimedPath>& plans) {
     for (Agent& agent : agents_) {
         const TimedPath& plan = plans[static_cast<std::size_t>(agent.id)];
-        const bool hasJob = agent.orderId != -1;
-        const int before = hasJob ? goalOf(agent).from(agent.current) : 0;
+        const bool hasGoal = isGoingSomewhere(agent);
+        // The goal from before the move: a robot that leaves a station has none after it.
+        const StepsToGoal* goal = hasGoal ? &goalOf(agent) : nullptr;
+        const int before = goal ? goal->from(agent.current) : 0;
 
         agent.previous = agent.current;
         agent.current = plan[1];
 
         // For the display and the log: did it have to wait, or make way for another robot?
         const bool moved = agent.current != agent.previous;
-        const int after = hasJob ? goalOf(agent).from(agent.current) : 0;
+        const int after = goal ? goal->from(agent.current) : 0;
         const bool wasBlocked = agent.blocked;
-        agent.blocked = hasJob && !moved && before != 0;
+        agent.blocked = hasGoal && !moved && before != 0;
         if (agent.blocked && !wasBlocked) {  // log when it starts waiting, not every tick
             record(EventType::RobotBlocked, &agent, agent.orderId, agent.current);
         }
-        if (moved && (!hasJob || after > before)) {
+        if (moved && (!hasGoal || after > before)) {
             record(EventType::RobotYielded, &agent, agent.orderId, agent.current);
         }
         // before == 0: it got its order while already standing in the right place.
-        if (hasJob && (before == 0 || after == 0)) {
+        if (agent.orderId != -1 && (before == 0 || after == 0)) {
             handleArrival(agent);
         }
         showRoute(agent, plan);
@@ -346,13 +368,20 @@ void Simulation::handleArrival(Agent& agent) {
     planOwnRoute(agent);  // no job, so no route
 }
 
-// How far every cell is from where this robot has to go. Only for a robot with an order.
+// How far every cell is from where this robot has to go. Only for a robot that
+// isGoingSomewhere().
 const StepsToGoal& Simulation::goalOf(const Agent& agent) {
-    return agent.isCarrying() ? stepsToDropOff() : stepsToShelf(orderById(agent.orderId).shelf);
+    if (agent.state == AgentState::ToPickup) {
+        return stepsToShelf(orderById(agent.orderId).shelf);
+    }
+    if (agent.state == AgentState::ToCharger) {
+        return stepsToCharger(agent.charger);
+    }
+    return stepsToDropOff();  // also for one leaving a station: that is where work ends up
 }
 
 const StepsToGoal& Simulation::stepsToShelf(GridPos shelf) {
-    auto& steps = shelfSteps_[static_cast<std::size_t>(shelf.y * map_.width() + shelf.x)];
+    auto& steps = cellSteps_[static_cast<std::size_t>(shelf.y * map_.width() + shelf.x)];
     if (!steps) {
         steps.emplace(map_, *scenario_, pickupSpots(shelf), brokenRobotCells(agents_));
     }
@@ -394,7 +423,7 @@ std::vector<GridPos> Simulation::dropOffSpots() const {
 // Call this when a robot breaks, is repaired or leaves: broken robots count as walls, so the
 // distances have changed. They are worked out again when somebody needs them.
 void Simulation::forgetDistances() {
-    shelfSteps_.assign(static_cast<std::size_t>(map_.width() * map_.height()), std::nullopt);
+    cellSteps_.assign(static_cast<std::size_t>(map_.width() * map_.height()), std::nullopt);
     dropOffSteps_.reset();
 }
 
@@ -403,7 +432,7 @@ void Simulation::forgetDistances() {
 void Simulation::showRoute(Agent& agent, const TimedPath& plan) {
     agent.path.assign(1, agent.current);
     agent.nextStep = 1;
-    if (agent.orderId == -1) {
+    if (!isGoingSomewhere(agent)) {
         return;
     }
     const StepsToGoal& steps = goalOf(agent);
@@ -420,7 +449,9 @@ void Simulation::showRoute(Agent& agent, const TimedPath& plan) {
         const GridPos here = agent.path.back();
         for (const GridPos d : scenario_->moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (scenario_->canEnter(map_, next) && steps.from(next) == steps.from(here) - 1) {
+            const bool passable = steps.from(next) == 0 || !scenario_->isChargingSpot(map_, next);
+            if (scenario_->canEnter(map_, next) && passable &&
+                steps.from(next) == steps.from(here) - 1) {
                 agent.path.push_back(next);
                 break;
             }

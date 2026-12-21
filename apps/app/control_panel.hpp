@@ -2,6 +2,7 @@
 
 #include "engine/config.hpp"
 #include "raylib.h"
+#include "render/renderer.hpp"
 #include "render/theme.hpp"
 
 namespace ff {
@@ -15,6 +16,8 @@ struct Settings {
     double ordersPerMinute = 0;
     StrategyKind strategy = StrategyKind::Auction;
     PathfindingKind pathfinding = PathfindingKind::Cooperative;
+    bool battery = false;
+    BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
     ThemeKind theme = ThemeKind::Light;
 };

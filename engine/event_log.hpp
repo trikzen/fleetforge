@@ -24,6 +24,10 @@ enum class EventType {
     RobotAdded,      // agentId joined the fleet during the run
     RobotRemoved,    // agentId left the fleet during the run
     OrderRateChanged,  // value = the new orders per minute
+    BatterySwitched,  // batteries were switched on (value = 1) or off (0) during the run
+    ChargingStarted,  // where = the station, value = the steps that were left
+    ChargingDone,    // the battery is full
+    BatteryEmpty,    // agentId ran out on the way; from now on it only crawls
     RushHour,        // value = how many orders were dumped at once
 };
 

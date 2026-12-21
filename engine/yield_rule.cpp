@@ -31,10 +31,12 @@ void Simulation::moveWithYieldRule() {
         agent.blocked = false;
     }
     std::vector<bool> moved(agents_.size(), false);  // index = robot id
+    for (const Agent& agent : agents_) {
+        moved[agent.id] = isRecovering(agent);  // out of battery: no move left this tick
+    }
 
     for (Agent& agent : agents_) {
-        if (agent.state == AgentState::Idle || agent.state == AgentState::Broken ||
-            moved[agent.id]) {
+        if (!isGoingSomewhere(agent) || moved[agent.id]) {
             continue;
         }
         if (agent.path.empty() && !planRoute(agent, false)) {
@@ -67,8 +69,12 @@ void Simulation::moveWithYieldRule() {
             agent.current = next;
             ++agent.nextStep;
             moved[agent.id] = true;
+            if (!isGoingSomewhere(agent)) {
+                planOwnRoute(agent);  // out of the charging station: forget the rest of the way
+                continue;
+            }
         }
-        if (hasArrived(agent)) {
+        if (hasArrived(agent) && agent.orderId != -1) {
             handleArrival(agent);
         }
     }
@@ -173,7 +179,8 @@ bool Simulation::randomStep(Agent& agent, std::vector<bool>& moved) {
     std::vector<GridPos> choices;
     for (const GridPos d : scenario_->moves()) {
         const GridPos cell{agent.current.x + d.x, agent.current.y + d.y};
-        if (scenario_->canEnter(map_, cell) && !isOccupied(cell)) {
+        if (scenario_->canEnter(map_, cell) && !scenario_->isChargingSpot(map_, cell) &&
+            !isOccupied(cell)) {
             choices.push_back(cell);
         }
     }
@@ -189,10 +196,14 @@ bool Simulation::randomStep(Agent& agent, std::vector<bool>& moved) {
 }
 
 // Who goes first when two robots meet head-on: one carrying an order beats one that isn't
-// (it is closer to finishing). Otherwise the lower id goes first, so the answer never changes.
+// (it is closer to finishing), and so does one on its way to charge (it can't wait for ever).
+// Otherwise the lower id goes first, so the answer never changes.
 bool Simulation::hasRightOfWay(const Agent& a, const Agent& b) {
-    if (a.isCarrying() != b.isCarrying()) {
-        return a.isCarrying();
+    const auto isUrgent = [](const Agent& agent) {
+        return agent.isCarrying() || agent.state == AgentState::ToCharger;
+    };
+    if (isUrgent(a) != isUrgent(b)) {
+        return isUrgent(a);
     }
     return a.id < b.id;
 }
@@ -206,14 +217,15 @@ Agent* Simulation::agentAt(GridPos cell) {
     return nullptr;
 }
 
-// Plans the route for the robot's current job: to a cell next to its order's shelf, or to
-// the nearest packing station. Broken robots always count as walls; with avoidRobots, all
+// Plans the route for the robot's current job: to a cell next to its order's shelf, to its
+// charging station, or to the nearest packing station. Broken robots always count as walls; with avoidRobots, all
 // other robots do.
 // Returns false, and leaves the old route alone, if there is no route.
 bool Simulation::planRoute(Agent& agent, bool avoidRobots) {
-    const std::vector<GridPos> goals = agent.state == AgentState::ToPickup
-                                           ? pickupSpots(orderById(agent.orderId).shelf)
-                                           : dropOffSpots();
+    const std::vector<GridPos> goals =
+        agent.state == AgentState::ToPickup    ? pickupSpots(orderById(agent.orderId).shelf)
+        : agent.state == AgentState::ToCharger ? std::vector<GridPos>{agent.charger}
+                                               : dropOffSpots();
     const std::vector<GridPos> broken = brokenRobotCells(agents_);
     const auto isBlocked = [&](GridPos p) {
         return avoidRobots ? isOccupied(p)

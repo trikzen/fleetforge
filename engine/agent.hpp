@@ -11,6 +11,8 @@ enum class AgentState {
     Idle,         // no order, standing still
     ToPickup,     // driving to the shelf of its order
     ToDropOff,    // carrying its order to a packing station
+    ToCharger,    // battery low, driving to its charging station
+    Charging,     // standing in its charging station until the battery is full
     Broken,       // disabled: stands where it broke down, in everyone's way, until repaired
 };
 
@@ -19,7 +21,9 @@ struct Agent {
     int id = 0;
     AgentState state = AgentState::Idle;
     int orderId = -1;          // the order it is handling, or -1 for none
-    bool blocked = false;      // has a job but had to wait this tick, to let others pass
+    int battery = 0;           // steps it can still drive; only counts with batteries on
+    GridPos charger;           // ToCharger and Charging: the station it has claimed
+    bool blocked = false;      // has somewhere to go but had to wait this tick, to let others pass
     int blockedTicks = 0;      // yield rule only: how many ticks in a row it has been blocked
 
     GridPos previous;  // where it was at the start of this tick (for smooth drawing)
