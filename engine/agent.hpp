@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "engine/grid_pos.hpp"
@@ -22,6 +23,7 @@ struct Agent {
     AgentState state = AgentState::Idle;
     int orderId = -1;          // the order it is handling, or -1 for none
     int battery = 0;           // steps it can still drive; only counts with batteries on
+    std::uint64_t repairAt = 0;  // broke down at random: repaired at this tick. 0 = no repair due
     GridPos charger;           // ToCharger and Charging: the station it has claimed
     bool blocked = false;      // has somewhere to go but had to wait this tick, to let others pass
     int blockedTicks = 0;      // yield rule only: how many ticks in a row it has been blocked

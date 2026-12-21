@@ -40,6 +40,16 @@ public:
     // stations this does nothing.
     void setBattery(bool on);
     bool batteryOn() const;
+    // Random breakdowns on or off. Switching them off repairs the robots that broke at random.
+    void setBreakdowns(bool on);
+    bool breakdownsOn() const { return config_.breakdowns; }
+    // How long a repair takes, for breakdowns from now on.
+    void setRepairTicks(int ticks);
+    int repairTicks() const { return config_.repairTicks; }
+    // How often: one breakdown in this many steps driven, on average.
+    void setStepsBetweenBreakdowns(int steps);
+    int stepsBetweenBreakdowns() const { return config_.stepsBetweenBreakdowns; }
+
     double batteryLevel(const Agent& agent) const;  // 0 (empty) to 1 (full)
     bool batteryLow(const Agent& agent) const;      // needs to charge before its next order
 
@@ -77,6 +87,9 @@ private:
     void addRobot(std::vector<GridPos>& freeCells);
     void releaseOrder(Agent& agent);
     void assignOrders();
+
+    // Random breakdowns (engine/breakdowns.cpp)
+    void updateBreakdowns();
 
     // Batteries (engine/battery.cpp)
     void sendToChargers();

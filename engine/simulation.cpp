@@ -86,6 +86,7 @@ void Simulation::step() {
         moveWithYieldRule();
     }
     updateBatteries();
+    updateBreakdowns();
 }
 
 // Orders arrive at a steady rate. backlog collects fractions, e.g. 0.067 orders per tick,
@@ -166,12 +167,14 @@ void Simulation::breakRobot(int id) {
     agent.state = AgentState::Broken;
     agent.blocked = false;
     agent.blockedTicks = 0;
-    record(EventType::RobotBroken, &agent, -1, agent.current);
+    const bool random = agent.repairAt != 0;  // set by updateBreakdowns just before
+    record(EventType::RobotBroken, &agent, -1, agent.current, random ? 1 : 0);
     forgetDistances();
 }
 
 void Simulation::repairRobot(int id) {
     Agent& agent = agents_.at(static_cast<std::size_t>(id));
+    agent.repairAt = 0;
     if (agent.state == AgentState::Broken) {
         agent.state = AgentState::Idle;
         agent.battery = config_.batterySteps;

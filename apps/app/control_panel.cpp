@@ -12,8 +12,8 @@ namespace {
 
 constexpr float kPadding = 20;
 constexpr float kControlHeight = 34;
-constexpr float kGap = 10;       // between controls
-constexpr float kLabelGap = 8;   // between a label and its control
+constexpr float kGap = 8;        // between controls
+constexpr float kLabelGap = 6;   // between a label and its control
 constexpr float kShadow = 4;     // hard shadow, like the buttons in old games
 constexpr int kBorder = 3;
 constexpr int kFontSize = 20;    // twice the pixel font's own size, so it stays sharp
@@ -113,6 +113,21 @@ public:
         return chosen;
     }
 
+    // A label and a value on the left, a slider on the right, on one line.
+    double labelledSlider(const std::string& text, const std::string& value, double current,
+                          double min, double max) {
+        const int textY = static_cast<int>(y_ + (kControlHeight - kFontSize) / 2);
+        DrawText(text.c_str(), static_cast<int>(x_), textY, kFontSize, theme_.panelText);
+        const int valueRight = static_cast<int>(x_ + width_ / 2) - 8;
+        DrawText(value.c_str(), valueRight - MeasureText(value.c_str(), kFontSize), textY,
+                 kFontSize, theme_.panelText);
+        float edited = static_cast<float>(current);
+        GuiSliderBar({x_ + width_ / 2, y_ + (kControlHeight - 18) / 2, width_ / 2, 18}, nullptr,
+                     nullptr, &edited, static_cast<float>(min), static_cast<float>(max));
+        y_ += kControlHeight + kGap;
+        return edited;
+    }
+
     double slider(double value, double min, double max) {
         float edited = static_cast<float>(value);
         GuiSliderBar({x_, y_, width_, 18}, nullptr, nullptr, &edited, static_cast<float>(min),
@@ -199,9 +214,20 @@ PanelClicks ControlPanel::draw(Rectangle area, const Theme& theme, Settings& set
 
     clicks.rushHour =
         column.button("Rush hour: +" + std::to_string(config_.rushHourOrders) + " orders");
+    settings.breakdowns =
+        column.labelledChoice("Breakdowns", {"Off", "On"}, settings.breakdowns ? 1 : 0) == 1;
+    const double often =
+        column.labelledSlider("Often", std::to_string(settings.breakdownsPerHour) + "/h",
+                              settings.breakdownsPerHour, 1, config_.maxBreakdownsPerHour);
+    settings.breakdownsPerHour = static_cast<int>(std::lround(often));
+    const double repair =
+        column.labelledSlider("Repair", std::to_string(settings.repairSeconds) + " s",
+                              settings.repairSeconds, config_.repairSecondsStep,
+                              config_.maxRepairSeconds);
+    settings.repairSeconds = static_cast<int>(std::lround(repair / config_.repairSecondsStep)) *
+                             config_.repairSecondsStep;
     clicks.breakRobot = column.button("Break a robot");
-    column.hint("Or click a robot to");
-    column.hint("break it or fix it.");
+    column.hint("Click a robot: break/fix");
 
     // The map list goes last, so that when it is open it covers what is below it.
     GuiUnlock();

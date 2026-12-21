@@ -17,6 +17,9 @@ struct Settings {
     StrategyKind strategy = StrategyKind::Auction;
     PathfindingKind pathfinding = PathfindingKind::Cooperative;
     bool battery = false;
+    bool breakdowns = false;
+    int repairSeconds = 0;
+    int breakdownsPerHour = 0;  // per robot, per hour of driving at 1x
     BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
     ThemeKind theme = ThemeKind::Light;

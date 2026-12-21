@@ -519,3 +519,37 @@ batteries, nearest-robot and the auction only manage 60, and the global auction 
 - *Plain A\** with 20 or more robots on the narrow aisle gets much slower with batteries on
   (46 to 25 a minute with 30 robots), and 1 of 10 runs froze.
 - Robots only charge when they are low. Topping up in quiet moments would help before a rush.
+
+---
+
+## 7. Random breakdowns
+
+**Added:** v1.2, with a switch. Off is the default, and then not a single random number is drawn
+for it, so runs are exactly what they were.
+
+A driving robot has a 1 in 2000 chance per step to break down. It stops where it is, its order goes
+back to its shelf for another robot, and the others plan round it. After 30 seconds it is repaired.
+Robots you break by hand still wait for your click.
+
+Global auction, 6 seeds of 20 simulated minutes:
+
+| Map | Robots | Orders/min | Pathfinding | Off | On | Breakdowns per minute |
+| --- | --- | --- | --- | --- | --- | --- |
+| Big warehouse | 10 | 50 | cooperative | 49.7 | 49.7 | 0.7 |
+| Big warehouse | 10 | 90 | cooperative | 89.4 | 89.0 | 1.3 |
+| Small shop | 30 | 150 | cooperative | 149.9 | 149.9 | 1.0 |
+| Narrow aisle | 10 | 50 | cooperative | 49.6 | 48.6 | 1.0 |
+| Narrow aisle | 30 | 100 | cooperative | 65.9 | **55.5** | 2.5 |
+
+None of the 108 runs with breakdowns froze. Where there is a way round, a breakdown hardly matters. The narrow
+aisle is the exception: a breakdown inside the one-cell passage stops all traffic through it, and
+there the longest wait between two deliveries went from 6 to 63 seconds.
+
+### Still open
+
+- A repair takes the same time (the Repair slider) wherever the robot is. A mechanic who has to walk there, or a broken
+  robot that gets towed out of the aisle, would be more realistic.
+- Breakdowns use the same random generator as the orders, so switching them on changes which
+  orders come in. That is the same problem as in the spec's plan for v1.3 (orders get their own
+  generator).
+

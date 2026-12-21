@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -19,6 +20,11 @@
 
 namespace {
 
+// The slider's breakdowns per hour of driving, as the simulation's steps between breakdowns.
+int stepsBetweenBreakdowns(const ff::Config& config, int perHour) {
+    return static_cast<int>(std::lround(3600 * config.ticksPerSecond / perHour));
+}
+
 ff::Settings startSettings(const ff::Config& config) {
     ff::Settings settings;
     settings.robotCount = config.robotCount;
@@ -26,6 +32,13 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.strategy = config.strategy;
     settings.pathfinding = config.pathfinding;
     settings.battery = config.battery;
+    settings.breakdowns = config.breakdowns;
+    // Steps between breakdowns, turned into breakdowns per hour of driving: a robot drives one
+    // step per tick.
+    settings.breakdownsPerHour = static_cast<int>(
+        std::lround(3600 * config.ticksPerSecond / config.stepsBetweenBreakdowns));
+    settings.repairSeconds =
+        static_cast<int>(std::lround(config.repairTicks / config.ticksPerSecond));
     settings.mapIndex = config.startMap;
     settings.theme = config.theme;
     return settings;
@@ -39,6 +52,9 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.strategy = settings.strategy;
     config.pathfinding = settings.pathfinding;
     config.battery = settings.battery;
+    config.breakdowns = settings.breakdowns;
+    config.stepsBetweenBreakdowns = stepsBetweenBreakdowns(config, settings.breakdownsPerHour);
+    config.repairTicks = static_cast<int>(std::lround(settings.repairSeconds * config.ticksPerSecond));
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
                           std::make_unique<ff::WarehouseScenario>(), config);
 }
@@ -64,7 +80,7 @@ struct App {
 };
 
 // Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
-// T goes to the next theme.
+// K random breakdowns, T goes to the next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
@@ -81,6 +97,9 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
     }
     if (IsKeyPressed(KEY_B)) {
         settings.battery = !settings.battery;
+    }
+    if (IsKeyPressed(KEY_K)) {
+        settings.breakdowns = !settings.breakdowns;
     }
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %
@@ -135,6 +154,17 @@ void applySettings(App& app, ff::Settings wanted) {
         }
         if (wanted.battery != old.battery) {
             app.sim.setBattery(wanted.battery);
+        }
+        if (wanted.breakdowns != old.breakdowns) {
+            app.sim.setBreakdowns(wanted.breakdowns);
+        }
+        if (wanted.breakdownsPerHour != old.breakdownsPerHour) {
+            app.sim.setStepsBetweenBreakdowns(
+                stepsBetweenBreakdowns(app.config, wanted.breakdownsPerHour));
+        }
+        if (wanted.repairSeconds != old.repairSeconds) {  // seconds at 1x, the sim counts ticks
+            app.sim.setRepairTicks(
+                static_cast<int>(std::lround(wanted.repairSeconds * app.config.ticksPerSecond)));
         }
     }
     if (wanted.speed != old.speed) {

@@ -75,6 +75,9 @@ inline Config testConfig() {
     config.replanAfterBlockedTicks = 3;
     config.shakeAfterBlockedTicks = 20;
     config.strategy = StrategyKind::Auction;
+    config.breakdowns = false;
+    config.stepsBetweenBreakdowns = 2000;
+    config.repairTicks = 150;
     config.battery = false;
     config.batterySteps = 400;
     config.lowBatterySteps = 120;

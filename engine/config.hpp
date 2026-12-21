@@ -48,6 +48,10 @@ struct Config {
                                    // finish an order across the whole map and reach a station.
     int crawlTicks = 4;            // a robot that ran empty only moves once every 4 ticks
     int chargePerTick = 3;         // steps gained per tick of charging
+    // Random breakdowns
+    bool breakdowns = false;       // robots break down at random while driving; K key switches
+    int stepsBetweenBreakdowns = 2000;  // on average, per robot
+    int repairTicks = 150;         // how long a repair takes (30 s at 1x)
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
 
     // App: what the control panel offers
@@ -62,11 +66,14 @@ struct Config {
     int maxRobots = 30;            // top of the robots slider
     int maxOrdersPerMinute = 300;  // top of the order rate slider
     int orderRateStep = 5;         // the order rate slider moves in steps of this
+    int maxRepairSeconds = 120;    // top of the repair time slider (it starts at 5 s)
+    int repairSecondsStep = 5;
+    int maxBreakdownsPerHour = 120;  // top of the breakdown slider: per robot, per hour of driving
     int rushHourOrders = 100;
 
     // Window
     int windowWidth = 1120;
-    int windowHeight = 800;
+    int windowHeight = 880;
     int panelWidth = 320;          // control panel on the right; the map gets the rest
     ThemeKind theme = ThemeKind::Light;
     int targetFps = 60;
