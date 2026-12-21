@@ -41,6 +41,15 @@ inline Map smallShop() {
                     "##########"});
 }
 
+// Long aisles, so it matters which robot gets which order.
+inline Map spreadOutShop() {
+    std::vector<std::string> rows(20, "#..S..S..S..S..S..S..S..#");
+    rows.front() = rows.back() = "#########################";
+    rows[18] = "#PPPPPPPPPPPPPPPPPPPPPPP#";
+    rows[1] = rows[9] = rows[17] = "#.......................#";
+    return makeMap(rows);
+}
+
 // Settings written out in full, so tests don't change when you tweak config.hpp.
 inline Config testConfig() {
     Config config;
@@ -55,6 +64,7 @@ inline Config testConfig() {
     config.shakeAfterBlockedTicks = 20;
     config.strategy = StrategyKind::Auction;
     config.congestionPenalty = 2;
+    config.waitingBonus = 0.1;
     return config;
 }
 

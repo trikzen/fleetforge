@@ -61,16 +61,16 @@ struct App {
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
-// Space pauses, 1 to 4 pick a speed, S switches strategy, P switches pathfinding, T goes to
+// Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, T goes to
 // the next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
     }
     if (IsKeyPressed(KEY_S)) {
-        settings.strategy = settings.strategy == ff::StrategyKind::Auction
-                                ? ff::StrategyKind::NearestRobot
-                                : ff::StrategyKind::Auction;
+        const int next = (static_cast<int>(settings.strategy) + 1) %
+                         static_cast<int>(ff::kAllStrategies.size());
+        settings.strategy = static_cast<ff::StrategyKind>(next);
     }
     if (IsKeyPressed(KEY_P)) {
         settings.pathfinding = settings.pathfinding == ff::PathfindingKind::Cooperative

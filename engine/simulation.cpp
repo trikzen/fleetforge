@@ -201,9 +201,12 @@ void Simulation::releaseOrder(Agent& agent) {
 
 // Waiting orders, oldest first, are offered to the free robots; the strategy picks one.
 void Simulation::assignOrders() {
-    for (Order& order : orders_) {
-        if (order.status != OrderStatus::Waiting) {
-            continue;
+    while (true) {
+        std::vector<const Order*> waiting;  // oldest first, like orders_
+        for (const Order& order : orders_) {
+            if (order.status == OrderStatus::Waiting) {
+                waiting.push_back(&order);
+            }
         }
         std::vector<const Agent*> freeRobots;
         for (const Agent& agent : agents_) {
@@ -211,34 +214,28 @@ void Simulation::assignOrders() {
                 freeRobots.push_back(&agent);
             }
         }
-        if (freeRobots.empty()) {
-            return;  // nobody free; the rest wait too
+        if (waiting.empty() || freeRobots.empty()) {
+            return;
         }
 
-        // Usually once round. But the chosen robot may turn out to have no way to the shelf
-        // (nearest-robot only guesses distances); then the others get their chance.
-        while (!freeRobots.empty()) {
-            const Assignment choice =
-                strategy_->choose(order, freeRobots, World{map_, *scenario_, agents_});
+        const std::vector<Assignment> choices =
+            strategy_->choose(waiting, freeRobots, World{map_, *scenario_, agents_, tick_});
+        if (choices.empty()) {
+            return;  // nobody can take any of them yet
+        }
+        for (const Assignment& choice : choices) {
             for (const Bid& bid : choice.bids) {
-                record(EventType::BidPlaced, &agents_[bid.agentId], order.id,
+                record(EventType::BidPlaced, &agents_[bid.agentId], choice.orderId,
                        agents_[bid.agentId].current, bid.cost);
             }
-            if (choice.agentId < 0) {
-                break;  // no robot can take it yet
-            }
-
             Agent& agent = agents_[choice.agentId];  // robot ids are their index in agents_
-            if (stepsToShelf(order.shelf).from(agent.current) != StepsToGoal::kUnreachable) {
-                agent.state = AgentState::ToPickup;
-                agent.orderId = order.id;
-                order.status = OrderStatus::Assigned;
-                order.agentId = agent.id;
-                record(EventType::OrderAssigned, &agent, order.id, agent.current, choice.cost);
-                planOwnRoute(agent);
-                break;
-            }
-            std::erase(freeRobots, &agent);
+            Order& order = orderById(choice.orderId);
+            agent.state = AgentState::ToPickup;
+            agent.orderId = order.id;
+            order.status = OrderStatus::Assigned;
+            order.agentId = agent.id;
+            record(EventType::OrderAssigned, &agent, order.id, agent.current, choice.cost);
+            planOwnRoute(agent);
         }
     }
 }

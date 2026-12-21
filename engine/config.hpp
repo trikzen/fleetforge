@@ -6,7 +6,10 @@
 
 namespace ff {
 
-enum class StrategyKind { NearestRobot, Auction };
+// Who gets which order, in the order of the buttons in the control panel.
+enum class StrategyKind { NearestRobot, Auction, GlobalAuction };
+constexpr std::array kAllStrategies = {StrategyKind::NearestRobot, StrategyKind::Auction,
+                                       StrategyKind::GlobalAuction};
 
 // How robots find their way. PlainAStar: each robot plans alone, and the yield rule decides who
 // gives way when they meet. Cooperative: the whole fleet plans together, ahead of time.
@@ -29,7 +32,8 @@ struct Config {
     int robotCount = 10;
     double ordersPerMinute = 50;   // in simulated minutes
     StrategyKind strategy = StrategyKind::Auction;  // who gets each order; S key switches
-    double congestionPenalty = 2;  // auction: extra cost (in steps) per robot met on the route
+    double congestionPenalty = 2;  // auctions: extra cost (in steps) per robot met on the route
+    double waitingBonus = 0.1;     // global auction: each tick waited makes an order this cheaper
     PathfindingKind pathfinding = PathfindingKind::Cooperative;  // P key switches
     // Cooperative A*
     int planWindowTicks = 16;      // robots reserve their cells this many ticks ahead

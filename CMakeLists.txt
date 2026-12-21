@@ -35,11 +35,14 @@ target_compile_options(project_warnings INTERFACE -Wall -Wextra -Wpedantic)
 add_library(engine STATIC
   engine/fleet_planner.cpp
   engine/map.cpp
+  engine/min_cost_matching.cpp
   engine/pathfinding.cpp
   engine/simulation.cpp
   engine/strategies/auction.cpp
+  engine/strategies/global_auction.cpp
   engine/strategies/make_strategy.cpp
   engine/strategies/nearest_robot.cpp
+  engine/strategies/route_to_shelf.cpp
   engine/warehouse_scenario.cpp
   engine/yield_rule.cpp)
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR})
@@ -64,6 +67,7 @@ if(FLEETFORGE_BUILD_TESTS)
   enable_testing()
   add_executable(tests
     tests/fleet_planner_test.cpp
+    tests/global_auction_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
     tests/simulation_test.cpp

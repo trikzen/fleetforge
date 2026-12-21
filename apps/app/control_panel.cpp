@@ -160,7 +160,7 @@ PanelClicks ControlPanel::draw(Rectangle area, const Theme& theme, Settings& set
 
     column.label("Strategy");
     settings.strategy = static_cast<StrategyKind>(
-        column.choice({"Nearest", "Auction"}, static_cast<int>(settings.strategy)));
+        column.choice({"Nearest", "Auction", "Global"}, static_cast<int>(settings.strategy)));
     column.label("Pathfinding");
     settings.pathfinding = static_cast<PathfindingKind>(
         column.choice({"Plain A*", "Cooperative"}, static_cast<int>(settings.pathfinding)));

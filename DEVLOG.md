@@ -394,3 +394,82 @@ for the small shop with 30 robots, and 47/min for the narrow aisle with 10.
   long dead end could still trap robots.
 - On the narrow aisle, 30 robots deliver no more than 20. The aisle is the limit now, not the
   traffic rules.
+
+---
+
+## 5. Handing out all orders at once
+
+**Seen in:** v1.0 to v1.2, whenever orders pile up. **Added:** v1.2, the global auction.
+
+### What happens
+
+The auction goes order by order, oldest first, and each order takes the robot that is cheapest for
+*it*. That has two problems:
+
+- The first order can take a robot that the second one needed much more. With two robots and two
+  orders in a corridor: 3 + 14 = 17 steps, while swapping them gives 5 + 6 = 11.
+- When all robots are busy and orders pile up, there is usually one free robot at a time. It gets
+  the oldest order, wherever that is, and drives past closer ones to reach it. The auction has
+  nothing to choose from then, so it does no better than nearest-robot.
+
+### Try 1: match everything together
+
+Every free robot bids on every waiting order. The Hungarian algorithm then finds the set of pairs
+with the lowest total. The bids are exactly the auction's, so only the choosing is different.
+
+It delivered 146/min in the big warehouse at 150 orders/min, up from 85. Too good: the longest
+wait was 1194 seconds, in a run of 1200. Robots kept taking the closest orders, and far-away ones
+were never picked up at all.
+
+### Try 2: waiting makes an order cheaper
+
+Each tick an order has waited takes some steps off its cost. This only matters when there are more
+orders than robots. Big warehouse, 10 robots, 150 orders/min, 6 seeds of 20 simulated minutes:
+
+| Steps off per tick waited | Per min | Average wait | 95% wait less than | Longest wait |
+| --- | --- | --- | --- | --- |
+| (plain auction) | 84.9 | 97 s | 117 s | 123 s |
+| 0 | 146.0 | 30 s | 46 s | **1194 s** |
+| 0.05 | 127.2 | 60 s | 129 s | 163 s |
+| **0.1** | 111.3 | 72 s | 116 s | 133 s |
+| 0.3 | 100.6 | 81 s | 108 s | 117 s |
+| 1 | 94.3 | 87 s | 108 s | 116 s |
+
+I took 0.1 (`waitingBonus`): the slowest 5% wait no longer than with the plain auction, and the
+rest gain.
+
+### Numbers
+
+A rush of 100 orders and nothing after that. Everybody has to do the same work, so this is the
+fairest test. 20 seeds:
+
+| Map | Robots | Nearest: done in | Auction: done in | Global: done in | Average wait, auction → global |
+| --- | --- | --- | --- | --- | --- |
+| Big warehouse | 10 | 74.7 s | 75.3 s | **63.5 s** | 36.5 → 24.0 s |
+| Big warehouse | 20 | 40.1 s | 39.9 s | **34.8 s** | 18.5 → 13.2 s |
+| Narrow aisle | 10 | 106.2 s | 106.7 s | **94.0 s** | 54.4 → 44.8 s |
+| Small shop | 10 | 21.9 s | 21.9 s | 22.3 s | 10.7 → 8.9 s |
+
+A steady stream of orders, 10 seeds of 30 simulated minutes:
+
+| Map | Robots | Orders/min | Nearest | Auction | Global | Average wait, auction → global |
+| --- | --- | --- | --- | --- | --- | --- |
+| Big warehouse | 10 | 50 | 49.8 | 49.8 | 49.8 | 5.8 → 5.8 s |
+| Big warehouse | 10 | 90 | 85.0 | 84.6 | **89.6** | 58.3 → 8.0 s |
+| Big warehouse | 10 | 150 | 85.2 | 84.9 | **111.0** | 101.8 → 76.2 s |
+| Big warehouse | 30 | 300 | 260.9 | 259.5 | **298.6** | 33.9 → 7.9 s |
+| Narrow aisle | 10 | 150 | 58.1 | 57.7 | **72.2** | 70.6 → 56.7 s |
+| Small shop | 10 | 600 | 424.0 | 452.7 | 456.4 | 0.8 → 0.8 s |
+
+### Don't trust the biggest numbers
+
+At 150 orders/min the fleet can't deliver everything, so choosing the easy orders looks like
+working faster. Orders delivered by the global auction came from shelves 12.9 rows from packing on
+average, against 14.3 for the others. So part of that +31% is easier work. At 90 orders/min that
+isn't so: all three delivered the same mix (14.3 rows).
+
+### Still open
+
+- On the narrow aisle at 150 orders/min, the slowest 5% do wait longer (104 s instead of 83 s).
+- In the small shop everything is close by, so there is little to gain.
+- A robot that is already on its way never swaps orders with another one.

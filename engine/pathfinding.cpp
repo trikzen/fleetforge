@@ -145,4 +145,47 @@ std::vector<GridPos> findPathToNearest(const Map& map, const Scenario& scenario,
     return {};
 }
 
+RoutesFrom::RoutesFrom(const Map& map, const Scenario& scenario, GridPos start,
+                       const std::function<bool(GridPos)>& isBlocked)
+    : width_(map.width()), cameFrom_(map.width() * map.height(), -1) {
+    if (!scenario.canEnter(map, start)) {
+        return;
+    }
+    std::vector<bool> seen(cameFrom_.size(), false);
+    const int startIndex = start.y * width_ + start.x;
+    seen[startIndex] = true;
+    cellsByDistance_.push_back(startIndex);
+
+    // The list of reached cells is also the queue: i is the next cell to look around from.
+    for (std::size_t i = 0; i < cellsByDistance_.size(); ++i) {
+        const int current = cellsByDistance_[i];
+        for (const GridPos d : scenario.moves()) {
+            const GridPos next{current % width_ + d.x, current / width_ + d.y};
+            if (!scenario.canEnter(map, next) || (isBlocked && isBlocked(next))) {
+                continue;
+            }
+            const int nextIndex = next.y * width_ + next.x;
+            if (!seen[nextIndex]) {
+                seen[nextIndex] = true;
+                cameFrom_[nextIndex] = current;
+                cellsByDistance_.push_back(nextIndex);
+            }
+        }
+    }
+}
+
+std::vector<GridPos> RoutesFrom::toNearest(const std::function<bool(GridPos)>& isGoal) const {
+    const auto posOf = [this](int i) { return GridPos{i % width_, i / width_}; };
+    const auto goal = std::find_if(cellsByDistance_.begin(), cellsByDistance_.end(),
+                                   [&](int cell) { return isGoal(posOf(cell)); });
+    std::vector<GridPos> path;
+    if (goal != cellsByDistance_.end()) {
+        for (int i = *goal; i != -1; i = cameFrom_[i]) {
+            path.push_back(posOf(i));
+        }
+        std::reverse(path.begin(), path.end());
+    }
+    return path;
+}
+
 }  // namespace ff

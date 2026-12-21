@@ -14,22 +14,31 @@ with an engine built to compare strategies.
 
 **Live demo:** coming soon on GitHub Pages.
 
-## The first result
+## Results so far
 
 The point of the project: try several strategies for handing out orders, and show with numbers
 which one wins and why.
 
-When the small shop gets far more orders than the fleet can handle, the **auction gets 7% more
-orders through** than giving each order to the nearest robot (600 orders/min, 10 robots,
-10 seeds, 60 simulated minutes: 453 vs 424 delivered per minute).
+**Matching all orders and robots together beats handing out orders one by one.** In the big
+warehouse with 10 robots and 90 orders per minute, just past what the other strategies can keep
+up with:
 
-It is not a free win. Below capacity, both strategies deliver everything, and on the big
-warehouse the auction gains nothing at any load. **How robots share the floor matters much
-more.** With 30 robots in the small shop, switching from plain A\* with right-of-way rules to
-cooperative A\* takes it from 61 to 150 deliveries per minute, which is every order that came in
-(10 seeds, 60 simulated minutes). An early version even showed a 39% win for the auction, but most of that came from
-nearest-robot getting stuck in traffic jams.
-[DEVLOG.md](DEVLOG.md) has the measurements and the reasons.
+| Strategy | Delivered per minute | Average wait | Longest wait |
+| --- | --- | --- | --- |
+| Nearest robot, order by order | 85.0 | 53 s | 117 s |
+| Auction, order by order | 84.6 | 58 s | 119 s |
+| **Global auction, all at once** | **89.6** | **8 s** | **36 s** |
+
+And 100 orders that come in at once are finished 15% sooner (64 s instead of 75 s). It is not a
+free win: with fewer orders than the fleet can handle, all three do equally well, because there
+is hardly ever more than one order to choose from.
+
+**How robots share the floor matters just as much.** With 30 robots in the small shop, switching
+from plain A\* with right-of-way rules to cooperative A\* takes it from 61 to 150 deliveries per
+minute, which is every order that came in.
+
+All numbers are averages over 10 or 20 seeds. [DEVLOG.md](DEVLOG.md) has the measurements, the
+reasons, and the times a result turned out to be something else.
 
 ## How it works
 
@@ -44,6 +53,9 @@ nearest-robot getting stuck in traffic jams.
 - **Maps** are text files (`#` wall, `S` shelf, `.` floor, `P` packing station).
 - **Auction-based task allocation:** every free robot bids its cost for an order (the real route
   length plus a penalty for robots in the way), and the lowest bid wins. Nearest-robot is the baseline.
+- **Global auction:** the same bids, but for all waiting orders at once, matched for the lowest
+  total cost with the Hungarian algorithm. Orders that have waited longer count for more, so
+  far-away ones aren't left behind.
 - **Deterministic:** fixed time step and one seeded random generator, so every run can be replayed exactly.
 - **Engine separate from drawing:** the engine is a library with no graphics. It records an event
   log that stats and exports read. Scenarios (the world's rules) and strategies are plug-ins.

@@ -109,6 +109,20 @@ TEST(FindPath, GoesAroundBlockedCells) {
     EXPECT_EQ(std::find(path.begin(), path.end(), GridPos{1, 0}), path.end());
 }
 
+TEST(RoutesFrom, GivesTheSameRoutesAsFindPathToNearest) {
+    const Map map = test::smallShop();
+    const auto isBlocked = [](GridPos p) { return p == GridPos{4, 3}; };
+    const RoutesFrom routes(map, kWarehouse, {1, 1}, isBlocked);
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            const auto isGoal = [&](GridPos p) { return p == GridPos{x, y}; };
+            EXPECT_EQ(routes.toNearest(isGoal),
+                      findPathToNearest(map, kWarehouse, {1, 1}, isGoal, isBlocked))
+                << x << ", " << y;
+        }
+    }
+}
+
 TEST(FindPathToNearest, PicksTheClosestGoal) {
     // Two packing cells; the one on the right is closer to the start.
     const Map map = test::makeMap({"P....S.P"});
