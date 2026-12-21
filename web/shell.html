@@ -6,10 +6,10 @@
   <title>FleetForge: warehouse robots bidding for orders</title>
   <style>
     body { margin: 0; background: #111; color: #ddd; font: 16px/1.5 system-ui, sans-serif; }
-    main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+    main { max-width: 1120px; margin: 0 auto; padding: 16px; }
     h1 { font-size: 22px; margin: 0 0 4px; }
     p { margin: 4px 0 12px; color: #aaa; }
-    canvas { display: block; width: 100%; max-width: 1000px; height: auto; background: #000; outline: none; }
+    canvas { display: block; width: 100%; max-width: 1120px; height: auto; background: #000; outline: none; }
     kbd { background: #333; border-radius: 4px; padding: 1px 6px; color: #fff; }
     #status { color: #888; }
   </style>
@@ -17,8 +17,8 @@
 <body>
 <main>
   <h1>FleetForge</h1>
-  <p>Ten warehouse robots plan routes with A* and win orders in an auction. C++20 and raylib, compiled to WebAssembly.</p>
-  <p><kbd>Space</kbd> pause &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> speed 1×, 5×, 20× &nbsp; <kbd>S</kbd> switch strategy (nearest robot / auction). Click the simulation first so it gets the keys.</p>
+  <p>Warehouse robots plan routes with A* and win orders in an auction. C++20 and raylib, compiled to WebAssembly.</p>
+  <p><kbd>Space</kbd> pause &nbsp; <kbd>1</kbd> to <kbd>4</kbd> speed 1×, 5×, 20×, max &nbsp; <kbd>S</kbd> switch strategy &nbsp; <kbd>T</kbd> switch theme. Click a robot to break it, click it again to fix it.</p>
   <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
   <p id="status">Loading…</p>
 </main>
