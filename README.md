@@ -1,9 +1,8 @@
 # FleetForge
 
-A multi-agent task allocation engine in C++20. Ten warehouse robots win orders in an auction,
-plan their routes with A*, and get out of each other's way. How orders are handed out and how
-routes are planned can both be switched while it runs, to see what difference it makes. It is
-drawn with raylib and also compiled to WebAssembly to run in the browser.
+A multi-agent task allocation engine in C++20. Ten warehouse robots plan their routes with A*,
+win orders in an auction, and get out of each other's way. It is drawn with raylib and also
+compiled to WebAssembly to run in the browser.
 
 FleetForge grew out of an earlier project of mine, [**PathForge**](https://github.com/trikzen/pathforge), a 2D robot path-planning
 simulation in Python. PathForge was the first version of the idea: one robot finding its way
@@ -14,57 +13,30 @@ with an engine built to compare strategies.
 
 **Live demo:** coming soon on GitHub Pages.
 
-## Results so far
+## The first result
 
 The point of the project: try several strategies for handing out orders, and show with numbers
 which one wins and why.
 
-**Matching all orders and robots together beats handing out orders one by one.** In the big
-warehouse with 10 robots and 90 orders per minute, just past what the other strategies can keep
-up with:
+When the small shop gets more orders than the fleet can handle, the **auction gets 12% more
+orders through** than giving each order to the nearest robot (300 orders/min, 10 seeds,
+60 simulated minutes: 17,793 vs 15,831 delivered).
 
-| Strategy | Delivered per minute | Average wait | Longest wait |
-| --- | --- | --- | --- |
-| Nearest robot, order by order | 85.0 | 53 s | 117 s |
-| Auction, order by order | 84.6 | 58 s | 119 s |
-| **Global auction, all at once** | **89.6** | **8 s** | **36 s** |
-
-And 100 orders that come in at once are finished 15% sooner (64 s instead of 75 s). It is not a
-free win: with fewer orders than the fleet can handle, all three do equally well, because there
-is hardly ever more than one order to choose from.
-
-**How robots share the floor matters just as much.** With 30 robots in the small shop, switching
-from plain A\* with right-of-way rules to cooperative A\* takes it from 61 to 150 deliveries per
-minute, which is every order that came in.
-
-All numbers are averages over 10 or 20 seeds. [DEVLOG.md](DEVLOG.md) has the measurements, the
-reasons, and the times a result turned out to be something else.
+It is not a free win. Below capacity, both strategies deliver everything, and on the big
+warehouse the auction gains nothing at any load. And traffic rules mattered more than either:
+an early version showed a 39% win, but most of it came from nearest-robot getting stuck in
+traffic jams. Fixing the jams gave nearest-robot 39% more deliveries by itself.
+[DEVLOG.md](DEVLOG.md) has the measurements and the reasons.
 
 ## How it works
 
-- **Two ways to plan routes**, switchable during a run:
-  - **Cooperative A\*** (the default): the whole fleet plans together, 16 ticks ahead. Each robot
-    reserves its cells for the exact ticks it needs them, and the next robot plans around that,
-    so they never meet on a cell. Where it is too crowded for that, they push each other out of
-    the way, most important robot first (PIBT).
-  - **Plain A\***: each robot plans the shortest route as if it were alone. When two meet,
-    right-of-way rules decide who steps aside. Just as good with room to spare, but crowded
-    fleets can freeze ([GIFs of both](DEVLOG.md#4-planning-together-replaces-the-yield-rule)).
-- **Maps** are text files (`#` wall, `S` shelf, `.` floor, `P` packing station,
-  `C` charging station).
+- **A\* pathfinding** on a grid map loaded from a text file (`#` wall, `S` shelf, `.` floor, `P` packing station).
 - **Auction-based task allocation:** every free robot bids its cost for an order (the real route
   length plus a penalty for robots in the way), and the lowest bid wins. Nearest-robot is the baseline.
-- **Global auction:** the same bids, but for all waiting orders at once, matched for the lowest
-  total cost with the Hungarian algorithm. Orders that have waited longer count for more, so
-  far-away ones aren't left behind.
-- **Batteries**, if you switch them on: robots drain as they drive, and go to a charging station
-  before they run out. Hover over a robot to see its battery, or show
-  every robot's battery bar with the *Bars* switch. Then planning well matters earlier: with 10 robots and 75 orders per minute
-  in the big warehouse, the global auction still delivers 74 a minute, and the other two 60.
-- **Random breakdowns**, if you switch them on: a robot can break down while driving. It blocks its
-  cell, its order goes to another robot, and it is repaired after 30 seconds
-  (the *Often* and *Repair* sliders set how often and how long).
-- **Deterministic:** fixed time step and seeded random generators, so every run can be replayed exactly. Orders have a generator of their own, so on the same seed every strategy and pathfinding method gets exactly the same orders.
+- **Collision handling:** a robot waits if its next cell is taken. With a yield rule, idle robots
+  step aside and only one robot of a head-on pair gives way. Without it, the fleet froze
+  ([before and after GIFs](DEVLOG.md#1-robots-freeze-head-on-fixed-in-v04-by-the-yield-rule)).
+- **Deterministic:** fixed time step and one seeded random generator, so every run can be replayed exactly.
 - **Engine separate from drawing:** the engine is a library with no graphics. It records an event
   log that stats and exports read. Scenarios (the world's rules) and strategies are plug-ins.
 
@@ -80,24 +52,11 @@ cmake --build build -j
 ctest --test-dir build       # tests
 ```
 
-The panel on the right sets the speed, number of robots, order rate, strategy, pathfinding, batteries,
-random breakdowns, map and theme (light or dark). It can also dump 100 orders at once or break a robot. Clicking a robot breaks
+The panel on the right sets the speed, number of robots, order rate, strategy, map and theme
+(light or dark). It can also dump 100 orders at once or break a robot. Clicking a robot breaks
 it too, and clicking it again fixes it.
 
-Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>T</kbd> switch theme.
-
-Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
-
-```
-./build/batch --strategies nearest,auction,global --pathfinding plain,cooperative \
-              --robots 20 --rates 100 --seeds 1-20 --out results/demo.csv
-./build/batch --help         # all options
-```
-
-Every combination of the lists runs on every seed. On the same seed every setup gets exactly the same
-orders, so two setups can be compared run by run. Each row has deliveries per minute, mean and
-longest order-to-delivery time, the oldest order still waiting, the longest time without a delivery,
-whether the fleet froze, and computing time per tick.
+Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>T</kbd> switch theme.
 
 Browser build, with the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
 

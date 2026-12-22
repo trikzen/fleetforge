@@ -17,7 +17,6 @@ struct Theme {
     Color wall;
     Color shelf;
     Color dropOff;
-    Color charger;     // charging station
     Color route;       // dots along a robot's planned route
     Color robotRing;   // thin ring round each robot; fully transparent = no ring
     Color text;        // counters above the map

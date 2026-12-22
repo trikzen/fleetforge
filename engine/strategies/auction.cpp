@@ -1,6 +1,8 @@
 #include "engine/strategies/auction.hpp"
 
-#include "engine/strategies/route_to_shelf.hpp"
+#include <algorithm>
+
+#include "engine/pathfinding.hpp"
 
 namespace ff {
 
@@ -28,15 +30,16 @@ std::optional<double> AuctionStrategy::computeBid(const Agent& robot, const Orde
                                                   const World& world) const {
     // The real route to the shelf, going round shelves and walls, where the nearest-robot
     // strategy only guesses the distance.
-    const std::vector<GridPos> route = routeToShelf(robot, order, world);
+    const GridPos shelf = order.shelf;
+    const std::vector<GridPos> broken = brokenRobotCells(world.robots);
+    const std::vector<GridPos> route = findPathToNearest(
+        world.map, world.scenario, robot.current,
+        [&](GridPos p) { return world.scenario.isPickupSpot(world.map, shelf, p); },
+        [&](GridPos p) { return std::find(broken.begin(), broken.end(), p) != broken.end(); });
     if (route.empty()) {
         return std::nullopt;  // can't get there: no bid
     }
-    return bidForRoute(robot, route, world);
-}
 
-double AuctionStrategy::bidForRoute(const Agent& robot, const std::vector<GridPos>& route,
-                                    const World& world) const {
     // Congestion: every robot in the way is likely to cost a wait or a detour.
     int robotsMet = 0;
     for (std::size_t i = 1; i < route.size(); ++i) {  // route[0] is where the bidder stands
@@ -45,29 +48,22 @@ double AuctionStrategy::bidForRoute(const Agent& robot, const std::vector<GridPo
     return world.scenario.routeCost(route) + congestionPenalty_ * robotsMet;
 }
 
-std::vector<Assignment> AuctionStrategy::choose(const std::vector<const Order*>& waiting,
-                                                const std::vector<const Agent*>& freeRobots,
-                                                const World& world) const {
-    for (const Order* order : waiting) {
-        Assignment result;
-        for (const Agent* robot : freeRobots) {
-            const std::optional<double> bid = computeBid(*robot, *order, world);
-            if (!bid) {
-                continue;
-            }
-            result.bids.push_back({robot->id, *bid});
-            // Strictly less: on a tie the lower id wins, so runs replay exactly.
-            if (result.agentId == -1 || *bid < result.cost) {
-                result.orderId = order->id;
-                result.agentId = robot->id;
-                result.cost = *bid;
-            }
+Assignment AuctionStrategy::choose(const Order& order, const std::vector<const Agent*>& freeRobots,
+                                   const World& world) const {
+    Assignment result;
+    for (const Agent* robot : freeRobots) {
+        const std::optional<double> bid = computeBid(*robot, order, world);
+        if (!bid) {
+            continue;
         }
-        if (result.agentId != -1) {
-            return {result};
+        result.bids.push_back({robot->id, *bid});
+        // Strictly less: on a tie the lower id wins, so runs replay exactly.
+        if (result.agentId == -1 || *bid < result.cost) {
+            result.agentId = robot->id;
+            result.cost = *bid;
         }
     }
-    return {};  // no free robot can get to any of these shelves
+    return result;
 }
 
 }  // namespace ff

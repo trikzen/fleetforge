@@ -11,9 +11,6 @@ CMakeFiles/
 compile_commands.json
 .cache/
 
-# Batch mode output (CSV files); made again from the seeds whenever needed
-results/
-
 # Python (analysis scripts, later)
 __pycache__/
 .venv/
@@ -29,5 +26,3 @@ FLEETFORGE_SPEC.md
 CLAUDE.md
 
 .claude/
-
-.vscode/

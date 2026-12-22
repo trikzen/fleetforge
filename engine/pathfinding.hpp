@@ -16,34 +16,11 @@ namespace ff {
 std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
                               GridPos goal);
 
-// The same, but to whichever of the goals is closest, e.g. "any packing station".
-// If isBlocked is given, cells where it returns true are treated like walls (e.g. other
-// robots). The start is allowed even if it is blocked.
-std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
-                              const std::vector<GridPos>& goals,
-                              const std::function<bool(GridPos)>& isBlocked = nullptr);
-
 // Breadth-first search for the closest cell where isGoal(cell) is true, e.g. "any packing
 // station". Returns the path there, start included, or an empty vector if none can be reached.
 // If isBlocked is given, cells where it returns true are treated like walls (e.g. other robots).
 std::vector<GridPos> findPathToNearest(const Map& map, const Scenario& scenario, GridPos start,
                                        const std::function<bool(GridPos)>& isGoal,
                                        const std::function<bool(GridPos)>& isBlocked = nullptr);
-
-// The same search, but it doesn't stop at a goal: it goes over the whole map once and remembers
-// the way to every cell. Much faster if you need routes from one place to many goals.
-class RoutesFrom {
-public:
-    RoutesFrom(const Map& map, const Scenario& scenario, GridPos start,
-               const std::function<bool(GridPos)>& isBlocked = nullptr);
-
-    // Exactly what findPathToNearest returns from the same start.
-    std::vector<GridPos> toNearest(const std::function<bool(GridPos)>& isGoal) const;
-
-private:
-    int width_;
-    std::vector<int> cellsByDistance_;  // every cell that can be reached, closest first
-    std::vector<int> cameFrom_;         // for each cell, the one before it on the way there
-};
 
 }  // namespace ff

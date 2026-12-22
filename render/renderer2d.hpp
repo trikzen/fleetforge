@@ -13,9 +13,6 @@ public:
 
 private:
     Color colourOf(Cell cell) const;
-    static void drawBolt(Vector2 middle, float size);
-    static void drawBattery(Vector2 middle, float size, float level, bool low);
-    void drawPercentage(Vector2 middle, float size, double level) const;
 };
 
 }  // namespace ff

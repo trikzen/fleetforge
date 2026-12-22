@@ -23,13 +23,6 @@ struct MapLayout {
     std::optional<GridPos> cellAt(Vector2 point, const Map& map) const;
 };
 
-// Which robots show a battery bar (with batteries on). The one under the mouse always does.
-enum class BatteryBars { Off, LowOrCharging, All };
-
-// The robot drawn under a point, or nullptr. A moving robot is drawn between two cells, so both
-// count; the one that is on the cell now goes before one that just left it.
-const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 point);
-
 // Draws the simulation. The simulation is passed as const, so a renderer can look at it but
 // can't change it. A new look is a new class with its own draw(), plus a line in
 // makeRenderer(); nothing else has to change.
@@ -49,14 +42,11 @@ public:
     // the biggest square cells that fit, below the counters. Override it for other cell sizes.
     virtual MapLayout layout(const Map& map, Rectangle area) const;
 
-    void setBatteryBars(BatteryBars bars) { batteryBars_ = bars; }
-
 protected:
     // The two text lines above the map, the same for every renderer.
     void drawCounters(const Simulation& sim, Rectangle area) const;
 
     const Theme& theme_;
-    BatteryBars batteryBars_ = BatteryBars::LowOrCharging;
 };
 
 // Builds the renderer for a theme. Call it only while the window is open: renderers may load
