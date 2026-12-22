@@ -23,6 +23,9 @@ TEST(Simulation, RobotsMoveAtMostOneCellPerTickAndNeverShareACell) {
                       1);
             for (std::size_t j = i + 1; j < robots.size(); ++j) {
                 ASSERT_NE(robots[i].current, robots[j].current) << "tick " << tick;
+                ASSERT_FALSE(robots[i].current == robots[j].previous &&
+                             robots[j].current == robots[i].previous)
+                    << "swapped places at tick " << tick;
             }
         }
     }
@@ -41,6 +44,54 @@ TEST(Simulation, OrdersAppearOnShelvesAtTheConfiguredRate) {
     for (const Order& order : sim.orders()) {
         EXPECT_EQ(sim.map().at(order.shelf.x, order.shelf.y), Cell::Shelf);
         EXPECT_EQ(order.status, OrderStatus::Waiting);
+    }
+}
+
+// The base of every fair comparison (v1.3): on the same map, seed and order rate, every
+// strategy and both pathfinding methods get exactly the same orders, at the same ticks and
+// on the same shelves. Random breakdowns are on too, so the fleet uses its own random numbers
+// in every way it can; a rush hour at a fixed tick checks the rush button as well.
+TEST(Simulation, EveryStrategyAndPathfindingMethodGetsTheSameOrders) {
+    struct Created {
+        std::uint64_t tick;
+        int orderId;
+        GridPos shelf;
+        bool operator==(const Created&) const = default;
+    };
+    const auto ordersOf = [](StrategyKind strategy, PathfindingKind pathfinding) {
+        Config config = test::testConfig();
+        config.strategy = strategy;
+        config.pathfinding = pathfinding;
+        config.ordersPerMinute = 120;  // more than the shop can handle, so shelves get busy
+        config.breakdowns = true;
+        config.stepsBetweenBreakdowns = 50;
+        config.repairTicks = 40;
+        Simulation sim = test::makeWarehouseSim(test::spreadOutShop(), config);
+        for (int tick = 0; tick < 3000; ++tick) {
+            if (tick == 1000) {
+                sim.rushHour(20);
+            }
+            sim.step();
+        }
+        std::vector<Created> created;
+        for (const Event& e : sim.log().events()) {
+            if (e.type == EventType::OrderCreated) {
+                created.push_back({e.tick, e.orderId, e.where});
+            }
+        }
+        return created;
+    };
+
+    const std::vector<Created> first =
+        ordersOf(StrategyKind::NearestRobot, PathfindingKind::PlainAStar);
+    ASSERT_GT(first.size(), 100u);
+    for (const StrategyKind strategy : kAllStrategies) {
+        for (const PathfindingKind pathfinding :
+             {PathfindingKind::PlainAStar, PathfindingKind::Cooperative}) {
+            EXPECT_TRUE(ordersOf(strategy, pathfinding) == first)
+                << "strategy " << static_cast<int>(strategy) << ", pathfinding "
+                << static_cast<int>(pathfinding);
+        }
     }
 }
 

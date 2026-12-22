@@ -33,13 +33,21 @@ target_compile_options(project_warnings INTERFACE -Wall -Wextra -Wpedantic)
 
 # --- Engine: the simulation. Must never know about raylib. ---
 add_library(engine STATIC
+  engine/battery.cpp
+  engine/breakdowns.cpp
+  engine/fleet_planner.cpp
   engine/map.cpp
+  engine/min_cost_matching.cpp
   engine/pathfinding.cpp
+  engine/run_stats.cpp
   engine/simulation.cpp
   engine/strategies/auction.cpp
+  engine/strategies/global_auction.cpp
   engine/strategies/make_strategy.cpp
   engine/strategies/nearest_robot.cpp
-  engine/warehouse_scenario.cpp)
+  engine/strategies/route_to_shelf.cpp
+  engine/warehouse_scenario.cpp
+  engine/yield_rule.cpp)
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(engine PRIVATE project_warnings)
 
@@ -47,6 +55,13 @@ target_link_libraries(engine PRIVATE project_warnings)
 add_library(loaders STATIC
   loaders/text_map_loader.cpp)
 target_link_libraries(loaders PUBLIC engine PRIVATE project_warnings)
+
+# --- Batch mode: many runs with no window, results to CSV. Desktop only. ---
+if(NOT EMSCRIPTEN)
+  find_package(Threads REQUIRED)  # batch runs simulations side by side
+  add_executable(batch apps/batch/main.cpp)
+  target_link_libraries(batch PRIVATE engine loaders Threads::Threads project_warnings)
+endif()
 
 include(FetchContent)
 
@@ -61,12 +76,17 @@ if(FLEETFORGE_BUILD_TESTS)
 
   enable_testing()
   add_executable(tests
+    tests/battery_test.cpp
+    tests/breakdowns_test.cpp
+    tests/fleet_planner_test.cpp
+    tests/global_auction_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
+    tests/run_stats_test.cpp
     tests/simulation_test.cpp
     tests/event_log_test.cpp
     tests/strategy_test.cpp
-    tests/yield_test.cpp)
+    tests/traffic_test.cpp)
   target_link_libraries(tests PRIVATE engine loaders GTest::gtest_main project_warnings)
   # So the tests find maps/ no matter where they are run from.
   target_compile_definitions(tests PRIVATE FLEETFORGE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

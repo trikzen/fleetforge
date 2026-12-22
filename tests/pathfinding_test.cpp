@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "engine/pathfinding.hpp"
@@ -87,6 +88,39 @@ TEST(FindPath, SameInputGivesSamePath) {
                                    "......",
                                    "......"});
     EXPECT_EQ(findPath(map, kWarehouse, {0, 0}, {5, 3}), findPath(map, kWarehouse, {0, 0}, {5, 3}));
+}
+
+TEST(FindPath, PicksTheClosestOfSeveralGoals) {
+    const Map map = test::makeMap({".....#.",  //
+                                   ".....#.",  //
+                                   "......."});
+    // (6, 0) looks closest in a straight line, but the wall makes it the longer way round.
+    const auto path = findPath(map, kWarehouse, {4, 0}, {{6, 0}, {0, 0}});
+    ASSERT_EQ(path.size(), 5u);
+    EXPECT_EQ(path.back(), (GridPos{0, 0}));
+}
+
+TEST(FindPath, GoesAroundBlockedCells) {
+    const Map map = test::makeMap({"...",  //
+                                   "..."});
+    const auto isBlocked = [](GridPos p) { return p == GridPos{1, 0}; };
+    const auto path = findPath(map, kWarehouse, {0, 0}, {{2, 0}}, isBlocked);
+    ASSERT_EQ(path.size(), 5u);  // down, right, right, up
+    EXPECT_EQ(std::find(path.begin(), path.end(), GridPos{1, 0}), path.end());
+}
+
+TEST(RoutesFrom, GivesTheSameRoutesAsFindPathToNearest) {
+    const Map map = test::smallShop();
+    const auto isBlocked = [](GridPos p) { return p == GridPos{4, 3}; };
+    const RoutesFrom routes(map, kWarehouse, {1, 1}, isBlocked);
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            const auto isGoal = [&](GridPos p) { return p == GridPos{x, y}; };
+            EXPECT_EQ(routes.toNearest(isGoal),
+                      findPathToNearest(map, kWarehouse, {1, 1}, isGoal, isBlocked))
+                << x << ", " << y;
+        }
+    }
 }
 
 TEST(FindPathToNearest, PicksTheClosestGoal) {

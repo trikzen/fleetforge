@@ -50,7 +50,7 @@ TEST(EventLog, EachOrderGoesCreatedAssignedPickedUpDelivered) {
     }
 }
 
-TEST(EventLog, BlockedReplannedAndYieldedEventsNameARobot) {
+TEST(EventLog, BlockedAndYieldedEventsNameARobot) {
     Config busy = test::testConfig();
     busy.ordersPerMinute = 60;  // enough traffic that robots get in each other's way
     Simulation sim = test::makeWarehouseSim(test::smallShop(), busy);
@@ -59,8 +59,7 @@ TEST(EventLog, BlockedReplannedAndYieldedEventsNameARobot) {
     }
     int blocked = 0;
     for (const Event& e : sim.log().events()) {
-        if (e.type == EventType::RobotBlocked || e.type == EventType::RobotReplanned ||
-            e.type == EventType::RobotYielded) {
+        if (e.type == EventType::RobotBlocked || e.type == EventType::RobotYielded) {
             ++blocked;
             EXPECT_GE(e.agentId, 0);
         }
