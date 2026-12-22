@@ -9,7 +9,7 @@ bool WarehouseScenario::canEnter(const Map& map, GridPos cell) const {
         return false;
     }
     const Cell type = map.at(cell.x, cell.y);
-    return type == Cell::Floor || type == Cell::DropOff;
+    return type == Cell::Floor || type == Cell::DropOff || type == Cell::Charger;
 }
 
 const std::vector<GridPos>& WarehouseScenario::moves() const {
@@ -25,11 +25,15 @@ int WarehouseScenario::estimateSteps(GridPos from, GridPos to) const {
 
 // Shelves can't be driven onto, so a robot picks up from a cell right next to one.
 bool WarehouseScenario::isPickupSpot(const Map& map, GridPos pickup, GridPos spot) const {
-    return canEnter(map, spot) && estimateSteps(pickup, spot) == 1;
+    return canEnter(map, spot) && !isChargingSpot(map, spot) && estimateSteps(pickup, spot) == 1;
 }
 
 bool WarehouseScenario::isDropOffSpot(const Map& map, GridPos spot) const {
     return map.contains(spot.x, spot.y) && map.at(spot.x, spot.y) == Cell::DropOff;
+}
+
+bool WarehouseScenario::isChargingSpot(const Map& map, GridPos spot) const {
+    return map.contains(spot.x, spot.y) && map.at(spot.x, spot.y) == Cell::Charger;
 }
 
 // v1.0: cost = number of steps. Later: congestion, battery.

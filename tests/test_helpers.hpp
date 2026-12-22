@@ -12,7 +12,8 @@
 namespace ff::test {
 
 // Builds a Map from rows of text, so a test can show its map right next to it.
-// Uses the same characters as the map files: # wall, S shelf, . floor, P packing.
+// Uses the same characters as the map files: # wall, S shelf, . floor, P packing,
+// C charging station.
 inline Map makeMap(const std::vector<std::string>& rows) {
     Map map(static_cast<int>(rows[0].size()), static_cast<int>(rows.size()));
     for (int y = 0; y < map.height(); ++y) {
@@ -21,6 +22,7 @@ inline Map makeMap(const std::vector<std::string>& rows) {
                 case '#': map.set(x, y, Cell::Wall); break;
                 case 'S': map.set(x, y, Cell::Shelf); break;
                 case 'P': map.set(x, y, Cell::DropOff); break;
+                case 'C': map.set(x, y, Cell::Charger); break;
                 default: break;  // floor
             }
         }
@@ -41,6 +43,25 @@ inline Map smallShop() {
                     "##########"});
 }
 
+// The small shop with charging stations set in the side walls, like the real map file.
+inline Map shopWithChargers() {
+    Map map = smallShop();
+    for (const int y : {3, 6}) {
+        map.set(0, y, Cell::Charger);
+        map.set(9, y, Cell::Charger);
+    }
+    return map;
+}
+
+// Long aisles, so it matters which robot gets which order.
+inline Map spreadOutShop() {
+    std::vector<std::string> rows(20, "#..S..S..S..S..S..S..S..#");
+    rows.front() = rows.back() = "#########################";
+    rows[18] = "#PPPPPPPPPPPPPPPPPPPPPPP#";
+    rows[1] = rows[9] = rows[17] = "#.......................#";
+    return makeMap(rows);
+}
+
 // Settings written out in full, so tests don't change when you tweak config.hpp.
 inline Config testConfig() {
     Config config;
@@ -48,10 +69,23 @@ inline Config testConfig() {
     config.robotCount = 10;
     config.ordersPerMinute = 20;
     config.ticksPerSecond = 5;
+    config.pathfinding = PathfindingKind::Cooperative;
+    config.planWindowTicks = 16;
+    config.planAttempts = 3;
     config.replanAfterBlockedTicks = 3;
     config.shakeAfterBlockedTicks = 20;
     config.strategy = StrategyKind::Auction;
+    config.breakdowns = false;
+    config.stepsBetweenBreakdowns = 2000;
+    config.repairTicks = 150;
+    config.battery = false;
+    config.batterySteps = 400;
+    config.lowBatterySteps = 120;
+    config.crawlTicks = 4;
+    config.chargePerTick = 3;
     config.congestionPenalty = 2;
+    config.waitingBonus = 0.1;
+    config.ordersOffered = 60;
     return config;
 }
 

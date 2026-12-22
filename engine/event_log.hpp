@@ -13,16 +13,24 @@ enum class EventType {
     OrderAssigned,   // agentId = the robot that got it, value = its cost
     PickedUp,        // where = the robot's cell
     Delivered,       // where = the packing station
-    RobotBlocked,    // a robot started waiting because its next cell was taken
-    RobotReplanned,  // a waiting robot found a route round the robots in its way
-    RobotYielded,    // a robot gave way: stepped aside, or re-planned to let another pass
+    RobotBlocked,    // a robot with a job started waiting to let others pass
+    RobotReplanned,  // yield rule only: a waiting robot found a route round the others
+    RobotYielded,    // a robot made way: an idle one moved, or a busy one backed up
     StrategyChanged, // the assignment strategy was switched during the run
+    PathfindingChanged,  // plain A* or cooperative A* was switched on during the run
     OrderReleased,   // the order lost its robot (broken or removed) and waits at its shelf again
-    RobotBroken,     // agentId stopped working
+    RobotBroken,     // agentId stopped working; value = 1 if it broke down at random
     RobotRepaired,   // agentId works again
     RobotAdded,      // agentId joined the fleet during the run
     RobotRemoved,    // agentId left the fleet during the run
     OrderRateChanged,  // value = the new orders per minute
+    BatterySwitched,  // batteries were switched on (value = 1) or off (0) during the run
+    ChargingStarted,  // where = the station, value = the steps that were left
+    ChargingDone,    // the battery is full
+    BatteryEmpty,    // agentId ran out on the way; from now on it only crawls
+    BreakdownsSwitched,  // random breakdowns were switched on (value = 1) or off (0)
+    RepairTimeChanged,  // value = the new repair time in ticks
+    BreakdownRateChanged,  // value = the new steps between breakdowns
     RushHour,        // value = how many orders were dumped at once
 };
 
