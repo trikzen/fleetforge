@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "engine/grid_pos.hpp"
@@ -11,6 +12,8 @@ enum class AgentState {
     Idle,         // no order, standing still
     ToPickup,     // driving to the shelf of its order
     ToDropOff,    // carrying its order to a packing station
+    ToCharger,    // battery low, driving to its charging station
+    Charging,     // standing in its charging station until the battery is full
     Broken,       // disabled: stands where it broke down, in everyone's way, until repaired
 };
 
@@ -19,15 +22,17 @@ struct Agent {
     int id = 0;
     AgentState state = AgentState::Idle;
     int orderId = -1;          // the order it is handling, or -1 for none
-    bool blocked = false;      // wanted to move this tick but the next cell was taken
-    int blockedTicks = 0;      // how many ticks in a row it has been blocked
+    int battery = 0;           // steps it can still drive; only counts with batteries on
+    std::uint64_t repairAt = 0;  // broke down at random: repaired at this tick. 0 = no repair due
+    GridPos charger;           // ToCharger and Charging: the station it has claimed
+    bool blocked = false;      // has somewhere to go but had to wait this tick, to let others pass
+    int blockedTicks = 0;      // yield rule only: how many ticks in a row it has been blocked
 
     GridPos previous;  // where it was at the start of this tick (for smooth drawing)
     GridPos current;   // where it is now
-    std::vector<GridPos> path;  // planned route; path[0] is the cell it started from
+    std::vector<GridPos> path;  // the route ahead; path[0] is where it is now
     std::size_t nextStep = 0;   // index in path of the next cell to drive to
 
-    bool hasArrived() const { return nextStep >= path.size(); }
     bool isCarrying() const { return state == AgentState::ToDropOff; }
 };
 

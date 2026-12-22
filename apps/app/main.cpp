@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -19,11 +20,25 @@
 
 namespace {
 
+// The slider's breakdowns per hour of driving, as the simulation's steps between breakdowns.
+int stepsBetweenBreakdowns(const ff::Config& config, int perHour) {
+    return static_cast<int>(std::lround(3600 * config.ticksPerSecond / perHour));
+}
+
 ff::Settings startSettings(const ff::Config& config) {
     ff::Settings settings;
     settings.robotCount = config.robotCount;
     settings.ordersPerMinute = config.ordersPerMinute;
     settings.strategy = config.strategy;
+    settings.pathfinding = config.pathfinding;
+    settings.battery = config.battery;
+    settings.breakdowns = config.breakdowns;
+    // Steps between breakdowns, turned into breakdowns per hour of driving: a robot drives one
+    // step per tick.
+    settings.breakdownsPerHour = static_cast<int>(
+        std::lround(3600 * config.ticksPerSecond / config.stepsBetweenBreakdowns));
+    settings.repairSeconds =
+        static_cast<int>(std::lround(config.repairTicks / config.ticksPerSecond));
     settings.mapIndex = config.startMap;
     settings.theme = config.theme;
     return settings;
@@ -35,6 +50,11 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.robotCount = settings.robotCount;
     config.ordersPerMinute = settings.ordersPerMinute;
     config.strategy = settings.strategy;
+    config.pathfinding = settings.pathfinding;
+    config.battery = settings.battery;
+    config.breakdowns = settings.breakdowns;
+    config.stepsBetweenBreakdowns = stepsBetweenBreakdowns(config, settings.breakdownsPerHour);
+    config.repairTicks = static_cast<int>(std::lround(settings.repairSeconds * config.ticksPerSecond));
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
                           std::make_unique<ff::WarehouseScenario>(), config);
 }
@@ -59,15 +79,27 @@ struct App {
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
-// Space pauses, 1 to 4 pick a speed, S switches strategy, T goes to the next theme.
+// Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
+// K random breakdowns, T goes to the next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
     }
     if (IsKeyPressed(KEY_S)) {
-        settings.strategy = settings.strategy == ff::StrategyKind::Auction
-                                ? ff::StrategyKind::NearestRobot
-                                : ff::StrategyKind::Auction;
+        const int next = (static_cast<int>(settings.strategy) + 1) %
+                         static_cast<int>(ff::kAllStrategies.size());
+        settings.strategy = static_cast<ff::StrategyKind>(next);
+    }
+    if (IsKeyPressed(KEY_P)) {
+        settings.pathfinding = settings.pathfinding == ff::PathfindingKind::Cooperative
+                                   ? ff::PathfindingKind::PlainAStar
+                                   : ff::PathfindingKind::Cooperative;
+    }
+    if (IsKeyPressed(KEY_B)) {
+        settings.battery = !settings.battery;
+    }
+    if (IsKeyPressed(KEY_K)) {
+        settings.breakdowns = !settings.breakdowns;
     }
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %
@@ -88,19 +120,8 @@ void handleMapClick(App& app, Rectangle mapArea) {
         !CheckCollisionPointRec(mouse, mapArea)) {
         return;
     }
-    const std::optional<ff::GridPos> cell =
-        app.renderer->layout(app.sim.map(), mapArea).cellAt(mouse, app.sim.map());
-    if (!cell) {
-        return;
-    }
-    // A moving robot is drawn between two cells, so both count. The one that is on the cell
-    // now goes before one that just left it.
-    const ff::Agent* clicked = nullptr;
-    for (const ff::Agent& agent : app.sim.agents()) {
-        if (agent.current == *cell || (clicked == nullptr && agent.previous == *cell)) {
-            clicked = &agent;
-        }
-    }
+    const ff::Agent* clicked =
+        ff::robotUnder(app.sim, app.renderer->layout(app.sim.map(), mapArea), mouse);
     if (clicked == nullptr) {
         return;
     }
@@ -128,6 +149,23 @@ void applySettings(App& app, ff::Settings wanted) {
         if (wanted.strategy != old.strategy) {
             app.sim.setStrategy(wanted.strategy);
         }
+        if (wanted.pathfinding != old.pathfinding) {
+            app.sim.setPathfinding(wanted.pathfinding);
+        }
+        if (wanted.battery != old.battery) {
+            app.sim.setBattery(wanted.battery);
+        }
+        if (wanted.breakdowns != old.breakdowns) {
+            app.sim.setBreakdowns(wanted.breakdowns);
+        }
+        if (wanted.breakdownsPerHour != old.breakdownsPerHour) {
+            app.sim.setStepsBetweenBreakdowns(
+                stepsBetweenBreakdowns(app.config, wanted.breakdownsPerHour));
+        }
+        if (wanted.repairSeconds != old.repairSeconds) {  // seconds at 1x, the sim counts ticks
+            app.sim.setRepairTicks(
+                static_cast<int>(std::lround(wanted.repairSeconds * app.config.ticksPerSecond)));
+        }
     }
     if (wanted.speed != old.speed) {
         // Keep the same part of a tick. The same time at a higher speed would be many ticks,
@@ -139,6 +177,7 @@ void applySettings(App& app, ff::Settings wanted) {
     if (wanted.theme != old.theme) {
         app.renderer = ff::makeRenderer(wanted.theme);  // the old one is deleted by unique_ptr
     }
+    app.renderer->setBatteryBars(wanted.batteryBars);  // a new renderer needs it too
     app.settings = wanted;
 }
 

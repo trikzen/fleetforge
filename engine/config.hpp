@@ -6,7 +6,14 @@
 
 namespace ff {
 
-enum class StrategyKind { NearestRobot, Auction };
+// Who gets which order, in the order of the buttons in the control panel.
+enum class StrategyKind { NearestRobot, Auction, GlobalAuction };
+constexpr std::array kAllStrategies = {StrategyKind::NearestRobot, StrategyKind::Auction,
+                                       StrategyKind::GlobalAuction};
+
+// How robots find their way. PlainAStar: each robot plans alone, and the yield rule decides who
+// gives way when they meet. Cooperative: the whole fleet plans together, ahead of time.
+enum class PathfindingKind { PlainAStar, Cooperative };
 
 // The looks the app can switch between, in the order of the buttons. To add one, see
 // render/renderer.hpp.
@@ -25,10 +32,32 @@ struct Config {
     int robotCount = 10;
     double ordersPerMinute = 50;   // in simulated minutes
     StrategyKind strategy = StrategyKind::Auction;  // who gets each order; S key switches
-    double congestionPenalty = 2;  // auction: extra cost (in steps) per robot met on the route
+    double congestionPenalty = 2;  // auctions: extra cost (in steps) per robot met on the route
+    double waitingBonus = 0.1;     // global auction: each tick waited makes an order this cheaper
+    int ordersOffered = 60;        // strategies only see this many waiting orders, the oldest
+    PathfindingKind pathfinding = PathfindingKind::Cooperative;  // P key switches
+    // Cooperative A*
+    int planWindowTicks = 16;      // robots reserve their cells this many ticks ahead
+    int planAttempts = 3;          // planning orders to try before robots just push through
+    // Plain A* with the yield rule
     int replanAfterBlockedTicks = 3;  // a stuck robot looks for a way round other robots
     int shakeAfterBlockedTicks = 20;  // stuck this long: take one random step and plan again
+    // Battery
+    bool battery = false;          // robots drain and must recharge; B key switches
+    int batterySteps = 400;        // a full battery lasts this many steps
+    int lowBatterySteps = 120;     // below this: no new orders, go and charge. Must be enough to
+                                   // finish an order across the whole map and reach a station.
+    int crawlTicks = 4;            // a robot that ran empty only moves once every 4 ticks
+    int chargePerTick = 3;         // steps gained per tick of charging
+    // Random breakdowns
+    bool breakdowns = false;       // robots break down at random while driving; K key switches
+    int stepsBetweenBreakdowns = 2000;  // on average, per robot
+    int repairTicks = 150;         // how long a repair takes (30 s at 1x)
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
+
+    // Stats and batch mode
+    double batchMinutes = 20;      // simulated minutes per batch run, unless --minutes says
+    double frozenAfterSeconds = 300;  // no delivery this long at the end, orders waiting: frozen
 
     // App: what the control panel offers
     std::array<MapPreset, 3> maps = {{{"Small shop", "maps/small_shop.txt"},
@@ -42,11 +71,14 @@ struct Config {
     int maxRobots = 30;            // top of the robots slider
     int maxOrdersPerMinute = 300;  // top of the order rate slider
     int orderRateStep = 5;         // the order rate slider moves in steps of this
+    int maxRepairSeconds = 120;    // top of the repair time slider (it starts at 5 s)
+    int repairSecondsStep = 5;
+    int maxBreakdownsPerHour = 120;  // top of the breakdown slider: per robot, per hour of driving
     int rushHourOrders = 100;
 
     // Window
     int windowWidth = 1120;
-    int windowHeight = 800;
+    int windowHeight = 880;
     int panelWidth = 320;          // control panel on the right; the map gets the rest
     ThemeKind theme = ThemeKind::Light;
     int targetFps = 60;
