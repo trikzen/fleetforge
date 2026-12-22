@@ -14,7 +14,6 @@ public:
     int estimateSteps(GridPos from, GridPos to) const override;
     bool isPickupSpot(const Map& map, GridPos pickup, GridPos spot) const override;
     bool isDropOffSpot(const Map& map, GridPos spot) const override;
-    bool isChargingSpot(const Map& map, GridPos spot) const override;
     double routeCost(const std::vector<GridPos>& path) const override;
 };
 

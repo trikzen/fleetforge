@@ -5,7 +5,7 @@
 
 namespace ff {
 
-enum class Cell { Floor, Wall, Shelf, DropOff, Charger };
+enum class Cell { Floor, Wall, Shelf, DropOff };
 
 // A grid of cells. x is the column, y is the row, and (0, 0) is the top left.
 // It doesn't know which file format it came from; that is the loaders' job.

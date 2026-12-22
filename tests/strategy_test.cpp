@@ -38,23 +38,16 @@ struct Scene {
     World world() const { return {kWallMap, kWarehouse, robots}; }
 };
 
-// Asks a strategy about a single order. agentId is -1 if nobody gets it.
-Assignment chooseOne(const Strategy& strategy, const Order& order,
-                     const std::vector<const Agent*>& freeRobots, const World& world) {
-    const std::vector<Assignment> result = strategy.choose({&order}, freeRobots, world);
-    return result.empty() ? Assignment{} : result[0];
-}
-
 TEST(NearestRobotStrategy, PicksTheClosestInAStraightLine) {
     const Scene s;
-    const Assignment a = chooseOne(NearestRobotStrategy{}, s.order, s.freeRobots, s.world());
+    const Assignment a = NearestRobotStrategy{}.choose(s.order, s.freeRobots, s.world());
     EXPECT_EQ(a.agentId, 0);  // 2 cells away as the crow flies, even though the wall is in the way
     EXPECT_TRUE(a.bids.empty());
 }
 
 TEST(AuctionStrategy, LowestBidWins) {
     const Scene s;
-    const Assignment a = chooseOne(AuctionStrategy(0), s.order, s.freeRobots, s.world());
+    const Assignment a = AuctionStrategy(0).choose(s.order, s.freeRobots, s.world());
     ASSERT_EQ(a.bids.size(), 2u);
     EXPECT_EQ(a.bids[0].cost, 19);  // robot 0: right 9, down 2, left 8, round the wall
     EXPECT_EQ(a.bids[1].cost, 5);   // robot 1: left 5, to the cell next to the shelf
@@ -66,7 +59,7 @@ TEST(AuctionStrategy, TieGoesToTheLowerId) {
     Scene s;
     s.robot0.current = {3, 2};  // 2 steps left
     s.robot1.current = {3, 2};  // same cell, same route, same bid
-    const Assignment a = chooseOne(AuctionStrategy(0), s.order, s.freeRobots, s.world());
+    const Assignment a = AuctionStrategy(0).choose(s.order, s.freeRobots, s.world());
     EXPECT_EQ(a.agentId, 0);
 }
 
@@ -79,8 +72,7 @@ TEST(AuctionStrategy, RobotThatCannotReachDoesNotBid) {
     Order order;
     order.shelf = {2, 0};
     const std::vector<Agent> robots = {trapped};
-    const Assignment a = chooseOne(AuctionStrategy(0), order, {&trapped},
-                                   World{walledIn, kWarehouse, robots});
+    const Assignment a = AuctionStrategy(0).choose(order, {&trapped}, World{walledIn, kWarehouse, robots});
     EXPECT_TRUE(a.bids.empty());
     EXPECT_EQ(a.agentId, -1);
 }
@@ -98,7 +90,7 @@ TEST(AuctionStrategy, RobotsOnTheRouteRaiseTheBid) {
     EXPECT_EQ(auction.computeBid(s.robot1, s.order, s.world()), 15.0);
     // Robot 0's long way round comes back along row 2, past robot 1 and robot 2: 19 + 10 x 2.
     EXPECT_EQ(auction.computeBid(s.robot0, s.order, s.world()), 39.0);
-    EXPECT_EQ(chooseOne(auction, s.order, s.freeRobots, s.world()).agentId, 1);  // 15 < 39
+    EXPECT_EQ(auction.choose(s.order, s.freeRobots, s.world()).agentId, 1);  // 15 < 39
 }
 
 TEST(AuctionStrategy, PlannedRoutesCountToo) {

@@ -2,7 +2,6 @@
 
 #include "engine/config.hpp"
 #include "raylib.h"
-#include "render/renderer.hpp"
 #include "render/theme.hpp"
 
 namespace ff {
@@ -15,12 +14,6 @@ struct Settings {
     int robotCount = 0;
     double ordersPerMinute = 0;
     StrategyKind strategy = StrategyKind::Auction;
-    PathfindingKind pathfinding = PathfindingKind::Cooperative;
-    bool battery = false;
-    bool breakdowns = false;
-    int repairSeconds = 0;
-    int breakdownsPerHour = 0;  // per robot, per hour of driving at 1x
-    BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
     ThemeKind theme = ThemeKind::Light;
 };

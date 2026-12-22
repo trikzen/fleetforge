@@ -25,11 +25,4 @@ inline Color orderColour(OrderStatus status) {
 constexpr Color kCargoColour = YELLOW;     // the box on a robot that carries an order
 constexpr Color kBrokenMarkColour = RED;   // the cross on a broken robot
 
-// The battery bar on a robot.
-constexpr Color kBatteryLow = RED;
-constexpr Color kBatteryOk = LIME;  // also while charging
-constexpr Color kBatteryCase = Color{20, 20, 24, 255};  // the empty part, and its outline
-
-constexpr Color kChargerBolt = YELLOW;     // the lightning bolt on a charging station
-
 }  // namespace ff

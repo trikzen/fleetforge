@@ -10,16 +10,6 @@ namespace ff {
 
 namespace {
 
-// Can a route go through this cell? Not through a charging station: that is only a place to end
-// up, and a robot may be standing there for a long time.
-bool canPass(const Map& map, const Scenario& scenario, GridPos cell) {
-    return scenario.canEnter(map, cell) && !scenario.isChargingSpot(map, cell);
-}
-
-}  // namespace
-
-namespace {
-
 // One entry in the "cells to look at next" queue.
 struct Candidate {
     int f;      // steps so far + estimated steps left
@@ -36,24 +26,9 @@ struct Candidate {
 
 std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
                               GridPos goal) {
-    return findPath(map, scenario, start, std::vector<GridPos>{goal});
-}
-
-std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos start,
-                              const std::vector<GridPos>& goals,
-                              const std::function<bool(GridPos)>& isBlocked) {
-    if (!scenario.canEnter(map, start) || goals.empty()) {
+    if (!scenario.canEnter(map, start) || !scenario.canEnter(map, goal)) {
         return {};
     }
-    // The estimate to the closest goal. Still never more than the real number of steps, so A*
-    // still finds the shortest path.
-    const auto estimate = [&](GridPos p) {
-        int best = std::numeric_limits<int>::max();
-        for (const GridPos goal : goals) {
-            best = std::min(best, scenario.estimateSteps(p, goal));
-        }
-        return best;
-    };
 
     const int width = map.width();
     const int cellCount = width * map.height();
@@ -69,8 +44,9 @@ std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos 
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> open;
 
     const int startIndex = indexOf(start);
+    const int goalIndex = indexOf(goal);
     stepsFromStart[startIndex] = 0;
-    const int startEstimate = estimate(start);
+    const int startEstimate = scenario.estimateSteps(start, goal);
     open.push({startEstimate, startEstimate, startIndex});
 
     while (!open.empty()) {
@@ -81,22 +57,20 @@ std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos 
         }
         done[current] = true;
 
-        const GridPos here = posOf(current);
-        if (std::find(goals.begin(), goals.end(), here) != goals.end()) {
+        if (current == goalIndex) {
             // Walk back from the goal to the start, then flip the list round.
             std::vector<GridPos> path;
-            for (int i = current; i != -1; i = cameFrom[i]) {
+            for (int i = goalIndex; i != -1; i = cameFrom[i]) {
                 path.push_back(posOf(i));
             }
             std::reverse(path.begin(), path.end());
             return path;
         }
 
+        const GridPos here = posOf(current);
         for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            const bool isGoal = std::find(goals.begin(), goals.end(), next) != goals.end();
-            if (!(isGoal ? scenario.canEnter(map, next) : canPass(map, scenario, next)) ||
-                (isBlocked && isBlocked(next))) {
+            if (!scenario.canEnter(map, next)) {
                 continue;
             }
             const int nextIndex = indexOf(next);
@@ -104,7 +78,7 @@ std::vector<GridPos> findPath(const Map& map, const Scenario& scenario, GridPos 
             if (steps < stepsFromStart[nextIndex]) {
                 stepsFromStart[nextIndex] = steps;
                 cameFrom[nextIndex] = current;
-                const int h = estimate(next);
+                const int h = scenario.estimateSteps(next, goal);
                 open.push({steps + h, h, nextIndex});
             }
         }
@@ -147,7 +121,7 @@ std::vector<GridPos> findPathToNearest(const Map& map, const Scenario& scenario,
 
         for (const GridPos d : scenario.moves()) {
             const GridPos next{here.x + d.x, here.y + d.y};
-            if (canPass(map, scenario, next) && !seen[indexOf(next)] && !(isBlocked && isBlocked(next))) {
+            if (scenario.canEnter(map, next) && !seen[indexOf(next)] && !(isBlocked && isBlocked(next))) {
                 seen[indexOf(next)] = true;
                 cameFrom[indexOf(next)] = current;
                 frontier.push(indexOf(next));
@@ -155,49 +129,6 @@ std::vector<GridPos> findPathToNearest(const Map& map, const Scenario& scenario,
         }
     }
     return {};
-}
-
-RoutesFrom::RoutesFrom(const Map& map, const Scenario& scenario, GridPos start,
-                       const std::function<bool(GridPos)>& isBlocked)
-    : width_(map.width()), cameFrom_(map.width() * map.height(), -1) {
-    if (!scenario.canEnter(map, start)) {
-        return;
-    }
-    std::vector<bool> seen(cameFrom_.size(), false);
-    const int startIndex = start.y * width_ + start.x;
-    seen[startIndex] = true;
-    cellsByDistance_.push_back(startIndex);
-
-    // The list of reached cells is also the queue: i is the next cell to look around from.
-    for (std::size_t i = 0; i < cellsByDistance_.size(); ++i) {
-        const int current = cellsByDistance_[i];
-        for (const GridPos d : scenario.moves()) {
-            const GridPos next{current % width_ + d.x, current / width_ + d.y};
-            if (!canPass(map, scenario, next) || (isBlocked && isBlocked(next))) {
-                continue;
-            }
-            const int nextIndex = next.y * width_ + next.x;
-            if (!seen[nextIndex]) {
-                seen[nextIndex] = true;
-                cameFrom_[nextIndex] = current;
-                cellsByDistance_.push_back(nextIndex);
-            }
-        }
-    }
-}
-
-std::vector<GridPos> RoutesFrom::toNearest(const std::function<bool(GridPos)>& isGoal) const {
-    const auto posOf = [this](int i) { return GridPos{i % width_, i / width_}; };
-    const auto goal = std::find_if(cellsByDistance_.begin(), cellsByDistance_.end(),
-                                   [&](int cell) { return isGoal(posOf(cell)); });
-    std::vector<GridPos> path;
-    if (goal != cellsByDistance_.end()) {
-        for (int i = *goal; i != -1; i = cameFrom_[i]) {
-            path.push_back(posOf(i));
-        }
-        std::reverse(path.begin(), path.end());
-    }
-    return path;
 }
 
 }  // namespace ff

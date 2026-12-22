@@ -32,10 +32,6 @@ public:
     // Can an agent standing on `spot` deliver its order there?
     virtual bool isDropOffSpot(const Map& map, GridPos spot) const = 0;
 
-    // Can an agent charge its battery there? Only agents that come to charge drive onto such a
-    // cell, so put it where nobody has to pass: in the warehouse it is a bay in the wall.
-    virtual bool isChargingSpot(const Map& map, GridPos spot) const = 0;
-
     // What it costs to drive this route (path[0] is the start). Auction bids are built from it.
     virtual double routeCost(const std::vector<GridPos>& path) const = 0;
 };
