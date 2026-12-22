@@ -82,11 +82,11 @@ struct Config {
     int rushHourOrders = 100;
 
     // Window
-    int windowWidth = 1440;
+    int windowWidth = 1360;
     int windowHeight = 880;
-    int panelWidth = 320;          // one column of the control panel; the map gets the rest
-    int panelColumns = 2;          // the panel's columns, side by side on the right
-    ThemeKind theme = ThemeKind::Light;
+    int topBarHeight = 60;         // pause, speed and the live counters, across the window
+    int panelWidth = 620;          // the two columns of cards on the right; the map gets the rest
+    ThemeKind theme = ThemeKind::Dark;
     int targetFps = 60;
     double maxFrameSeconds = 0.25; // longest pause the simulation tries to catch up on
     double maxTickSecondsPerFrame = 0.012;  // time a frame may spend on ticks, so it stays smooth

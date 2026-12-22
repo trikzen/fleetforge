@@ -108,21 +108,19 @@ if(FLEETFORGE_BUILD_APP)
   add_executable(app
     apps/app/control_panel.cpp
     apps/app/main.cpp
-    apps/app/raygui_impl.cpp
+    apps/app/widgets.cpp
     render/renderer.cpp
     render/renderer2d.cpp
+    render/text.cpp
     render/theme.cpp)
   target_link_libraries(app PRIVATE engine loaders raylib project_warnings)
-  # raygui (buttons and sliders) is one header that comes with raylib's examples, so it always
-  # matches our raylib version. SYSTEM and -w: no warnings about code that isn't ours.
-  target_include_directories(app SYSTEM PRIVATE ${raylib_SOURCE_DIR}/examples/shapes)
-  set_source_files_properties(apps/app/raygui_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
 
   if(EMSCRIPTEN)
-    # index.html + index.js + index.wasm + index.data (the maps folder, packed for the browser).
+    # index.html + index.js + index.wasm + index.data (maps and fonts, packed for the browser).
     set_target_properties(app PROPERTIES OUTPUT_NAME index SUFFIX ".html")
     target_link_options(app PRIVATE
       "--preload-file=${PROJECT_SOURCE_DIR}/maps@/maps"
+      "--preload-file=${PROJECT_SOURCE_DIR}/assets@/assets"
       "--shell-file=${PROJECT_SOURCE_DIR}/web/shell.html"
       "-sALLOW_MEMORY_GROWTH=1")
     set_property(TARGET app APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html")

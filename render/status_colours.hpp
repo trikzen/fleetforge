@@ -9,11 +9,15 @@ namespace ff {
 // What each status looks like. Shared by every renderer, so blue, red, orange and yellow
 // mean the same in every theme.
 
+constexpr Color kRobotColour = {22, 119, 240, 255};    // blue, also while carrying
+constexpr Color kBlockedColour = {229, 57, 53, 255};   // red: waiting for others to pass
+constexpr Color kBrokenColour = {128, 132, 140, 255};  // grey: switched off
+
 inline Color robotColour(const Agent& agent) {
     if (agent.state == AgentState::Broken) {
-        return Color{60, 60, 66, 255};  // dark grey: switched off
+        return kBrokenColour;
     }
-    return agent.blocked ? RED : agent.isCarrying() ? DARKBLUE : BLUE;
+    return agent.blocked ? kBlockedColour : kRobotColour;
 }
 
 // A shelf with an order nobody has taken yet is orange (and flashes), one with a robot on
@@ -23,7 +27,7 @@ inline Color orderColour(OrderStatus status) {
 }
 
 constexpr Color kCargoColour = YELLOW;     // the box on a robot that carries an order
-constexpr Color kBrokenMarkColour = RED;   // the cross on a broken robot
+constexpr Color kBrokenMarkColour = WHITE;  // the cross on a broken robot
 
 // The battery bar on a robot.
 constexpr Color kBatteryLow = RED;

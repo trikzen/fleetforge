@@ -5,14 +5,17 @@
 #include <string>
 
 #include "render/renderer2d.hpp"
+#include "render/status_colours.hpp"
+#include "render/text.hpp"
 
 namespace ff {
 
 namespace {
 
-constexpr int kMargin = 20;  // empty space around the map, in pixels
-constexpr int kTopBar = 64;  // room above the map for two lines of text
-constexpr int kFontSize = 20;
+constexpr int kMargin = 24;        // empty space round the map, in pixels
+constexpr int kLegendHeight = 64;  // room under the map for two rows of the legend
+constexpr int kLegendRow = 26;
+constexpr int kLegendIcon = 16;
 
 }  // namespace
 
@@ -41,33 +44,71 @@ const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 
 }
 
 MapLayout Renderer::layout(const Map& map, Rectangle area) const {
-    const int width = static_cast<int>(area.width);
-    const int height = static_cast<int>(area.height);
+    const int width = static_cast<int>(area.width) - 2 * kMargin;
+    const int height = static_cast<int>(area.height) - 2 * kMargin - kLegendHeight;
     MapLayout result;
-    result.cellSize = std::max(1, std::min((width - 2 * kMargin) / map.width(),
-                                           (height - 2 * kMargin - kTopBar) / map.height()));
-    result.left = static_cast<int>(area.x) + (width - result.cellSize * map.width()) / 2;
-    result.top = static_cast<int>(area.y) + kTopBar +
-                 (height - kTopBar - result.cellSize * map.height()) / 2;
+    result.cellSize = std::max(1, std::min(width / map.width(), height / map.height()));
+    result.left = static_cast<int>(area.x) + kMargin + (width - result.cellSize * map.width()) / 2;
+    result.top = static_cast<int>(area.y) + kMargin;
     return result;
 }
 
-void Renderer::drawCounters(const Simulation& sim, Rectangle area) const {
-    int waiting = 0;
+Counters countersOf(const Simulation& sim) {
+    Counters counters;
     for (const Order& order : sim.orders()) {
-        waiting += order.status == OrderStatus::Waiting ? 1 : 0;
+        counters.waiting += order.status == OrderStatus::Waiting ? 1 : 0;
     }
-    const std::string counters = "Delivered " + std::to_string(sim.ordersDelivered()) +
-                                 "   Waiting " + std::to_string(waiting) +
-                                 "   Busy " + std::to_string(sim.orders().size() - waiting) +
-                                 "   Tick " + std::to_string(sim.tick());
-    const bool cooperative = sim.pathfinding() == PathfindingKind::Cooperative;
-    const std::string methods = "Strategy: " + sim.strategy().name() + "   Pathfinding: " +
-                                (cooperative ? "cooperative A*" : "plain A*");
-    const int left = static_cast<int>(area.x) + kMargin;
-    const int top = static_cast<int>(area.y);
-    DrawText(counters.c_str(), left, top + 10, kFontSize, theme_.text);
-    DrawText(methods.c_str(), left, top + 36, kFontSize, theme_.accentText);
+    counters.busy = static_cast<int>(sim.orders().size()) - counters.waiting;
+    counters.delivered = sim.ordersDelivered();
+    counters.tick = sim.tick();
+    return counters;
+}
+
+// Two rows of four, under the map: an icon drawn the way the map draws it, and its name.
+void Renderer::drawLegend(const Map& map, Rectangle area) const {
+    const MapLayout at = layout(map, area);
+    const float left = static_cast<float>(at.left);
+    const float top = static_cast<float>(at.top + at.cellSize * map.height() + 14);
+    const float column = static_cast<float>(at.cellSize * map.width()) / 4;
+    const float r = kLegendIcon / 2.0f;
+
+    const char* names[] = {"Robot",         "Carrying",     "Blocked", "Broken",
+                           "Order waiting", "Robot coming", "Charger", "Low battery"};
+    for (int i = 0; i < 8; ++i) {
+        const float x = left + column * static_cast<float>(i % 4);
+        const float y = top + kLegendRow * static_cast<float>(i / 4);
+        const Vector2 c{x + r + 2, y + r + 1};  // middle of the icon
+        switch (i) {
+            case 0: DrawCircleV(c, r, kRobotColour); break;
+            case 1:
+                DrawCircleV(c, r, kRobotColour);
+                DrawRectangleV({c.x - r * 0.4f, c.y - r * 0.4f}, {r * 0.8f, r * 0.8f}, kCargoColour);
+                break;
+            case 2: DrawCircleV(c, r, kBlockedColour); break;
+            case 3: DrawCircleV(c, r, kBrokenColour); break;
+            case 4: DrawRectangleV({c.x - r, c.y - r}, {2 * r, 2 * r}, orderColour(OrderStatus::Waiting)); break;
+            case 5: DrawRectangleV({c.x - r, c.y - r}, {2 * r, 2 * r}, orderColour(OrderStatus::Assigned)); break;
+            case 6:
+                DrawRectangleRounded({c.x - r, c.y - r, 2 * r, 2 * r}, 0.25f, 4, theme_.charger);
+                drawBolt(c, 2 * r);
+                break;
+            default:
+                DrawRectangleRec({c.x - r * 1.3f, c.y - r * 0.5f, r * 2.6f, r}, kBatteryCase);
+                DrawRectangleRec({c.x - r * 1.3f + 1, c.y - r * 0.5f + 1, r * 0.8f, r - 2},
+                                 kBatteryLow);
+                break;
+        }
+        drawText(names[i], {x + 2 * r + 12, y - 1}, TextStyle::Body, theme_.textMuted);
+    }
+}
+
+// A lightning bolt, as two triangles. raylib wants the corners counterclockwise.
+void drawBolt(Vector2 middle, float size, Color colour) {
+    const auto at = [&](float x, float y) {
+        return Vector2{middle.x + x * size, middle.y + y * size};
+    };
+    DrawTriangle(at(0.12f, -0.36f), at(-0.22f, 0.06f), at(0.06f, 0.06f), colour);
+    DrawTriangle(at(-0.06f, -0.06f), at(-0.12f, 0.36f), at(0.22f, -0.06f), colour);
 }
 
 std::unique_ptr<Renderer> makeRenderer(ThemeKind kind) {

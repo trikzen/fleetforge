@@ -5,6 +5,7 @@
 
 #include "engine/simulation.hpp"
 #include "raylib.h"
+#include "render/status_colours.hpp"
 #include "render/theme.hpp"
 
 namespace ff {
@@ -26,9 +27,22 @@ struct MapLayout {
 // Which robots show a battery bar (with batteries on). The one under the mouse always does.
 enum class BatteryBars { Off, LowOrCharging, All };
 
+// The live numbers in the top bar.
+struct Counters {
+    int delivered = 0;
+    int waiting = 0;  // orders nobody has taken yet
+    int busy = 0;     // orders a robot is on
+    std::uint64_t tick = 0;
+};
+Counters countersOf(const Simulation& sim);
+
 // The robot drawn under a point, or nullptr. A moving robot is drawn between two cells, so both
 // count; the one that is on the cell now goes before one that just left it.
 const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 point);
+
+// A lightning bolt in a box of `size` pixels round `middle`: the charging station's mark,
+// yellow unless another colour is given.
+void drawBolt(Vector2 middle, float size, Color colour = kChargerBolt);
 
 // Draws the simulation. The simulation is passed as const, so a renderer can look at it but
 // can't change it. A new look is a new class with its own draw(), plus a line in
@@ -46,14 +60,15 @@ public:
     virtual void draw(const Simulation& sim, float alpha, Rectangle area) const = 0;
 
     // Where draw() puts the map; the app uses it to find what was clicked. The default uses
-    // the biggest square cells that fit, below the counters. Override it for other cell sizes.
+    // the biggest square cells that fit above the legend. Override it for other cell sizes.
     virtual MapLayout layout(const Map& map, Rectangle area) const;
 
     void setBatteryBars(BatteryBars bars) { batteryBars_ = bars; }
 
 protected:
-    // The two text lines above the map, the same for every renderer.
-    void drawCounters(const Simulation& sim, Rectangle area) const;
+    // What the colours and marks mean, under the map. The same for every renderer that uses
+    // the status colours.
+    void drawLegend(const Map& map, Rectangle area) const;
 
     const Theme& theme_;
     BatteryBars batteryBars_ = BatteryBars::LowOrCharging;

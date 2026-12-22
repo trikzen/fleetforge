@@ -13,6 +13,7 @@
 #include "loaders/text_map_loader.hpp"
 #include "raylib.h"
 #include "render/renderer.hpp"
+#include "render/text.hpp"
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
@@ -231,11 +232,14 @@ float runTicks(App& app) {
 
 // One frame: update once, draw once, return. In the browser, the browser calls this itself.
 void UpdateDrawFrame(App& app) {
-    const float panelWidth = static_cast<float>(app.config.panelWidth * app.config.panelColumns);
-    const float mapWidth = static_cast<float>(GetScreenWidth()) - panelWidth;
+    // The top bar across the whole window; under it the map on the left, the cards on the right.
+    const float width = static_cast<float>(GetScreenWidth());
     const float height = static_cast<float>(GetScreenHeight());
-    const Rectangle mapArea{0, 0, mapWidth, height};
-    const Rectangle panelArea{mapWidth, 0, panelWidth, height};
+    const float bar = static_cast<float>(app.config.topBarHeight);
+    const float panelWidth = static_cast<float>(app.config.panelWidth);
+    const Rectangle topBar{0, 0, width, bar};
+    const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
+    const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
 
     ff::Settings wanted = app.settings;
     handleKeys(app.config, wanted);
@@ -243,10 +247,11 @@ void UpdateDrawFrame(App& app) {
     const float alpha = runTicks(app);
 
     BeginDrawing();
-    ClearBackground(BLACK);
+    const ff::Theme& theme = ff::themeFor(app.settings.theme);
+    ClearBackground(theme.background);
     app.renderer->draw(app.sim, alpha, mapArea);
     const ff::PanelClicks clicks =
-        app.panel.draw(panelArea, ff::themeFor(app.settings.theme), wanted);
+        app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim));
     EndDrawing();
 
     applySettings(app, wanted);
@@ -269,7 +274,10 @@ int main() {
             maps.push_back(ff::loadTextMap(preset.path));
         }
 
+        // Smooth edges on the rounded corners and circles, where the graphics card can.
+        SetConfigFlags(FLAG_MSAA_4X_HINT);
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
+        ff::loadFonts();
         {
             // Inside its own braces, so everything in it (a renderer can hold textures) is
             // cleaned up before CloseWindow.
@@ -289,6 +297,7 @@ int main() {
             }
 #endif
         }
+        ff::unloadFonts();
         CloseWindow();
     } catch (const std::exception& error) {
         std::cerr << "FleetForge: " << error.what() << '\n';
