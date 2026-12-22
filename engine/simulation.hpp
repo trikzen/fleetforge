@@ -81,7 +81,7 @@ public:
 
 private:
     void spawnOrders();
-    std::vector<GridPos> shelvesWithoutOrder() const;
+    GridPos randomShelf();
     void createOrder(GridPos shelf);
     std::vector<GridPos> startCells() const;
     void addRobot(std::vector<GridPos>& freeCells);
@@ -145,7 +145,11 @@ private:
     std::optional<StepsToGoal> dropOffSteps_;
     std::vector<Agent> agents_;
     std::vector<Order> orders_;
-    std::mt19937 rng_;  // the one random number generator, seeded from the config
+    // Two random number generators, both from the config's seed. orderRng_ only picks order
+    // shelves; rng_ does everything the fleet does (start cells, yield steps, breakdowns). Kept
+    // apart so the orders are the same whatever the fleet does with its random numbers.
+    std::mt19937 rng_;
+    std::mt19937 orderRng_;
     double orderBacklog_ = 0;  // fractions of an order that are "due" but not created yet
     int nextOrderId_ = 0;
     int ordersDelivered_ = 0;

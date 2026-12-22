@@ -34,6 +34,7 @@ struct Config {
     StrategyKind strategy = StrategyKind::Auction;  // who gets each order; S key switches
     double congestionPenalty = 2;  // auctions: extra cost (in steps) per robot met on the route
     double waitingBonus = 0.1;     // global auction: each tick waited makes an order this cheaper
+    int ordersOffered = 60;        // strategies only see this many waiting orders, the oldest
     PathfindingKind pathfinding = PathfindingKind::Cooperative;  // P key switches
     // Cooperative A*
     int planWindowTicks = 16;      // robots reserve their cells this many ticks ahead
@@ -53,6 +54,10 @@ struct Config {
     int stepsBetweenBreakdowns = 2000;  // on average, per robot
     int repairTicks = 150;         // how long a repair takes (30 s at 1x)
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
+
+    // Stats and batch mode
+    double batchMinutes = 20;      // simulated minutes per batch run, unless --minutes says
+    double frozenAfterSeconds = 300;  // no delivery this long at the end, orders waiting: frozen
 
     // App: what the control panel offers
     std::array<MapPreset, 3> maps = {{{"Small shop", "maps/small_shop.txt"},

@@ -9,6 +9,19 @@
 
 namespace ff {
 
+namespace {
+// Mixed with the seed to start the order generator. Any fixed number works; it only has to
+// differ from what the fleet's generator gets, so the two don't produce the same numbers.
+constexpr std::uint32_t kOrderStream = 1;
+
+// std::seed_seq turns several numbers into a well-mixed starting state. It has to be a named
+// variable: the generator's constructor takes it by non-const reference, and changes it.
+std::mt19937 orderGenerator(std::uint32_t seed) {
+    std::seed_seq mixed{seed, kOrderStream};
+    return std::mt19937(mixed);
+}
+}  // namespace
+
 Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config& config)
     : map_(std::move(map)),
       scenario_(std::move(scenario)),
@@ -16,7 +29,8 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
       config_(config),
       ordersPerTick_(config.ordersPerMinute / 60.0 / config.ticksPerSecond),
       planner_(config.planWindowTicks, config.planAttempts),
-      rng_(config.seed) {
+      rng_(config.seed),
+      orderRng_(orderGenerator(config.seed)) {
     bool hasDropOff = false;
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
@@ -90,30 +104,22 @@ void Simulation::step() {
 }
 
 // Orders arrive at a steady rate. backlog collects fractions, e.g. 0.067 orders per tick,
-// and an order is created each time it reaches 1. Which shelf gets it is random.
+// and an order is created each time it reaches 1. Which shelf gets it is random. None is ever
+// dropped: if the fleet can't keep up, the queue of waiting orders grows.
 void Simulation::spawnOrders() {
     orderBacklog_ += ordersPerTick_;
     while (orderBacklog_ >= 1.0) {
         orderBacklog_ -= 1.0;
-
-        // Only shelves without an order already. If every shelf is busy, the order is dropped.
-        const std::vector<GridPos> freeShelves = shelvesWithoutOrder();
-        if (!freeShelves.empty()) {
-            createOrder(freeShelves[randomBelow(freeShelves.size())]);
-        }
+        createOrder(randomShelf());
     }
 }
 
-std::vector<GridPos> Simulation::shelvesWithoutOrder() const {
-    std::vector<GridPos> result;
-    for (const GridPos shelf : shelves_) {
-        const bool busy = std::any_of(orders_.begin(), orders_.end(),
-                                      [shelf](const Order& o) { return o.shelf == shelf; });
-        if (!busy) {
-            result.push_back(shelf);
-        }
-    }
-    return result;
+// Any shelf, even one that already has an open order: looking at which shelves are busy would
+// make the orders depend on how fast the fleet works, and then two strategies on the same seed
+// would get different orders. Only the order generator is used, never the fleet's, for the
+// same reason.
+GridPos Simulation::randomShelf() {
+    return shelves_[static_cast<std::size_t>(orderRng_() % shelves_.size())];
 }
 
 void Simulation::createOrder(GridPos shelf) {
@@ -128,9 +134,7 @@ void Simulation::createOrder(GridPos shelf) {
 void Simulation::rushHour(int count) {
     record(EventType::RushHour, nullptr, -1, {}, count);
     for (int i = 0; i < count; ++i) {
-        const std::vector<GridPos> freeShelves = shelvesWithoutOrder();
-        const std::vector<GridPos>& choices = freeShelves.empty() ? shelves_ : freeShelves;
-        createOrder(choices[randomBelow(choices.size())]);
+        createOrder(randomShelf());
     }
 }
 
@@ -211,11 +215,15 @@ void Simulation::releaseOrder(Agent& agent) {
 }
 
 // Waiting orders, oldest first, are offered to the free robots; the strategy picks one.
+// Only the oldest `ordersOffered`: when more orders come in than the fleet can handle, they
+// pile up (none are dropped, see spawnOrders), and the global auction's work grows with every
+// order it is shown. With a cap, a tick stays quick however long the queue gets.
 void Simulation::assignOrders() {
+    const auto cap = static_cast<std::size_t>(std::max(1, config_.ordersOffered));
     while (true) {
         std::vector<const Order*> waiting;  // oldest first, like orders_
         for (const Order& order : orders_) {
-            if (order.status == OrderStatus::Waiting) {
+            if (order.status == OrderStatus::Waiting && waiting.size() < cap) {
                 waiting.push_back(&order);
             }
         }
@@ -306,11 +314,14 @@ std::vector<TimedPath> Simulation::planFleet() {
     }
     // Who plans first gets the best route. A robot carrying an order goes before one fetching
     // an order, because it is closer to finishing; then the oldest order; idle robots last.
-    // One on its way to charge goes first too, before its battery runs out.
+    // One on its way to charge goes first too, before its battery runs out. One leaving a
+    // station goes with the order fetchers: if it planned with the idle robots, an idle robot
+    // parked at the station's door could plan first, stay put and keep it shut in for good.
     const auto rank = [this](int id) {
         const Agent& agent = agents_[static_cast<std::size_t>(id)];
         const int group = agent.isCarrying() || agent.state == AgentState::ToCharger ? 0
-                          : agent.orderId != -1 ? 1 : 2;
+                          : isGoingSomewhere(agent)                                  ? 1
+                                                                                     : 2;
         return std::tuple(group, agent.orderId, agent.id);  // compared left to right
     };
     std::sort(order.begin(), order.end(), [&](int a, int b) { return rank(a) < rank(b); });

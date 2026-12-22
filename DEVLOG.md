@@ -549,7 +549,64 @@ there the longest wait between two deliveries went from 6 to 63 seconds.
 
 - A repair takes the same time (the Repair slider) wherever the robot is. A mechanic who has to walk there, or a broken
   robot that gets towed out of the aisle, would be more realistic.
-- Breakdowns use the same random generator as the orders, so switching them on changes which
+- ~~Breakdowns use the same random generator as the orders, so switching them on changes which
   orders come in. That is the same problem as in the spec's plan for v1.3 (orders get their own
-  generator).
+  generator).~~ Fixed in #8.
 
+
+---
+
+## 8. The same orders for every strategy
+
+**Changed:** v1.3, step 1. This is a fix, not a switch: from now on every run gets different
+orders than before, so the numbers in the entries above can't be repeated exactly.
+
+### What was wrong
+
+To say "the global auction beats nearest robot", both should get the same work. They didn't, for
+two reasons:
+
+- **One random generator for everything.** Orders, the yield rule's random steps and random
+  breakdowns all drew from it. One extra draw by the fleet, and every order after it went to a
+  different shelf.
+- **Orders looked at the fleet.** A new order only went to a shelf without an open order, and was
+  dropped when every shelf was busy. A faster fleet frees shelves sooner, so it got other orders.
+
+A new test runs every strategy with both pathfinding methods (6 setups), with breakdowns on and a
+rush hour, and compares every order: tick, number and shelf. On the old code 5 of the 5 others got
+different orders than the first. Now all 6 are identical.
+
+### The fix
+
+- Orders have their own generator, started from the same seed (mixed with `std::seed_seq`, so
+  the two generators don't give the same numbers). The rush hour button uses it too.
+- Any shelf can get an order, even one that already has one. Nothing is dropped: when orders come
+  in faster than the fleet delivers, the queue grows. That is honest: it shows the fleet can't
+  keep up.
+
+### What that broke
+
+- **A long queue made the global auction slow.** It looks at every waiting order with every free
+  robot. Big warehouse, 30 robots, 300 orders a minute (more than they can do), after an hour of
+  simulated time: 559 orders waiting, 4.1 ms a tick on average, worst 43 ms. A frame has 12 ms.
+  Now strategies are shown only the oldest 60 waiting orders (`ordersOffered` in the config):
+  1.1 ms on average, worst 6.6 ms. At 250 a minute, which the fleet can handle, deliveries didn't
+  change (4980 before, 4976 after, 20 minutes).
+- **A robot shut in at a charging station.** This one was there before; the new orders only made a
+  test hit it. With cooperative A\*, a robot that finished charging (or was charging when
+  batteries were switched off) planned last, with the idle robots. An idle robot parked right
+  outside the station planned first, chose to stay put, and the robot inside waited behind it
+  for good. In the battery on/off test it happened on 8 of 60 seeds. Now a robot leaving a
+  station plans together with the robots fetching orders, before the idle ones, and the idle
+  robot gets pushed out of the way: 0 of 60. The GIFs below use the old orders with and without
+  just this change (seed 4, batteries switched off at tick 860). The robot on the left is in the
+  station, which is drawn as wall while batteries are off.
+
+| Before | After |
+| --- | --- |
+| ![Robot stays in the station](docs/devlog/station-shut-in-before.gif) | ![Robot drives out](docs/devlog/station-shut-in-after.gif) |
+
+### Still open
+
+- With orders allowed to pile up on one shelf, two robots can be sent to the same shelf at
+  the same time and get in each other's way. Real warehouses have this too.

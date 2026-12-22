@@ -39,6 +39,7 @@ add_library(engine STATIC
   engine/map.cpp
   engine/min_cost_matching.cpp
   engine/pathfinding.cpp
+  engine/run_stats.cpp
   engine/simulation.cpp
   engine/strategies/auction.cpp
   engine/strategies/global_auction.cpp
@@ -54,6 +55,13 @@ target_link_libraries(engine PRIVATE project_warnings)
 add_library(loaders STATIC
   loaders/text_map_loader.cpp)
 target_link_libraries(loaders PUBLIC engine PRIVATE project_warnings)
+
+# --- Batch mode: many runs with no window, results to CSV. Desktop only. ---
+if(NOT EMSCRIPTEN)
+  find_package(Threads REQUIRED)  # batch runs simulations side by side
+  add_executable(batch apps/batch/main.cpp)
+  target_link_libraries(batch PRIVATE engine loaders Threads::Threads project_warnings)
+endif()
 
 include(FetchContent)
 
@@ -74,6 +82,7 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/global_auction_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
+    tests/run_stats_test.cpp
     tests/simulation_test.cpp
     tests/event_log_test.cpp
     tests/strategy_test.cpp

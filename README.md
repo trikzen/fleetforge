@@ -64,7 +64,7 @@ reasons, and the times a result turned out to be something else.
 - **Random breakdowns**, if you switch them on: a robot can break down while driving. It blocks its
   cell, its order goes to another robot, and it is repaired after 30 seconds
   (the *Often* and *Repair* sliders set how often and how long).
-- **Deterministic:** fixed time step and one seeded random generator, so every run can be replayed exactly.
+- **Deterministic:** fixed time step and seeded random generators, so every run can be replayed exactly. Orders have a generator of their own, so on the same seed every strategy and pathfinding method gets exactly the same orders.
 - **Engine separate from drawing:** the engine is a library with no graphics. It records an event
   log that stats and exports read. Scenarios (the world's rules) and strategies are plug-ins.
 
@@ -85,6 +85,19 @@ random breakdowns, map and theme (light or dark). It can also dump 100 orders at
 it too, and clicking it again fixes it.
 
 Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>T</kbd> switch theme.
+
+Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
+
+```
+./build/batch --strategies nearest,auction,global --pathfinding plain,cooperative \
+              --robots 20 --rates 100 --seeds 1-20 --out results/demo.csv
+./build/batch --help         # all options
+```
+
+Every combination of the lists runs on every seed. On the same seed every setup gets exactly the same
+orders, so two setups can be compared run by run. Each row has deliveries per minute, mean and
+longest order-to-delivery time, the oldest order still waiting, the longest time without a delivery,
+whether the fleet froze, and computing time per tick.
 
 Browser build, with the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
 

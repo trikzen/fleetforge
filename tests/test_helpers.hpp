@@ -85,6 +85,7 @@ inline Config testConfig() {
     config.chargePerTick = 3;
     config.congestionPenalty = 2;
     config.waitingBonus = 0.1;
+    config.ordersOffered = 60;
     return config;
 }
 
