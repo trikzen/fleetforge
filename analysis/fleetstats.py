@@ -24,6 +24,8 @@ SETUP_COLUMNS = [
     "pathfinding",
     "battery",
     "breakdowns",
+    "popular_shelves",
+    "shelf_skew",  # empty when popular shelves are off: it doesn't apply then
     "robots",
     "orders_per_minute",
     "minutes",
@@ -62,7 +64,12 @@ def load(*paths: str) -> pd.DataFrame:
     failed = frame["error"].astype(str) != ""
     if failed.any():
         warnings.warn(f"{failed.sum()} failed runs left out, e.g.: {frame.loc[failed, 'error'].iloc[0]}")
-    return frame.loc[~failed].reset_index(drop=True)
+    frame = frame.loc[~failed].reset_index(drop=True)
+    # CSVs from before a setting existed have no column for it: it was off.
+    for column, value in {"popular_shelves": "off", "shelf_skew": ""}.items():
+        if column not in frame:
+            frame[column] = value
+    return frame
 
 
 def paired_differences(frame: pd.DataFrame, vary: str, a: str, b: str, metric: str) -> pd.DataFrame:
@@ -71,12 +78,25 @@ def paired_differences(frame: pd.DataFrame, vary: str, a: str, b: str, metric: s
     For example vary="strategy", a="global", b="nearest": every seed that ran both strategies with
     otherwise equal settings gives one difference. Seeds where only one of them ran are skipped.
     """
-    keys = [c for c in SETUP_COLUMNS if c != vary] + ["seed"]
-    left = frame.loc[frame[vary].astype(str) == str(a), keys + [metric]]
-    right = frame.loc[frame[vary].astype(str) == str(b), keys + [metric]]
+    columns = [c for c in SETUP_COLUMNS if c != vary and c in frame] + ["seed"]
+    left = frame.loc[frame[vary].astype(str) == str(a), columns + [metric]]
+    right = frame.loc[frame[vary].astype(str) == str(b), columns + [metric]]
     if left.empty or right.empty:
         raise ValueError(f"no runs with {vary} = {a!r} and {b!r} to compare")
-    pairs = left.merge(right, on=keys, suffixes=("_a", "_b"), validate="one_to_one")
+    # A setting that doesn't apply on one side (empty, like the skew with popular shelves off) is
+    # not matched on: popular shelves off pairs with every skew that was run with them on.
+    empty = lambda side, c: (side[c].astype(str) == "").all()
+    keys = [c for c in columns if not (empty(left, c) or empty(right, c))]
+    for c in columns:
+        if c not in keys:
+            # Keep the side that has a value, so results can still be grouped by it.
+            if empty(left, c):
+                left = left.drop(columns=c)
+            else:
+                right = right.drop(columns=c)
+    pairs = left.merge(right, on=keys, suffixes=("_a", "_b"))
+    if pairs.duplicated(subset=[c for c in columns if c in pairs]).any():
+        raise ValueError("some runs appear twice in the CSVs; can't pair them")
     pairs["difference"] = pairs[f"{metric}_a"] - pairs[f"{metric}_b"]
     return pairs
 
@@ -129,7 +149,7 @@ def summarize_pairs(differences: pd.Series, a_values: pd.Series, b_values: pd.Se
 def compare(frame: pd.DataFrame, vary: str, a: str, b: str, metric: str) -> pd.DataFrame:
     """A paired comparison for every group of other settings (e.g. each order rate), as a table."""
     pairs = paired_differences(frame, vary, a, b, metric)
-    group_keys = [c for c in SETUP_COLUMNS if c != vary and pairs[c].nunique() > 1]
+    group_keys = [c for c in SETUP_COLUMNS if c != vary and c in pairs and pairs[c].nunique() > 1]
     higher = HIGHER_IS_BETTER.get(metric, True)
     rows = []
     groups = pairs.groupby(group_keys) if group_keys else [((), pairs)]

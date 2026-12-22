@@ -610,3 +610,46 @@ different orders than the first. Now all 6 are identical.
 
 - With orders allowed to pile up on one shelf, two robots can be sent to the same shelf at
   the same time and get in each other's way. Real warehouses have this too.
+
+---
+
+## 9. Batch mode and the paired comparison
+
+**Added:** v1.3, steps 2 to 4. `./build/batch` runs many simulations with no window and writes one
+CSV row per run; the Python in `analysis/` reads the CSVs and compares setups seed by seed.
+
+### What came out
+
+Big warehouse, 10 robots, cooperative A\*, 30 seeds of 20 simulated minutes (540 runs in 20 s on
+14 threads). On the same seed every setup gets the same orders (#8), so each seed gives one
+difference:
+
+| Orders/min | Global minus nearest, deliveries/min | 95% interval | Seeds global won |
+| --- | --- | --- | --- |
+| 60 | 0.0 | -0.02 to 0.01 | none (20 ties) |
+| 90 | **+5.3** | 5.1 to 5.6 | 30 of 30 |
+| 120 | **+15.2** | 15.1 to 15.4 | 30 of 30 |
+
+Pairing by seed helps most where seeds differ a lot for everybody: at 120 a minute the interval is
+0.36 wide paired and 0.89 wide comparing the two averages (2.5 times narrower). At 90 a minute
+both are 0.55, because there the seeds hardly differ.
+
+### What went wrong
+
+- **Auction and global gave identical rows.** The first test (20 robots, 100 orders a minute) showed
+  exactly the same numbers for both on every seed. Not a bug: below capacity there is hardly ever
+  more than one order waiting, and with one order both pick the same robot. The difference only
+  shows once orders pile up, so the experiments now go past capacity.
+- **The average wait looks better than it is when the fleet is overloaded.** It only counts
+  delivered orders, and the ones that waited longest are still waiting at the end. The CSV has
+  `oldest_open_s` for that, and the README says which one it shows.
+- **The charts vanished from git.** `results/` in `.gitignore` (for the CSVs) also matched
+  `docs/results/`, where the README charts live. Now it is `/results/`: only the folder at the top.
+- **No `venv` on this machine.** Ubuntu's Python comes without `ensurepip`, so
+  `python3 -m venv .venv` failed. Made with `--without-pip` plus `get-pip.py`; with
+  `sudo apt install python3.14-venv` the usual way works.
+
+### Still open
+
+- `ms_per_tick` is measured while other runs share the CPU, so it is noisy. Compare computing
+  time with `--threads 1`.

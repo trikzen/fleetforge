@@ -49,6 +49,7 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
     if (shelves_.empty() || !hasDropOff) {
         throw std::runtime_error("the map needs at least one shelf (S) and one packing station (P)");
     }
+    rankShelves();
     std::vector<GridPos> freeCells = startCells();
     if (static_cast<int>(freeCells.size()) < config.robotCount) {
         throw std::runtime_error("the map has fewer free cells than robots");
@@ -117,9 +118,13 @@ void Simulation::spawnOrders() {
 // Any shelf, even one that already has an open order: looking at which shelves are busy would
 // make the orders depend on how fast the fleet works, and then two strategies on the same seed
 // would get different orders. Only the order generator is used, never the fleet's, for the
-// same reason.
+// same reason. Exactly one number per order, with popular shelves on or off.
 GridPos Simulation::randomShelf() {
-    return shelves_[static_cast<std::size_t>(orderRng_() % shelves_.size())];
+    const std::uint32_t draw = orderRng_();
+    if (config_.popularShelves) {
+        return popularShelf(draw);
+    }
+    return shelves_[static_cast<std::size_t>(draw % shelves_.size())];
 }
 
 void Simulation::createOrder(GridPos shelf) {

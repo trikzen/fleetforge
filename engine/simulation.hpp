@@ -61,9 +61,18 @@ public:
     // if the map is full. An order held by a removed robot goes back to waiting at its shelf.
     void setRobotCount(int count);
 
-    // Creates `count` orders at once. Shelves without an order get one first; after that
-    // orders pile up on shelves, so exactly `count` are created on any map.
+    // Creates `count` orders at once, on shelves picked like any other order's.
     void rushHour(int count);
+
+    // Popular shelves: a few shelves get most of the orders. Off, every shelf is as likely.
+    // skew 0 = even, 1 = the most popular shelf gets twice as many as the second, three times
+    // as many as the third... (Zipf's law). Which shelves are popular depends only on the seed.
+    void setPopularShelves(bool on);
+    bool popularShelvesOn() const { return config_.popularShelves; }
+    void setShelfSkew(double skew);
+    double shelfSkew() const { return config_.shelfSkew; }
+    // For drawing: 1 for the most popular shelf, 2 for the next one... (always set, on or off).
+    int popularityRank(GridPos shelf) const;
 
     // A broken robot stops dead and blocks its cell. Its order goes back to waiting at its
     // shelf. Repairing makes it idle again, with a full battery.
@@ -82,6 +91,9 @@ public:
 private:
     void spawnOrders();
     GridPos randomShelf();
+    void rankShelves();
+    void updateShelfWeights();
+    GridPos popularShelf(std::uint32_t draw) const;
     void createOrder(GridPos shelf);
     std::vector<GridPos> startCells() const;
     void addRobot(std::vector<GridPos>& freeCells);
@@ -137,6 +149,8 @@ private:
     EventLog log_;
     double ordersPerTick_;
     std::vector<GridPos> shelves_;
+    std::vector<GridPos> shelvesByPopularity_;  // most popular first
+    std::vector<double> shelfWeightsUpTo_;  // running total of the weights, in that order
     std::vector<GridPos> chargers_;
     FleetPlanner planner_;
     // Distances to each shelf, charging station and to the nearest packing station, worked out

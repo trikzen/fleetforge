@@ -62,3 +62,13 @@ def test_failed_runs_are_left_out(tmp_path):
     with pytest.warns(UserWarning):
         frame = fs.load(str(path))
     assert len(frame) == 1
+
+
+def test_popular_off_pairs_with_every_skew():
+    on_1 = [dict(r, popular_shelves="on", shelf_skew="1.00") for r in runs("global", [5, 6])]
+    on_2 = [dict(r, popular_shelves="on", shelf_skew="2.00") for r in runs("global", [3, 4])]
+    off = [dict(r, popular_shelves="off", shelf_skew="") for r in runs("global", [6, 6])]
+    table = fs.compare(pd.DataFrame(on_1 + on_2 + off), "popular_shelves", "on", "off",
+                       "deliveries_per_minute")
+    assert list(table["shelf_skew"]) == ["1.00", "2.00"]
+    assert list(table["mean_difference"]) == [-0.5, -2.5]

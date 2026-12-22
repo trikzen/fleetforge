@@ -28,7 +28,7 @@ def chart(frame, metric: str, path: str) -> None:
     import matplotlib.pyplot as plt
 
     # The x axis: whichever setting other than strategy and pathfinding varies most.
-    candidates = [c for c in fs.SETUP_COLUMNS if c not in ("strategy", "pathfinding")]
+    candidates = [c for c in fs.SETUP_COLUMNS if c in frame and c not in ("strategy", "pathfinding")]
     x_column = max(candidates, key=lambda c: frame[c].nunique())
     table = fs.spread(frame, metric, [x_column, "strategy", "pathfinding"])
     xs = sorted(table[x_column].unique())
@@ -65,7 +65,7 @@ def main() -> None:
     args = parser.parse_args()
 
     frame = fs.load(*args.csv)
-    by = [c for c in fs.SETUP_COLUMNS if frame[c].nunique() > 1] or ["strategy"]
+    by = [c for c in fs.SETUP_COLUMNS if c in frame and frame[c].nunique() > 1] or ["strategy"]
     print(fs.LABELS[args.metric], "\n")
     print(fs.spread(frame, args.metric, by).to_string(index=False, float_format=lambda x: f"{x:.3f}"))
     if args.chart:

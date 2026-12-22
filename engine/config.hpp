@@ -49,6 +49,9 @@ struct Config {
                                    // finish an order across the whole map and reach a station.
     int crawlTicks = 4;            // a robot that ran empty only moves once every 4 ticks
     int chargePerTick = 3;         // steps gained per tick of charging
+    // Popular shelves (v1.3)
+    bool popularShelves = false;   // a few shelves get most orders; H key switches
+    double shelfSkew = 1.0;        // 0 = every shelf as likely; higher = more lopsided
     // Random breakdowns
     bool breakdowns = false;       // robots break down at random while driving; K key switches
     int stepsBetweenBreakdowns = 2000;  // on average, per robot
@@ -74,12 +77,15 @@ struct Config {
     int maxRepairSeconds = 120;    // top of the repair time slider (it starts at 5 s)
     int repairSecondsStep = 5;
     int maxBreakdownsPerHour = 120;  // top of the breakdown slider: per robot, per hour of driving
+    double maxShelfSkew = 2.0;     // top of the skew slider
+    double shelfSkewStep = 0.1;
     int rushHourOrders = 100;
 
     // Window
-    int windowWidth = 1120;
+    int windowWidth = 1440;
     int windowHeight = 880;
-    int panelWidth = 320;          // control panel on the right; the map gets the rest
+    int panelWidth = 320;          // one column of the control panel; the map gets the rest
+    int panelColumns = 2;          // the panel's columns, side by side on the right
     ThemeKind theme = ThemeKind::Light;
     int targetFps = 60;
     double maxFrameSeconds = 0.25; // longest pause the simulation tries to catch up on

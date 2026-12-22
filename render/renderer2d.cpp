@@ -68,7 +68,15 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
         for (int x = 0; x < map.width(); ++x) {
             // Without batteries there are no charging stations: just the wall they are set in.
             const bool charger = map.at(x, y) == Cell::Charger;
-            drawCell({x, y}, colourOf(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y)));
+            Color colour = colourOf(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y));
+            // Popular shelves are darker, in proportion to their share of the orders: the top one
+            // gets the most, and with skew 1 the second gets half as much (see popular_shelves.cpp).
+            if (map.at(x, y) == Cell::Shelf && sim.popularShelvesOn()) {
+                const int rank = sim.popularityRank({x, y});
+                const double share = 1.0 / std::pow(static_cast<double>(rank), sim.shelfSkew());
+                colour = ColorBrightness(colour, static_cast<float>(-0.6 * share));
+            }
+            drawCell({x, y}, colour);
             if (charger && sim.batteryOn()) {
                 drawBolt(at.centre(static_cast<float>(x), static_cast<float>(y)), size);
             }

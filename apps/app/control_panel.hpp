@@ -20,6 +20,8 @@ struct Settings {
     bool breakdowns = false;
     int repairSeconds = 0;
     int breakdownsPerHour = 0;  // per robot, per hour of driving at 1x
+    bool popularShelves = false;
+    double shelfSkew = 0;
     BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
     ThemeKind theme = ThemeKind::Light;
@@ -46,6 +48,8 @@ public:
     bool isMapListOpen() const { return mapListOpen_; }
 
 private:
+    void drawExperiments(Rectangle area, const Theme& theme, Settings& settings);
+
     const Config& config_;
     bool mapListOpen_ = false;
 };

@@ -39,6 +39,8 @@ ff::Settings startSettings(const ff::Config& config) {
         std::lround(3600 * config.ticksPerSecond / config.stepsBetweenBreakdowns));
     settings.repairSeconds =
         static_cast<int>(std::lround(config.repairTicks / config.ticksPerSecond));
+    settings.popularShelves = config.popularShelves;
+    settings.shelfSkew = config.shelfSkew;
     settings.mapIndex = config.startMap;
     settings.theme = config.theme;
     return settings;
@@ -55,6 +57,8 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.breakdowns = settings.breakdowns;
     config.stepsBetweenBreakdowns = stepsBetweenBreakdowns(config, settings.breakdownsPerHour);
     config.repairTicks = static_cast<int>(std::lround(settings.repairSeconds * config.ticksPerSecond));
+    config.popularShelves = settings.popularShelves;
+    config.shelfSkew = settings.shelfSkew;
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
                           std::make_unique<ff::WarehouseScenario>(), config);
 }
@@ -80,7 +84,7 @@ struct App {
 };
 
 // Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
-// K random breakdowns, T goes to the next theme.
+// K random breakdowns, H popular shelves, T goes to the next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
@@ -100,6 +104,9 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
     }
     if (IsKeyPressed(KEY_K)) {
         settings.breakdowns = !settings.breakdowns;
+    }
+    if (IsKeyPressed(KEY_H)) {  // H for "hot" shelves; P and S were taken
+        settings.popularShelves = !settings.popularShelves;
     }
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %
@@ -162,6 +169,12 @@ void applySettings(App& app, ff::Settings wanted) {
             app.sim.setStepsBetweenBreakdowns(
                 stepsBetweenBreakdowns(app.config, wanted.breakdownsPerHour));
         }
+        if (wanted.popularShelves != old.popularShelves) {
+            app.sim.setPopularShelves(wanted.popularShelves);
+        }
+        if (wanted.shelfSkew != old.shelfSkew) {
+            app.sim.setShelfSkew(wanted.shelfSkew);
+        }
         if (wanted.repairSeconds != old.repairSeconds) {  // seconds at 1x, the sim counts ticks
             app.sim.setRepairTicks(
                 static_cast<int>(std::lround(wanted.repairSeconds * app.config.ticksPerSecond)));
@@ -218,7 +231,7 @@ float runTicks(App& app) {
 
 // One frame: update once, draw once, return. In the browser, the browser calls this itself.
 void UpdateDrawFrame(App& app) {
-    const float panelWidth = static_cast<float>(app.config.panelWidth);
+    const float panelWidth = static_cast<float>(app.config.panelWidth * app.config.panelColumns);
     const float mapWidth = static_cast<float>(GetScreenWidth()) - panelWidth;
     const float height = static_cast<float>(GetScreenHeight());
     const Rectangle mapArea{0, 0, mapWidth, height};

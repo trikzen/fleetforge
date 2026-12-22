@@ -39,6 +39,7 @@ add_library(engine STATIC
   engine/map.cpp
   engine/min_cost_matching.cpp
   engine/pathfinding.cpp
+  engine/popular_shelves.cpp
   engine/run_stats.cpp
   engine/simulation.cpp
   engine/strategies/auction.cpp
@@ -82,6 +83,7 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/global_auction_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
+    tests/popular_shelves_test.cpp
     tests/run_stats_test.cpp
     tests/simulation_test.cpp
     tests/event_log_test.cpp

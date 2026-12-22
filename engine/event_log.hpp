@@ -32,6 +32,8 @@ enum class EventType {
     RepairTimeChanged,  // value = the new repair time in ticks
     BreakdownRateChanged,  // value = the new steps between breakdowns
     RushHour,        // value = how many orders were dumped at once
+    PopularShelvesSwitched,  // popular shelves were switched on (value = 1) or off (0)
+    ShelfSkewChanged,  // value = the new skew
 };
 
 struct Event {

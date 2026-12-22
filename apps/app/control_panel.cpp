@@ -1,6 +1,7 @@
 #include "apps/app/control_panel.hpp"
 
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,13 @@ constexpr float kLabelGap = 6;   // between a label and its control
 constexpr float kShadow = 4;     // hard shadow, like the buttons in old games
 constexpr int kBorder = 3;
 constexpr int kFontSize = 20;    // twice the pixel font's own size, so it stays sharp
+
+// The choices of every on/off switch. Made once and reused: building the list anew in each call
+// is fine C++, but makes GCC 15 give a false -Wfree-nonheap-object warning here.
+const std::vector<std::string>& offOn() {
+    static const std::vector<std::string> names = {"Off", "On"};  // built on the first call
+    return names;
+}
 
 void setColour(int control, int property, Color colour) {
     GuiSetStyle(control, property, ColorToInt(colour));
@@ -155,17 +163,39 @@ private:
 
 ControlPanel::ControlPanel(const Config& config) : config_(config) {}
 
+// The second column: the v1.3 switches, each off by default.
+void ControlPanel::drawExperiments(Rectangle area, const Theme& theme, Settings& settings) {
+    Column column(area, theme);
+    column.label("Experiments");
+    column.line();
+    settings.popularShelves =
+        column.labelledChoice("Popular", offOn(), settings.popularShelves ? 1 : 0) == 1;
+    char skew[16];
+    std::snprintf(skew, sizeof skew, "%.1f", settings.shelfSkew);  // one decimal, like 1.0
+    const double edited =
+        column.labelledSlider("Skew", skew, settings.shelfSkew, 0, config_.maxShelfSkew);
+    settings.shelfSkew = std::round(edited / config_.shelfSkewStep) * config_.shelfSkewStep;
+    column.hint("Dark shelf = more orders");
+}
+
 PanelClicks ControlPanel::draw(Rectangle area, const Theme& theme, Settings& settings) {
     PanelClicks clicks;
     applyStyle(theme);
     DrawRectangleRec(area, theme.panel);
     DrawRectangleRec({area.x, area.y, kShadow, area.height}, theme.border);
+    // Two columns side by side, with a line between them. The first has the controls from
+    // before v1.3, the second the v1.3 experiment switches. Rearranging comes with the new looks.
+    const float columnWidth = static_cast<float>(config_.panelWidth);
+    const Rectangle firstArea{area.x, area.y, columnWidth, area.height};
+    const Rectangle secondArea{area.x + columnWidth, area.y, area.width - columnWidth, area.height};
+    DrawRectangleRec({secondArea.x, area.y, kShadow, area.height}, theme.border);
 
     // While the map list is open it lies over other controls, so those must ignore the mouse.
     if (mapListOpen_) {
         GuiLock();
     }
-    Column column(area, theme);
+    drawExperiments(secondArea, theme, settings);
+    Column column(firstArea, theme);
 
     if (column.button(settings.paused ? "Play" : "Pause")) {
         settings.paused = !settings.paused;
@@ -196,7 +226,7 @@ PanelClicks ControlPanel::draw(Rectangle area, const Theme& theme, Settings& set
     settings.pathfinding = static_cast<PathfindingKind>(
         column.choice({"Plain A*", "Cooperative"}, static_cast<int>(settings.pathfinding)));
 
-    settings.battery = column.labelledChoice("Battery", {"Off", "On"}, settings.battery ? 1 : 0) == 1;
+    settings.battery = column.labelledChoice("Battery", offOn(), settings.battery ? 1 : 0) == 1;
     settings.batteryBars = static_cast<BatteryBars>(column.labelledChoice(
         "Bars", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
 
@@ -215,7 +245,7 @@ PanelClicks ControlPanel::draw(Rectangle area, const Theme& theme, Settings& set
     clicks.rushHour =
         column.button("Rush hour: +" + std::to_string(config_.rushHourOrders) + " orders");
     settings.breakdowns =
-        column.labelledChoice("Breakdowns", {"Off", "On"}, settings.breakdowns ? 1 : 0) == 1;
+        column.labelledChoice("Breakdowns", offOn(), settings.breakdowns ? 1 : 0) == 1;
     const double often =
         column.labelledSlider("Often", std::to_string(settings.breakdownsPerHour) + "/h",
                               settings.breakdownsPerHour, 1, config_.maxBreakdownsPerHour);

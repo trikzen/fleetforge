@@ -86,6 +86,8 @@ inline Config testConfig() {
     config.congestionPenalty = 2;
     config.waitingBonus = 0.1;
     config.ordersOffered = 60;
+    config.popularShelves = false;
+    config.shelfSkew = 1.0;
     return config;
 }
 
