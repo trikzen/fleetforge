@@ -32,7 +32,7 @@ void Simulation::moveWithYieldRule() {
     }
     std::vector<bool> moved(agents_.size(), false);  // index = robot id
     for (const Agent& agent : agents_) {
-        moved[agent.id] = isRecovering(agent);  // out of battery: no move left this tick
+        moved[agent.id] = isHeldUp(agent);  // out of battery or a slow step: no move now
     }
 
     for (Agent& agent : agents_) {
@@ -205,6 +205,10 @@ bool Simulation::hasRightOfWay(const Agent& a, const Agent& b) {
     if (isUrgent(a) != isUrgent(b)) {
         return isUrgent(a);
     }
+    // One that is only going to wait at a busy shelf (forecasting) gives way to any other.
+    if (a.parking != b.parking) {
+        return b.parking;
+    }
     return a.id < b.id;
 }
 
@@ -225,6 +229,7 @@ bool Simulation::planRoute(Agent& agent, bool avoidRobots) {
     const std::vector<GridPos> goals =
         agent.state == AgentState::ToPickup    ? pickupSpots(orderById(agent.orderId).shelf)
         : agent.state == AgentState::ToCharger ? std::vector<GridPos>{agent.charger}
+        : agent.parking                        ? pickupSpots(agent.parkShelf)
                                                : dropOffSpots();
     const std::vector<GridPos> broken = brokenRobotCells(agents_);
     const auto isBlocked = [&](GridPos p) {

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "render/status_colours.hpp"
+#include "render/text.hpp"
 
 namespace ff {
 
@@ -19,15 +20,6 @@ Color Renderer2D::colourOf(Cell cell) const {
     return MAGENTA;  // can't happen; bright, so a forgotten cell type stands out
 }
 
-// A lightning bolt, as two triangles. raylib wants the corners counterclockwise.
-void Renderer2D::drawBolt(Vector2 middle, float size) {
-    const auto at = [&](float x, float y) {
-        return Vector2{middle.x + x * size, middle.y + y * size};
-    };
-    DrawTriangle(at(0.12f, -0.36f), at(-0.22f, 0.06f), at(0.06f, 0.06f), kChargerBolt);
-    DrawTriangle(at(-0.06f, -0.06f), at(-0.12f, 0.36f), at(0.22f, -0.06f), kChargerBolt);
-}
-
 // A small bar across the top of a robot: red when it is low, green otherwise.
 void Renderer2D::drawBattery(Vector2 middle, float size, float level, bool low) {
     const float width = size * 0.8f;
@@ -40,14 +32,14 @@ void Renderer2D::drawBattery(Vector2 middle, float size, float level, bool low) 
 
 // "73%" in a little box above a robot.
 void Renderer2D::drawPercentage(Vector2 middle, float size, double level) const {
-    constexpr int kFont = 20;
-    constexpr int kPad = 4;
+    constexpr float kPad = 4;
     const std::string text = std::to_string(static_cast<int>(std::lround(level * 100))) + "%";
-    const int width = MeasureText(text.c_str(), kFont) + 2 * kPad;
-    const int x = static_cast<int>(middle.x) - width / 2;
-    const int y = static_cast<int>(middle.y - size * 0.5f) - kFont - 2 * kPad - 2;
-    DrawRectangle(x, y, width, kFont + 2 * kPad, kBatteryCase);
-    DrawText(text.c_str(), x + kPad, y + kPad, kFont, theme_.text);
+    const Vector2 textSize = measureText(text, TextStyle::Strong);
+    const Rectangle box{middle.x - textSize.x / 2 - kPad,
+                        middle.y - size * 0.5f - textSize.y - 2 * kPad - 2, textSize.x + 2 * kPad,
+                        textSize.y + 2 * kPad};
+    DrawRectangleRounded(box, 0.3f, 4, kBatteryCase);
+    drawText(text, {box.x + kPad, box.y + kPad}, TextStyle::Strong, WHITE);
 }
 
 void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const {
@@ -68,7 +60,15 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
         for (int x = 0; x < map.width(); ++x) {
             // Without batteries there are no charging stations: just the wall they are set in.
             const bool charger = map.at(x, y) == Cell::Charger;
-            drawCell({x, y}, colourOf(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y)));
+            Color colour = colourOf(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y));
+            // Popular shelves are darker, in proportion to their share of the orders: the top one
+            // gets the most, and with skew 1 the second gets half as much (see popular_shelves.cpp).
+            if (map.at(x, y) == Cell::Shelf && sim.popularShelvesOn()) {
+                const int rank = sim.popularityRank({x, y});
+                const double share = 1.0 / std::pow(static_cast<double>(rank), sim.shelfSkew());
+                colour = ColorBrightness(colour, static_cast<float>(-0.6 * share));
+            }
+            drawCell({x, y}, colour);
             if (charger && sim.batteryOn()) {
                 drawBolt(at.centre(static_cast<float>(x), static_cast<float>(y)), size);
             }
@@ -135,7 +135,7 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
         drawPercentage(middle, size, sim.batteryLevel(*hovered));
     }
 
-    drawCounters(sim, area);
+    drawLegend(map, area);
 }
 
 }  // namespace ff

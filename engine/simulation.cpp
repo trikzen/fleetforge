@@ -49,6 +49,8 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
     if (shelves_.empty() || !hasDropOff) {
         throw std::runtime_error("the map needs at least one shelf (S) and one packing station (P)");
     }
+    rankShelves();
+    startForecast();
     std::vector<GridPos> freeCells = startCells();
     if (static_cast<int>(freeCells.size()) < config.robotCount) {
         throw std::runtime_error("the map has fewer free cells than robots");
@@ -92,15 +94,19 @@ void Simulation::addRobot(std::vector<GridPos>& freeCells) {
 void Simulation::step() {
     ++tick_;
     spawnOrders();
+    updateForecast();
     sendToChargers();
     assignOrders();
+    parkIdleRobots();
     if (config_.pathfinding == PathfindingKind::Cooperative) {
         moveByPlan(planFleet());
     } else {
         moveWithYieldRule();
     }
     updateBatteries();
+    updateTravelTimes();
     updateBreakdowns();
+    updateStressTest();
 }
 
 // Orders arrive at a steady rate. backlog collects fractions, e.g. 0.067 orders per tick,
@@ -117,9 +123,13 @@ void Simulation::spawnOrders() {
 // Any shelf, even one that already has an open order: looking at which shelves are busy would
 // make the orders depend on how fast the fleet works, and then two strategies on the same seed
 // would get different orders. Only the order generator is used, never the fleet's, for the
-// same reason.
+// same reason. Exactly one number per order, with popular shelves on or off.
 GridPos Simulation::randomShelf() {
-    return shelves_[static_cast<std::size_t>(orderRng_() % shelves_.size())];
+    const std::uint32_t draw = orderRng_();
+    if (config_.popularShelves) {
+        return popularShelf(draw);
+    }
+    return shelves_[static_cast<std::size_t>(draw % shelves_.size())];
 }
 
 void Simulation::createOrder(GridPos shelf) {
@@ -128,6 +138,7 @@ void Simulation::createOrder(GridPos shelf) {
     order.shelf = shelf;
     order.createdTick = tick_;
     orders_.push_back(order);
+    countOrderForForecast(shelf);
     record(EventType::OrderCreated, nullptr, order.id, order.shelf);
 }
 
@@ -210,6 +221,7 @@ void Simulation::releaseOrder(Agent& agent) {
     }
     agent.state = AgentState::Idle;
     agent.orderId = -1;
+    agent.parking = false;
     agent.path.clear();
     agent.nextStep = 0;
 }
@@ -251,6 +263,7 @@ void Simulation::assignOrders() {
             Order& order = orderById(choice.orderId);
             agent.state = AgentState::ToPickup;
             agent.orderId = order.id;
+            agent.parking = false;
             order.status = OrderStatus::Assigned;
             order.agentId = agent.id;
             record(EventType::OrderAssigned, &agent, order.id, agent.current, choice.cost);
@@ -273,11 +286,11 @@ void Simulation::setPathfinding(PathfindingKind kind) {
     record(EventType::PathfindingChanged, nullptr, -1, {}, static_cast<double>(kind));
 }
 
-// Does it have somewhere to be? For its order, to charge, or out of the charging station when it
-// is done there, to make room for the next one.
+// Does it have somewhere to be? For its order, to charge, out of the charging station when it
+// is done there (to make room for the next one), or to wait at a busy shelf (forecasting).
 bool Simulation::isGoingSomewhere(const Agent& agent) const {
     return agent.orderId != -1 || agent.state == AgentState::ToCharger ||
-           (agent.state == AgentState::Idle && isOnCharger(agent));
+           (agent.state == AgentState::Idle && isOnCharger(agent)) || agent.parking;
 }
 
 // With plain A*, gives a robot that just got a new job (or none) its route. If there is no way,
@@ -299,7 +312,7 @@ std::vector<TimedPath> Simulation::planFleet() {
     for (const Agent& agent : agents_) {
         PlanRequest request;
         request.start = agent.current;
-        request.canMove = agent.state != AgentState::Broken && !isRecovering(agent);
+        request.canMove = agent.state != AgentState::Broken && !isHeldUp(agent);
         // Cut off from its goal (a broken robot in the aisle)? Then it plans as if it had no
         // job: it waits, and makes way for others.
         if (isGoingSomewhere(agent) &&
@@ -317,10 +330,11 @@ std::vector<TimedPath> Simulation::planFleet() {
     // One on its way to charge goes first too, before its battery runs out. One leaving a
     // station goes with the order fetchers: if it planned with the idle robots, an idle robot
     // parked at the station's door could plan first, stay put and keep it shut in for good.
+    // One on its way to wait at a busy shelf (forecasting) has no order yet: an idle robot.
     const auto rank = [this](int id) {
         const Agent& agent = agents_[static_cast<std::size_t>(id)];
         const int group = agent.isCarrying() || agent.state == AgentState::ToCharger ? 0
-                          : isGoingSomewhere(agent)                                  ? 1
+                          : isGoingSomewhere(agent) && !agent.parking                ? 1
                                                                                      : 2;
         return std::tuple(group, agent.orderId, agent.id);  // compared left to right
     };
@@ -346,7 +360,9 @@ void Simulation::moveByPlan(const std::vector<TimedPath>& plans) {
         const bool moved = agent.current != agent.previous;
         const int after = goal ? goal->from(agent.current) : 0;
         const bool wasBlocked = agent.blocked;
-        agent.blocked = hasGoal && !moved && before != 0;
+        // Not "blocked" while held up by a slow step, or while idle on its way to a busy shelf:
+        // nobody is waiting on those.
+        agent.blocked = hasGoal && !moved && before != 0 && !isSlowed(agent) && !agent.parking;
         if (agent.blocked && !wasBlocked) {  // log when it starts waiting, not every tick
             record(EventType::RobotBlocked, &agent, agent.orderId, agent.current);
         }
@@ -390,6 +406,9 @@ const StepsToGoal& Simulation::goalOf(const Agent& agent) {
     }
     if (agent.state == AgentState::ToCharger) {
         return stepsToCharger(agent.charger);
+    }
+    if (agent.parking) {
+        return stepsToShelf(agent.parkShelf);  // next to the shelf, like fetching an order there
     }
     return stepsToDropOff();  // also for one leaving a station: that is where work ends up
 }

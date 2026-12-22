@@ -13,6 +13,7 @@
 #include "loaders/text_map_loader.hpp"
 #include "raylib.h"
 #include "render/renderer.hpp"
+#include "render/text.hpp"
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
@@ -39,6 +40,11 @@ ff::Settings startSettings(const ff::Config& config) {
         std::lround(3600 * config.ticksPerSecond / config.stepsBetweenBreakdowns));
     settings.repairSeconds =
         static_cast<int>(std::lround(config.repairTicks / config.ticksPerSecond));
+    settings.popularShelves = config.popularShelves;
+    settings.shelfSkew = config.shelfSkew;
+    settings.variableTravel = config.variableTravel;
+    settings.slowStepPercent = config.slowStepPercent;
+    settings.forecasting = config.forecasting;
     settings.mapIndex = config.startMap;
     settings.theme = config.theme;
     return settings;
@@ -55,6 +61,11 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.breakdowns = settings.breakdowns;
     config.stepsBetweenBreakdowns = stepsBetweenBreakdowns(config, settings.breakdownsPerHour);
     config.repairTicks = static_cast<int>(std::lround(settings.repairSeconds * config.ticksPerSecond));
+    config.popularShelves = settings.popularShelves;
+    config.shelfSkew = settings.shelfSkew;
+    config.variableTravel = settings.variableTravel;
+    config.slowStepPercent = settings.slowStepPercent;
+    config.forecasting = settings.forecasting;
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
                           std::make_unique<ff::WarehouseScenario>(), config);
 }
@@ -80,7 +91,8 @@ struct App {
 };
 
 // Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
-// K random breakdowns, T goes to the next theme.
+// K random breakdowns, H popular shelves, V variable travel times, F forecasting, T goes to the
+// next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
@@ -100,6 +112,15 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
     }
     if (IsKeyPressed(KEY_K)) {
         settings.breakdowns = !settings.breakdowns;
+    }
+    if (IsKeyPressed(KEY_H)) {  // H for "hot" shelves; P and S were taken
+        settings.popularShelves = !settings.popularShelves;
+    }
+    if (IsKeyPressed(KEY_V)) {
+        settings.variableTravel = !settings.variableTravel;
+    }
+    if (IsKeyPressed(KEY_F)) {
+        settings.forecasting = !settings.forecasting;
     }
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %
@@ -140,6 +161,7 @@ void applySettings(App& app, ff::Settings wanted) {
         app.unsimulatedSeconds = 0;
     } else {
         if (wanted.robotCount != old.robotCount) {
+            app.sim.stopStressTest();  // you took over the robot count
             app.sim.setRobotCount(wanted.robotCount);
             wanted.robotCount = static_cast<int>(app.sim.agents().size());  // the map may be full
         }
@@ -161,6 +183,21 @@ void applySettings(App& app, ff::Settings wanted) {
         if (wanted.breakdownsPerHour != old.breakdownsPerHour) {
             app.sim.setStepsBetweenBreakdowns(
                 stepsBetweenBreakdowns(app.config, wanted.breakdownsPerHour));
+        }
+        if (wanted.popularShelves != old.popularShelves) {
+            app.sim.setPopularShelves(wanted.popularShelves);
+        }
+        if (wanted.shelfSkew != old.shelfSkew) {
+            app.sim.setShelfSkew(wanted.shelfSkew);
+        }
+        if (wanted.variableTravel != old.variableTravel) {
+            app.sim.setVariableTravel(wanted.variableTravel);
+        }
+        if (wanted.slowStepPercent != old.slowStepPercent) {
+            app.sim.setSlowStepPercent(wanted.slowStepPercent);
+        }
+        if (wanted.forecasting != old.forecasting) {
+            app.sim.setForecasting(wanted.forecasting);
         }
         if (wanted.repairSeconds != old.repairSeconds) {  // seconds at 1x, the sim counts ticks
             app.sim.setRepairTicks(
@@ -218,22 +255,29 @@ float runTicks(App& app) {
 
 // One frame: update once, draw once, return. In the browser, the browser calls this itself.
 void UpdateDrawFrame(App& app) {
-    const float panelWidth = static_cast<float>(app.config.panelWidth);
-    const float mapWidth = static_cast<float>(GetScreenWidth()) - panelWidth;
+    // The top bar across the whole window; under it the map on the left, the cards on the right.
+    const float width = static_cast<float>(GetScreenWidth());
     const float height = static_cast<float>(GetScreenHeight());
-    const Rectangle mapArea{0, 0, mapWidth, height};
-    const Rectangle panelArea{mapWidth, 0, panelWidth, height};
+    const float bar = static_cast<float>(app.config.topBarHeight);
+    const float panelWidth = static_cast<float>(app.config.panelWidth);
+    const Rectangle topBar{0, 0, width, bar};
+    const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
+    const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
 
+    // The stress test changes the robot count by itself; the slider follows.
+    app.settings.robotCount = static_cast<int>(app.sim.agents().size());
     ff::Settings wanted = app.settings;
     handleKeys(app.config, wanted);
     handleMapClick(app, mapArea);
     const float alpha = runTicks(app);
 
     BeginDrawing();
-    ClearBackground(BLACK);
+    const ff::Theme& theme = ff::themeFor(app.settings.theme);
+    ClearBackground(theme.background);
     app.renderer->draw(app.sim, alpha, mapArea);
     const ff::PanelClicks clicks =
-        app.panel.draw(panelArea, ff::themeFor(app.settings.theme), wanted);
+        app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
+                       app.sim.stressTest());
     EndDrawing();
 
     applySettings(app, wanted);
@@ -242,6 +286,13 @@ void UpdateDrawFrame(App& app) {
     }
     if (clicks.breakRobot) {
         app.sim.breakRandomRobot();
+    }
+    if (clicks.stressTest) {
+        if (app.sim.stressTest().running()) {
+            app.sim.stopStressTest();
+        } else {
+            app.sim.startStressTest();
+        }
     }
 }
 
@@ -256,7 +307,10 @@ int main() {
             maps.push_back(ff::loadTextMap(preset.path));
         }
 
+        // Smooth edges on the rounded corners and circles, where the graphics card can.
+        SetConfigFlags(FLAG_MSAA_4X_HINT);
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
+        ff::loadFonts();
         {
             // Inside its own braces, so everything in it (a renderer can hold textures) is
             // cleaned up before CloseWindow.
@@ -276,6 +330,7 @@ int main() {
             }
 #endif
         }
+        ff::unloadFonts();
         CloseWindow();
     } catch (const std::exception& error) {
         std::cerr << "FleetForge: " << error.what() << '\n';

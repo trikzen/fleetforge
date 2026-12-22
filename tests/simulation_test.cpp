@@ -58,10 +58,11 @@ TEST(Simulation, EveryStrategyAndPathfindingMethodGetsTheSameOrders) {
         GridPos shelf;
         bool operator==(const Created&) const = default;
     };
-    const auto ordersOf = [](StrategyKind strategy, PathfindingKind pathfinding) {
+    const auto ordersOf = [](StrategyKind strategy, PathfindingKind pathfinding, bool popular) {
         Config config = test::testConfig();
         config.strategy = strategy;
         config.pathfinding = pathfinding;
+        config.popularShelves = popular;
         config.ordersPerMinute = 120;  // more than the shop can handle, so shelves get busy
         config.breakdowns = true;
         config.stepsBetweenBreakdowns = 50;
@@ -82,15 +83,17 @@ TEST(Simulation, EveryStrategyAndPathfindingMethodGetsTheSameOrders) {
         return created;
     };
 
-    const std::vector<Created> first =
-        ordersOf(StrategyKind::NearestRobot, PathfindingKind::PlainAStar);
-    ASSERT_GT(first.size(), 100u);
-    for (const StrategyKind strategy : kAllStrategies) {
-        for (const PathfindingKind pathfinding :
-             {PathfindingKind::PlainAStar, PathfindingKind::Cooperative}) {
-            EXPECT_TRUE(ordersOf(strategy, pathfinding) == first)
-                << "strategy " << static_cast<int>(strategy) << ", pathfinding "
-                << static_cast<int>(pathfinding);
+    for (const bool popular : {false, true}) {  // popular shelves (v1.3 step 5) too
+        const std::vector<Created> first =
+            ordersOf(StrategyKind::NearestRobot, PathfindingKind::PlainAStar, popular);
+        ASSERT_GT(first.size(), 100u);
+        for (const StrategyKind strategy : kAllStrategies) {
+            for (const PathfindingKind pathfinding :
+                 {PathfindingKind::PlainAStar, PathfindingKind::Cooperative}) {
+                EXPECT_TRUE(ordersOf(strategy, pathfinding, popular) == first)
+                    << "strategy " << static_cast<int>(strategy) << ", pathfinding "
+                    << static_cast<int>(pathfinding) << ", popular " << popular;
+            }
         }
     }
 }

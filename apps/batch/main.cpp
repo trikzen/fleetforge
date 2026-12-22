@@ -38,6 +38,11 @@ struct Setup {
     PathfindingKind pathfinding = PathfindingKind::Cooperative;
     bool battery = false;
     bool breakdowns = false;
+    bool popular = false;
+    double skew = 0;  // only used when popular is on
+    bool travel = false;
+    int slowPercent = 0;  // only used when travel is on
+    bool forecast = false;
     int robots = 0;
     double ordersPerMinute = 0;
     std::uint32_t seed = 0;
@@ -57,6 +62,11 @@ struct Options {
                                              PathfindingKind::Cooperative};
     std::vector<bool> battery{false};
     std::vector<bool> breakdowns{false};
+    std::vector<bool> popular{false};
+    std::vector<double> skews;
+    std::vector<bool> travel{false};
+    std::vector<int> slowPercents;
+    std::vector<bool> forecast{false};
     std::vector<int> robots;
     std::vector<double> rates;
     std::uint32_t firstSeed = 1;
@@ -140,6 +150,11 @@ void printHelp(const Config& config) {
         "  --rates LIST          orders per minute    (default: " << config.ordersPerMinute << ")\n"
         "  --battery LIST        off,on               (default: off)\n"
         "  --breakdowns LIST     off,on               (default: off)\n"
+        "  --popular LIST        off,on: popular shelves (default: off)\n"
+        "  --skew LIST           how lopsided, with popular on (default: " << config.shelfSkew << ")\n"
+        "  --travel LIST         off,on: variable travel times (default: off)\n"
+        "  --slow LIST           % of steps that are slow, with travel on (default: " << config.slowStepPercent << ")\n"
+        "  --forecast LIST       off,on: idle robots wait at busy shelves (default: off)\n"
         "  --seeds A-B           seed range           (default: 1-10)\n"
         "  --minutes N           simulated minutes per run (default: " << config.batchMinutes << ")\n"
         "  --plan-attempts N     cooperative A* orders to try; 0 = push only, fastest (default: " << config.planAttempts << ")\n"
@@ -152,6 +167,8 @@ Options parseOptions(int argc, char** argv, const Config& config) {
     options.maps = {config.maps[static_cast<std::size_t>(config.startMap)].path};
     options.robots = {config.robotCount};
     options.rates = {config.ordersPerMinute};
+    options.skews = {config.shelfSkew};
+    options.slowPercents = {config.slowStepPercent};
     options.minutes = config.batchMinutes;
     options.planAttempts = config.planAttempts;
     options.threads = std::max(1u, std::thread::hardware_concurrency() / 2);
@@ -181,6 +198,16 @@ Options parseOptions(int argc, char** argv, const Config& config) {
             options.battery = parseList<bool>(value, parseOnOff);
         } else if (flag == "--breakdowns") {
             options.breakdowns = parseList<bool>(value, parseOnOff);
+        } else if (flag == "--popular") {
+            options.popular = parseList<bool>(value, parseOnOff);
+        } else if (flag == "--skew") {
+            options.skews = parseList<double>(value, [](const std::string& s) { return std::stod(s); });
+        } else if (flag == "--travel") {
+            options.travel = parseList<bool>(value, parseOnOff);
+        } else if (flag == "--slow") {
+            options.slowPercents = parseList<int>(value, [](const std::string& s) { return std::stoi(s); });
+        } else if (flag == "--forecast") {
+            options.forecast = parseList<bool>(value, parseOnOff);
         } else if (flag == "--seeds") {
             const std::size_t dash = value.find('-');
             options.firstSeed = static_cast<std::uint32_t>(std::stoul(value.substr(0, dash)));
@@ -207,21 +234,59 @@ Options parseOptions(int argc, char** argv, const Config& config) {
 
 // Every combination, seeds innermost, so the rows for one setup sit together in the CSV.
 std::vector<Setup> allSetups(const Options& o) {
+    // The switches that can be on or off, with the settings that only matter when on: popular
+    // shelves off is one setup, on is one per skew.
+    std::vector<std::pair<bool, double>> demand;
+    for (const bool popular : o.popular) {
+        if (!popular) {
+            demand.push_back({false, 0});
+        } else {
+            for (const double skew : o.skews) {
+                demand.push_back({true, skew});
+            }
+        }
+    }
+    std::vector<std::pair<bool, int>> travel;  // the same for variable travel times
+    for (const bool on : o.travel) {
+        if (!on) {
+            travel.push_back({false, 0});
+        } else {
+            for (const int percent : o.slowPercents) {
+                travel.push_back({true, percent});
+            }
+        }
+    }
     std::vector<Setup> setups;
     for (std::size_t m = 0; m < o.maps.size(); ++m)
         for (const int robots : o.robots)
             for (const double rate : o.rates)
                 for (const bool battery : o.battery)
                     for (const bool breakdowns : o.breakdowns)
-                        for (const PathfindingKind pathfinding : o.pathfinding)
-                            for (const StrategyKind strategy : o.strategies)
-                                for (std::uint32_t seed = o.firstSeed;; ++seed) {
-                                    setups.push_back({m, strategy, pathfinding, battery,
-                                                      breakdowns, robots, rate, seed});
-                                    if (seed == o.lastSeed) {
-                                        break;  // not `seed <= last` in the loop: 4294967295 + 1 is 0
-                                    }
-                                }
+                        for (const auto& [popular, skew] : demand)
+                            for (const auto& [slow, percent] : travel)
+                                for (const bool forecast : o.forecast)
+                                    for (const PathfindingKind pathfinding : o.pathfinding)
+                                        for (const StrategyKind strategy : o.strategies)
+                                            for (std::uint32_t seed = o.firstSeed;; ++seed) {
+                                                Setup s;
+                                                s.mapIndex = m;
+                                                s.strategy = strategy;
+                                                s.pathfinding = pathfinding;
+                                                s.battery = battery;
+                                                s.breakdowns = breakdowns;
+                                                s.popular = popular;
+                                                s.skew = skew;
+                                                s.travel = slow;
+                                                s.slowPercent = percent;
+                                                s.forecast = forecast;
+                                                s.robots = robots;
+                                                s.ordersPerMinute = rate;
+                                                s.seed = seed;
+                                                setups.push_back(s);
+                                                if (seed == o.lastSeed) {
+                                                    break;  // not `seed <= last`: 4294967295 + 1 is 0
+                                                }
+                                            }
     return setups;
 }
 
@@ -233,6 +298,15 @@ Result runOne(const Setup& setup, const Map& map, Config config, std::uint64_t t
     config.pathfinding = setup.pathfinding;
     config.battery = setup.battery;
     config.breakdowns = setup.breakdowns;
+    config.popularShelves = setup.popular;
+    if (setup.popular) {
+        config.shelfSkew = setup.skew;
+    }
+    config.variableTravel = setup.travel;
+    if (setup.travel) {
+        config.slowStepPercent = setup.slowPercent;
+    }
+    config.forecasting = setup.forecast;
 
     Result result;
     try {
@@ -253,7 +327,8 @@ Result runOne(const Setup& setup, const Map& map, Config config, std::uint64_t t
 
 void writeCsv(std::ostream& out, const Options& o, const std::vector<Setup>& setups,
               const std::vector<Result>& results) {
-    out << "map,strategy,pathfinding,battery,breakdowns,robots,orders_per_minute,seed,minutes,"
+    out << "map,strategy,pathfinding,battery,breakdowns,popular_shelves,shelf_skew,"
+           "variable_travel,slow_step_percent,forecasting,robots,orders_per_minute,seed,minutes,"
            "plan_attempts,created,delivered,deliveries_per_minute,mean_wait_s,max_wait_s,"
            "oldest_open_s,longest_gap_s,frozen,ms_per_tick,error\n";
     out << std::fixed;
@@ -263,6 +338,15 @@ void writeCsv(std::ostream& out, const Options& o, const std::vector<Setup>& set
         const std::string mapName = std::filesystem::path(o.maps[s.mapIndex]).stem().string();
         out << mapName << ',' << nameOf(s.strategy) << ',' << nameOf(s.pathfinding) << ','
             << (s.battery ? "on" : "off") << ',' << (s.breakdowns ? "on" : "off") << ','
+            << (s.popular ? "on" : "off") << ',';
+        if (s.popular) {  // empty when off: the skew doesn't apply then
+            out << std::setprecision(2) << s.skew;
+        }
+        out << ',' << (s.travel ? "on" : "off") << ',';
+        if (s.travel) {
+            out << s.slowPercent;
+        }
+        out << ',' << (s.forecast ? "on" : "off") << ','
             << s.robots << ',' << std::setprecision(1) << s.ordersPerMinute << ',' << s.seed
             << ',' << o.minutes << ',' << o.planAttempts << ',' << r.stats.created << ','
             << r.stats.delivered << ',' << std::setprecision(3) << r.stats.deliveriesPerMinute

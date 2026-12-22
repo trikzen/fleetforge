@@ -86,6 +86,23 @@ inline Config testConfig() {
     config.congestionPenalty = 2;
     config.waitingBonus = 0.1;
     config.ordersOffered = 60;
+    config.popularShelves = false;
+    config.shelfSkew = 1.0;
+    config.variableTravel = false;
+    config.slowStepPercent = 10;
+    config.slowStepTicks = 2;
+    config.forecasting = false;
+    config.forecastWindowSeconds = 30;
+    config.forecastProcessNoise = 0.05;
+    config.forecastCountNoise = 2.0;
+    config.forecastStartVariance = 100;
+    config.stressWarmupSeconds = 30;
+    config.stressMeasureSeconds = 120;
+    config.stressRobotStep = 2;
+    config.stressPatience = 2;
+    config.stressMinGain = 0.01;
+    config.stressMaxRobots = 60;
+    config.stressOrdersPerRobot = 2;
     return config;
 }
 

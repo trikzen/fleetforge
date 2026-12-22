@@ -25,9 +25,18 @@ up with:
 
 | Strategy | Delivered per minute | Average wait | Longest wait |
 | --- | --- | --- | --- |
-| Nearest robot, order by order | 85.0 | 53 s | 117 s |
-| Auction, order by order | 84.6 | 58 s | 119 s |
-| **Global auction, all at once** | **89.6** | **8 s** | **36 s** |
+| Nearest robot, order by order | 84.0 | 42 s | 85 s |
+| Auction, order by order | 83.8 | 43 s | 87 s |
+| **Global auction, all at once** | **89.3** | **9 s** | **35 s** |
+
+Every strategy gets exactly the same orders on the same seed, so they can be compared seed by seed.
+Over 30 seeds the global auction delivered more than nearest robot on **every one of them**: 5.3 more
+per minute on average (95% confidence interval 5.1 to 5.6). At 120 orders per minute the gap is
+15.2 (15.1 to 15.4). At 60 per minute, which every strategy can handle, there is no difference.
+
+![Deliveries per minute for each strategy and pathfinding method](docs/results/deliveries.png)
+
+![Per-seed difference, global auction minus nearest robot](docs/results/global-vs-nearest.png)
 
 And 100 orders that come in at once are finished 15% sooner (64 s instead of 75 s). It is not a
 free win: with fewer orders than the fleet can handle, all three do equally well, because there
@@ -37,7 +46,9 @@ is hardly ever more than one order to choose from.
 from plain A\* with right-of-way rules to cooperative A\* takes it from 61 to 150 deliveries per
 minute, which is every order that came in.
 
-All numbers are averages over 10 or 20 seeds. [DEVLOG.md](DEVLOG.md) has the measurements, the
+The strategy numbers above are 30 seeds of 20 simulated minutes, cooperative A\*, from
+`./build/batch --robots 10 --rates 60,90,120 --seeds 1-30` and the scripts in `analysis/`.
+Older numbers are averages over 10 or 20 seeds. [DEVLOG.md](DEVLOG.md) has the measurements, the
 reasons, and the times a result turned out to be something else.
 
 ## How it works
@@ -64,6 +75,17 @@ reasons, and the times a result turned out to be something else.
 - **Random breakdowns**, if you switch them on: a robot can break down while driving. It blocks its
   cell, its order goes to another robot, and it is repaired after 30 seconds
   (the *Often* and *Repair* sliders set how often and how long).
+- **Variable travel times**, if you switch them on: some steps take longer (10% of steps by
+  default, the *Slow* slider), so a trip's time is no longer certain. In the big warehouse at 90
+  orders a minute this takes the fleet from 89 to 82 deliveries a minute; cooperative A\* still
+  waits less than plain A\* on every seed.
+- **Forecasting**, if you switch it on: the fleet estimates each shelf's orders per minute with a
+  small Kalman filter per shelf, and idle robots go and wait next to the busiest shelves instead of
+  where they finished. In the big warehouse with 10 robots and 30 to 60 orders a minute, orders are
+  delivered about 1.8 seconds sooner (around 30%) on every one of 20 seeds.
+- **Stress test** (a button): adds two robots at a time and measures deliveries per minute until
+  more robots stop helping, then goes back to the best count and shows it. It keeps enough orders
+  waiting that it measures the fleet, not the order rate. The narrow aisle peaks at 16 robots.
 - **Deterministic:** fixed time step and seeded random generators, so every run can be replayed exactly. Orders have a generator of their own, so on the same seed every strategy and pathfinding method gets exactly the same orders.
 - **Engine separate from drawing:** the engine is a library with no graphics. It records an event
   log that stats and exports read. Scenarios (the world's rules) and strategies are plug-ins.
@@ -80,11 +102,18 @@ cmake --build build -j
 ctest --test-dir build       # tests
 ```
 
-The panel on the right sets the speed, number of robots, order rate, strategy, pathfinding, batteries,
-random breakdowns, map and theme (light or dark). It can also dump 100 orders at once or break a robot. Clicking a robot breaks
-it too, and clicking it again fixes it.
+The top bar has pause, the speed (with a Max button) and live counters. The map is on the left with a
+legend under it, and the settings are on cards on the right: **Fleet** (robots, strategy, pathfinding),
+**Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map**,
+**Things that go wrong** (batteries, random breakdowns with how often and how long a repair takes,
+variable travel times, break a robot), **Appearance** (light or dark, battery bars) and
+**Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
+Clicking a robot breaks it, and clicking it again fixes it. Each switch shows its key.
 
-Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>T</kbd> switch theme.
+Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
+`assets/fonts/OFL.txt`).
+
+Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 
@@ -98,6 +127,19 @@ Every combination of the lists runs on every seed. On the same seed every setup 
 orders, so two setups can be compared run by run. Each row has deliveries per minute, mean and
 longest order-to-delivery time, the oldest order still waiting, the longest time without a delivery,
 whether the fleet froze, and computing time per tick.
+
+The analysis is in Python (pandas, SciPy, matplotlib) and only reads the CSV files:
+
+```
+python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
+.venv/bin/python analysis/compare.py results/demo.csv --vary strategy --a global --b nearest
+.venv/bin/python analysis/overview.py results/demo.csv --chart docs/results/deliveries.png
+.venv/bin/python -m pytest analysis   # tests for the statistics
+```
+
+`compare.py` pairs the runs by seed and gives, for each group of other settings, how often A did
+better, the mean difference and its 95% confidence interval; `--chart` saves a histogram of the
+per-seed differences. `overview.py` gives the mean and spread of every strategy and pathfinding method.
 
 Browser build, with the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html):
 

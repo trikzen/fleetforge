@@ -49,6 +49,28 @@ struct Config {
                                    // finish an order across the whole map and reach a station.
     int crawlTicks = 4;            // a robot that ran empty only moves once every 4 ticks
     int chargePerTick = 3;         // steps gained per tick of charging
+    // Popular shelves (v1.3)
+    bool popularShelves = false;   // a few shelves get most orders; H key switches
+    double shelfSkew = 1.0;        // 0 = every shelf as likely; higher = more lopsided
+    // Variable travel times (v1.3)
+    bool variableTravel = false;   // some steps take longer, at random; V key switches
+    int slowStepPercent = 10;      // chance that a step is a slow one
+    int slowStepTicks = 2;         // a slow step holds the robot this many extra ticks
+    // Forecasting (v1.3)
+    bool forecasting = false;      // idle robots wait next to the busiest shelves; F key switches
+    double forecastWindowSeconds = 30;   // orders are counted per shelf over this long
+    double forecastProcessNoise = 0.05;  // how much a shelf's demand may drift per window
+                                         // ((orders per minute)^2): higher follows changes faster
+    double forecastCountNoise = 2.0;     // how noisy one window's count is, same units
+    double forecastStartVariance = 100;  // no idea yet at the start: the first counts win
+    // Stress test (v1.3)
+    double stressWarmupSeconds = 30;   // after adding robots, let traffic settle first
+    double stressMeasureSeconds = 120; // then count deliveries for this long
+    int stressRobotStep = 2;           // robots added per round
+    int stressPatience = 2;            // rounds in a row without a new best before it stops
+    double stressMinGain = 0.01;       // a round must beat the best by 1% to count as better
+    int stressMaxRobots = 60;          // stops here at the latest
+    int stressOrdersPerRobot = 2;      // while it runs, at least this many orders wait per robot
     // Random breakdowns
     bool breakdowns = false;       // robots break down at random while driving; K key switches
     int stepsBetweenBreakdowns = 2000;  // on average, per robot
@@ -74,13 +96,18 @@ struct Config {
     int maxRepairSeconds = 120;    // top of the repair time slider (it starts at 5 s)
     int repairSecondsStep = 5;
     int maxBreakdownsPerHour = 120;  // top of the breakdown slider: per robot, per hour of driving
+    double maxShelfSkew = 2.0;     // top of the skew slider
+    double shelfSkewStep = 0.1;
+    int maxSlowStepPercent = 50;   // top of the slow steps slider
+    int slowStepPercentStep = 5;
     int rushHourOrders = 100;
 
     // Window
-    int windowWidth = 1120;
+    int windowWidth = 1360;
     int windowHeight = 880;
-    int panelWidth = 320;          // control panel on the right; the map gets the rest
-    ThemeKind theme = ThemeKind::Light;
+    int topBarHeight = 60;         // pause, speed and the live counters, across the window
+    int panelWidth = 620;          // the two columns of cards on the right; the map gets the rest
+    ThemeKind theme = ThemeKind::Dark;
     int targetFps = 60;
     double maxFrameSeconds = 0.25; // longest pause the simulation tries to catch up on
     double maxTickSecondsPerFrame = 0.012;  // time a frame may spend on ticks, so it stays smooth

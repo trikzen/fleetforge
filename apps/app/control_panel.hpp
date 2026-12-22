@@ -1,6 +1,8 @@
 #pragma once
 
+#include "apps/app/widgets.hpp"
 #include "engine/config.hpp"
+#include "engine/stress_test.hpp"
 #include "raylib.h"
 #include "render/renderer.hpp"
 #include "render/theme.hpp"
@@ -20,6 +22,11 @@ struct Settings {
     bool breakdowns = false;
     int repairSeconds = 0;
     int breakdownsPerHour = 0;  // per robot, per hour of driving at 1x
+    bool popularShelves = false;
+    double shelfSkew = 0;
+    bool variableTravel = false;
+    int slowStepPercent = 0;
+    bool forecasting = false;
     BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
     ThemeKind theme = ThemeKind::Light;
@@ -29,25 +36,30 @@ struct Settings {
 struct PanelClicks {
     bool rushHour = false;
     bool breakRobot = false;
+    bool stressTest = false;  // start it, or stop it if it is running
 };
 
-// The control panel next to the map, drawn with raygui. It never touches the simulation:
-// it only edits the settings and reports clicks.
-//
-// raygui is "immediate mode": there are no button objects. Each frame we call GuiButton(),
-// which draws the button and returns whether it was clicked this frame.
+// The top bar (pause, speed, live counters) and the cards on the right (fleet, orders, map,
+// things that go wrong, appearance, experiments). It never touches the simulation: it only edits
+// the settings and reports clicks. The counters and the stress test are handed to it to show.
 class ControlPanel {
 public:
     explicit ControlPanel(const Config& config);
 
-    PanelClicks draw(Rectangle area, const Theme& theme, Settings& settings);
+    PanelClicks draw(Rectangle topBar, Rectangle cards, const Theme& theme, Settings& settings,
+                     const Counters& counters, const StressTest& stress);
 
     // True while the map list is open; clicks belong to the list then.
     bool isMapListOpen() const { return mapListOpen_; }
 
 private:
+    void drawTopBar(Rectangle area, Settings& settings, const Counters& counters);
+    void drawMapList(Settings& settings);
+
     const Config& config_;
+    Widgets widgets_;
     bool mapListOpen_ = false;
+    Rectangle mapBox_{};  // where the map picker was drawn, for the list that opens under it
 };
 
 }  // namespace ff
