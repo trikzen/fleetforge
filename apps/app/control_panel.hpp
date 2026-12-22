@@ -2,6 +2,7 @@
 
 #include "apps/app/widgets.hpp"
 #include "engine/config.hpp"
+#include "engine/stress_test.hpp"
 #include "raylib.h"
 #include "render/renderer.hpp"
 #include "render/theme.hpp"
@@ -23,6 +24,9 @@ struct Settings {
     int breakdownsPerHour = 0;  // per robot, per hour of driving at 1x
     bool popularShelves = false;
     double shelfSkew = 0;
+    bool variableTravel = false;
+    int slowStepPercent = 0;
+    bool forecasting = false;
     BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
     ThemeKind theme = ThemeKind::Light;
@@ -32,17 +36,18 @@ struct Settings {
 struct PanelClicks {
     bool rushHour = false;
     bool breakRobot = false;
+    bool stressTest = false;  // start it, or stop it if it is running
 };
 
 // The top bar (pause, speed, live counters) and the cards on the right (fleet, orders, map,
-// things that go wrong, appearance). It never touches the simulation: it only edits the
-// settings and reports clicks. The counters are handed to it already counted.
+// things that go wrong, appearance, experiments). It never touches the simulation: it only edits
+// the settings and reports clicks. The counters and the stress test are handed to it to show.
 class ControlPanel {
 public:
     explicit ControlPanel(const Config& config);
 
     PanelClicks draw(Rectangle topBar, Rectangle cards, const Theme& theme, Settings& settings,
-                     const Counters& counters);
+                     const Counters& counters, const StressTest& stress);
 
     // True while the map list is open; clicks belong to the list then.
     bool isMapListOpen() const { return mapListOpen_; }

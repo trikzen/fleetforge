@@ -653,3 +653,49 @@ both are 0.55, because there the seeds hardly differ.
 
 - `ms_per_tick` is measured while other runs share the CPU, so it is noisy. Compare computing
   time with `--threads 1`.
+
+## 10. Slow steps, forecasting, and a stress test peak that wasn't
+
+**Added:** v1.3, steps 6 to 8. Three switches, all off by default; off gives exactly the same
+event logs as before (checked on 36 setups).
+
+### What came out
+
+- **Variable travel times** (V): each step a robot drives has a 10% chance of holding it for 2
+  extra ticks. Big warehouse, 10 robots, global auction, 90 orders a minute, 30 seeds: deliveries
+  drop from 89.3 to 81.9 a minute, which is past what the fleet can do, so the average wait goes
+  from 8.6 s to 56 s. Cooperative A\* plans on exact timing, so it could have suffered most, but it
+  still waits less than plain A\* on every seed.
+- **Forecasting** (F): a one-number Kalman filter per shelf turns noisy 30-second order counts into
+  an estimate of each shelf's orders per minute. Idle robots wait next to the busiest shelves. Big
+  warehouse, 10 robots, 30 or 60 orders a minute, 20 seeds: orders are delivered about 1.8 s sooner
+  (5.7 s to 3.9 s) on every seed, for every strategy. Past capacity nobody is idle, so it changes
+  nothing.
+- **Stress test** (button): adds 2 robots a round and measures deliveries per minute until more
+  robots stop helping. Narrow aisle: peak at 16 robots (87 a minute).
+
+### What went wrong
+
+**The stress test found a peak that wasn't there.** First try, big warehouse at 150 orders a minute,
+from 6 robots:
+
+| Robots | 30 | 32 | 34 | 36 |
+| --- | --- | --- | --- | --- |
+| Deliveries/min | 230 | **237** | 197 | 150 |
+
+More than 150 a minute is more than the customers asked for, so the early rounds were clearing a
+queue: while the fleet was small, orders piled up, and bigger fleets delivered the backlog. Once it
+was gone, deliveries fell to the order rate. The "peak" was the moment the queue ran out, not
+traffic jams.
+
+**Fix:** while the test runs, it keeps 2 orders waiting per robot, so the robots never run out of
+work and the count measures the fleet. The same run then keeps rising: 400 a minute at 60
+robots, the limit. Run further (to 200 robots) the big warehouse still hadn't peaked, at 1273 a
+minute. No GIF for this one: it is a number going wrong, not robots moving wrong.
+
+### Still open
+
+- The big warehouse has so many aisles and packing stations that the stress test runs into its
+  60-robot limit; the panel says "still rising" then.
+- The stress test isn't in batch mode yet ("how many robots does each strategy need?" would be a
+  good experiment).

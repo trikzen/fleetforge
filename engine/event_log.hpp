@@ -34,6 +34,14 @@ enum class EventType {
     RushHour,        // value = how many orders were dumped at once
     PopularShelvesSwitched,  // popular shelves were switched on (value = 1) or off (0)
     ShelfSkewChanged,  // value = the new skew
+    TravelTimesSwitched,  // variable travel times were switched on (value = 1) or off (0)
+    SlowStepChanged,  // value = the new chance of a slow step, in percent
+    RobotSlowed,     // agentId's last step was a slow one; value = the tick it can go on
+    ForecastingSwitched,  // forecasting was switched on (value = 1) or off (0)
+    RobotParked,     // forecasting sent idle agentId to wait next to the shelf at `where`
+    StressTestStarted,  // value = the robot count it starts from
+    StressTestMeasured,  // one round done: value = deliveries per minute with today's fleet
+    StressTestDone,  // value = the robot count at the peak (its round has the deliveries)
 };
 
 struct Event {

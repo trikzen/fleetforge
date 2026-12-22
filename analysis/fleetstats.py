@@ -26,6 +26,9 @@ SETUP_COLUMNS = [
     "breakdowns",
     "popular_shelves",
     "shelf_skew",  # empty when popular shelves are off: it doesn't apply then
+    "variable_travel",
+    "slow_step_percent",  # empty when variable travel times are off
+    "forecasting",
     "robots",
     "orders_per_minute",
     "minutes",
@@ -66,7 +69,13 @@ def load(*paths: str) -> pd.DataFrame:
         warnings.warn(f"{failed.sum()} failed runs left out, e.g.: {frame.loc[failed, 'error'].iloc[0]}")
     frame = frame.loc[~failed].reset_index(drop=True)
     # CSVs from before a setting existed have no column for it: it was off.
-    for column, value in {"popular_shelves": "off", "shelf_skew": ""}.items():
+    for column, value in {
+        "popular_shelves": "off",
+        "shelf_skew": "",
+        "variable_travel": "off",
+        "slow_step_percent": "",
+        "forecasting": "off",
+    }.items():
         if column not in frame:
             frame[column] = value
     return frame

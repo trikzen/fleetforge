@@ -23,7 +23,7 @@ constexpr float kIndent = 12;      // sub-settings, under the switch they belong
 constexpr float kSpeedSlider = 130;
 
 // Ids that tell the sliders apart while one is dragged.
-enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kOften, kRepair };
+enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kOften, kRepair, kSlowSteps };
 
 // Draws text with its middle at `middle`, starting at x.
 void drawMiddle(const std::string& text, float x, float middle, TextStyle style, Color colour) {
@@ -204,12 +204,40 @@ void targetIcon(Vector2 at, Color colour) {
     DrawCircleV(at, 2, colour);
 }
 
+// Three rising bars, for the stress test.
+void barsIcon(Vector2 at, Color colour) {
+    for (int i = 0; i < 3; ++i) {
+        const float height = 5.0f + 3.5f * static_cast<float>(i);
+        DrawRectangleRec({at.x - 7 + 5.0f * static_cast<float>(i), at.y + 6 - height, 3.5f, height},
+                         colour);
+    }
+}
+
+// What the stress test is doing, in one short line.
+std::string stressStatus(const StressTest& stress, int robots, int maxRobots) {
+    switch (stress.phase) {
+        case StressTest::Phase::Off:
+            return "adds robots until deliveries stop rising";
+        case StressTest::Phase::WarmingUp:
+        case StressTest::Phase::Measuring:
+            return "round " + std::to_string(stress.rounds + 1) + ": " + std::to_string(robots) +
+                   " robots, best " + oneDecimal(stress.bestRate) + "/min";
+        case StressTest::Phase::Done:
+            // Stopped by the limit, not by a peak: more robots might still help.
+            return (stress.bestRobots >= maxRobots ? "still rising at " : "peak: ") +
+                   std::to_string(stress.bestRobots) + " robots, " + oneDecimal(stress.bestRate) +
+                   "/min";
+    }
+    return "";
+}
+
 }  // namespace
 
 ControlPanel::ControlPanel(const Config& config) : config_(config) {}
 
 PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& theme,
-                               Settings& settings, const Counters& counters) {
+                               Settings& settings, const Counters& counters,
+                               const StressTest& stress) {
     PanelClicks clicks;
     // While the map list is open it lies over other controls, so those must ignore the mouse.
     widgets_.begin(theme, mapListOpen_);
@@ -234,6 +262,7 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
             "Strategy", "S", {"Nearest", "Auction", "Global"}, static_cast<int>(settings.strategy)));
         settings.pathfinding = static_cast<PathfindingKind>(c.choice(
             "Pathfinding", "P", {"Plain A*", "Cooperative"}, static_cast<int>(settings.pathfinding)));
+        settings.forecasting = c.toggle("Forecasting", "F", settings.forecasting);
     });
     y = card(widgets_, {left, y}, columnWidth, [&](Card& c) {
         c.title("ORDERS");
@@ -274,10 +303,18 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
                         config_.maxRepairSeconds, settings.breakdowns);
         settings.repairSeconds = static_cast<int>(std::lround(repair / config_.repairSecondsStep)) *
                                  config_.repairSecondsStep;
+        settings.variableTravel = c.toggle("Variable travel times", "V", settings.variableTravel);
+        const double slow =
+            c.subSlider("Slow", std::to_string(settings.slowStepPercent) + "%", kSlowSteps,
+                        settings.slowStepPercent, 0, config_.maxSlowStepPercent,
+                        settings.variableTravel);
+        settings.slowStepPercent =
+            static_cast<int>(std::lround(slow / config_.slowStepPercentStep)) *
+            config_.slowStepPercentStep;
         clicks.breakRobot = c.button("Break a robot", targetIcon);
         c.hint("or click a robot to break / fix it");
     });
-    card(widgets_, {right, y}, columnWidth, [&](Card& c) {
+    y = card(widgets_, {right, y}, columnWidth, [&](Card& c) {
         c.title("APPEARANCE");
         std::vector<std::string> themeNames;
         for (const ThemeKind kind : kAllThemes) {
@@ -287,6 +324,11 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
             c.choice("Theme", "T", themeNames, static_cast<int>(settings.theme)));
         settings.batteryBars = static_cast<BatteryBars>(c.choice(
             "Battery bars", "", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
+    });
+    card(widgets_, {right, y}, columnWidth, [&](Card& c) {
+        c.title("EXPERIMENTS");
+        clicks.stressTest = c.button(stress.running() ? "Stop stress test" : "Stress test", barsIcon);
+        c.hint(stressStatus(stress, settings.robotCount, config_.stressMaxRobots));
     });
 
     drawMapList(settings);  // last, so when it is open it covers what is below it

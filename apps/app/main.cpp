@@ -42,6 +42,9 @@ ff::Settings startSettings(const ff::Config& config) {
         static_cast<int>(std::lround(config.repairTicks / config.ticksPerSecond));
     settings.popularShelves = config.popularShelves;
     settings.shelfSkew = config.shelfSkew;
+    settings.variableTravel = config.variableTravel;
+    settings.slowStepPercent = config.slowStepPercent;
+    settings.forecasting = config.forecasting;
     settings.mapIndex = config.startMap;
     settings.theme = config.theme;
     return settings;
@@ -60,6 +63,9 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.repairTicks = static_cast<int>(std::lround(settings.repairSeconds * config.ticksPerSecond));
     config.popularShelves = settings.popularShelves;
     config.shelfSkew = settings.shelfSkew;
+    config.variableTravel = settings.variableTravel;
+    config.slowStepPercent = settings.slowStepPercent;
+    config.forecasting = settings.forecasting;
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
                           std::make_unique<ff::WarehouseScenario>(), config);
 }
@@ -85,7 +91,8 @@ struct App {
 };
 
 // Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
-// K random breakdowns, H popular shelves, T goes to the next theme.
+// K random breakdowns, H popular shelves, V variable travel times, F forecasting, T goes to the
+// next theme.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
@@ -108,6 +115,12 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
     }
     if (IsKeyPressed(KEY_H)) {  // H for "hot" shelves; P and S were taken
         settings.popularShelves = !settings.popularShelves;
+    }
+    if (IsKeyPressed(KEY_V)) {
+        settings.variableTravel = !settings.variableTravel;
+    }
+    if (IsKeyPressed(KEY_F)) {
+        settings.forecasting = !settings.forecasting;
     }
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %
@@ -148,6 +161,7 @@ void applySettings(App& app, ff::Settings wanted) {
         app.unsimulatedSeconds = 0;
     } else {
         if (wanted.robotCount != old.robotCount) {
+            app.sim.stopStressTest();  // you took over the robot count
             app.sim.setRobotCount(wanted.robotCount);
             wanted.robotCount = static_cast<int>(app.sim.agents().size());  // the map may be full
         }
@@ -175,6 +189,15 @@ void applySettings(App& app, ff::Settings wanted) {
         }
         if (wanted.shelfSkew != old.shelfSkew) {
             app.sim.setShelfSkew(wanted.shelfSkew);
+        }
+        if (wanted.variableTravel != old.variableTravel) {
+            app.sim.setVariableTravel(wanted.variableTravel);
+        }
+        if (wanted.slowStepPercent != old.slowStepPercent) {
+            app.sim.setSlowStepPercent(wanted.slowStepPercent);
+        }
+        if (wanted.forecasting != old.forecasting) {
+            app.sim.setForecasting(wanted.forecasting);
         }
         if (wanted.repairSeconds != old.repairSeconds) {  // seconds at 1x, the sim counts ticks
             app.sim.setRepairTicks(
@@ -241,6 +264,8 @@ void UpdateDrawFrame(App& app) {
     const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
     const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
 
+    // The stress test changes the robot count by itself; the slider follows.
+    app.settings.robotCount = static_cast<int>(app.sim.agents().size());
     ff::Settings wanted = app.settings;
     handleKeys(app.config, wanted);
     handleMapClick(app, mapArea);
@@ -251,7 +276,8 @@ void UpdateDrawFrame(App& app) {
     ClearBackground(theme.background);
     app.renderer->draw(app.sim, alpha, mapArea);
     const ff::PanelClicks clicks =
-        app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim));
+        app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
+                       app.sim.stressTest());
     EndDrawing();
 
     applySettings(app, wanted);
@@ -260,6 +286,13 @@ void UpdateDrawFrame(App& app) {
     }
     if (clicks.breakRobot) {
         app.sim.breakRandomRobot();
+    }
+    if (clicks.stressTest) {
+        if (app.sim.stressTest().running()) {
+            app.sim.stopStressTest();
+        } else {
+            app.sim.startStressTest();
+        }
     }
 }
 

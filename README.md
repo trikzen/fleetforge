@@ -75,6 +75,17 @@ reasons, and the times a result turned out to be something else.
 - **Random breakdowns**, if you switch them on: a robot can break down while driving. It blocks its
   cell, its order goes to another robot, and it is repaired after 30 seconds
   (the *Often* and *Repair* sliders set how often and how long).
+- **Variable travel times**, if you switch them on: some steps take longer (10% of steps by
+  default, the *Slow* slider), so a trip's time is no longer certain. In the big warehouse at 90
+  orders a minute this takes the fleet from 89 to 82 deliveries a minute; cooperative A\* still
+  waits less than plain A\* on every seed.
+- **Forecasting**, if you switch it on: the fleet estimates each shelf's orders per minute with a
+  small Kalman filter per shelf, and idle robots go and wait next to the busiest shelves instead of
+  where they finished. In the big warehouse with 10 robots and 30 to 60 orders a minute, orders are
+  delivered about 1.8 seconds sooner (around 30%) on every one of 20 seeds.
+- **Stress test** (a button): adds two robots at a time and measures deliveries per minute until
+  more robots stop helping, then goes back to the best count and shows it. It keeps enough orders
+  waiting that it measures the fleet, not the order rate. The narrow aisle peaks at 16 robots.
 - **Deterministic:** fixed time step and seeded random generators, so every run can be replayed exactly. Orders have a generator of their own, so on the same seed every strategy and pathfinding method gets exactly the same orders.
 - **Engine separate from drawing:** the engine is a library with no graphics. It records an event
   log that stats and exports read. Scenarios (the world's rules) and strategies are plug-ins.
@@ -95,13 +106,14 @@ The top bar has pause, the speed (with a Max button) and live counters. The map 
 legend under it, and the settings are on cards on the right: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map**,
 **Things that go wrong** (batteries, random breakdowns with how often and how long a repair takes,
-break a robot) and **Appearance** (light or dark, battery bars). Popular shelves are drawn darker.
+variable travel times, break a robot), **Appearance** (light or dark, battery bars) and
+**Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
 Clicking a robot breaks it, and clicking it again fixes it. Each switch shows its key.
 
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 
-Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>T</kbd> switch theme.
+Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 

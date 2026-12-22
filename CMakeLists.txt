@@ -36,19 +36,23 @@ add_library(engine STATIC
   engine/battery.cpp
   engine/breakdowns.cpp
   engine/fleet_planner.cpp
+  engine/forecasting.cpp
   engine/map.cpp
   engine/min_cost_matching.cpp
   engine/pathfinding.cpp
   engine/popular_shelves.cpp
   engine/run_stats.cpp
   engine/simulation.cpp
+  engine/stress_test.cpp
   engine/strategies/auction.cpp
   engine/strategies/global_auction.cpp
   engine/strategies/make_strategy.cpp
   engine/strategies/nearest_robot.cpp
   engine/strategies/route_to_shelf.cpp
+  engine/travel_times.cpp
   engine/warehouse_scenario.cpp
-  engine/yield_rule.cpp)
+  engine/yield_rule.cpp
+  estimation/kalman.cpp)
 target_include_directories(engine PUBLIC ${PROJECT_SOURCE_DIR})
 target_link_libraries(engine PRIVATE project_warnings)
 
@@ -80,15 +84,18 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/battery_test.cpp
     tests/breakdowns_test.cpp
     tests/fleet_planner_test.cpp
+    tests/forecasting_test.cpp
     tests/global_auction_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
     tests/popular_shelves_test.cpp
     tests/run_stats_test.cpp
     tests/simulation_test.cpp
+    tests/stress_test_test.cpp
     tests/event_log_test.cpp
     tests/strategy_test.cpp
-    tests/traffic_test.cpp)
+    tests/traffic_test.cpp
+    tests/travel_times_test.cpp)
   target_link_libraries(tests PRIVATE engine loaders GTest::gtest_main project_warnings)
   # So the tests find maps/ no matter where they are run from.
   target_compile_definitions(tests PRIVATE FLEETFORGE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")

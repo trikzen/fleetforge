@@ -15,6 +15,8 @@
 #include "engine/order.hpp"
 #include "engine/scenario.hpp"
 #include "engine/strategy.hpp"
+#include "engine/stress_test.hpp"
+#include "estimation/kalman.hpp"
 
 namespace ff {
 
@@ -74,6 +76,26 @@ public:
     // For drawing: 1 for the most popular shelf, 2 for the next one... (always set, on or off).
     int popularityRank(GridPos shelf) const;
 
+    // Variable travel times: each step has a `percent` chance of holding the robot up for a
+    // few extra ticks. Off, every step takes one tick.
+    void setVariableTravel(bool on);
+    bool variableTravelOn() const { return config_.variableTravel; }
+    void setSlowStepPercent(int percent);
+    int slowStepPercent() const { return config_.slowStepPercent; }
+    bool isSlowed(const Agent& agent) const;  // held up by a slow step this tick
+
+    // Forecasting: idle robots wait next to the shelves expected to get the most orders.
+    void setForecasting(bool on);
+    bool forecastingOn() const { return config_.forecasting; }
+    // The estimated orders per minute for this shelf (0 for a cell that isn't a shelf). Always
+    // kept up to date, on or off.
+    double forecastFor(GridPos shelf) const;
+
+    // Stress test: adds robots until deliveries per minute stop rising (engine/stress_test.cpp).
+    void startStressTest();
+    void stopStressTest();
+    const StressTest& stressTest() const { return stress_; }
+
     // A broken robot stops dead and blocks its cell. Its order goes back to waiting at its
     // shelf. Repairing makes it idle again, with a full battery.
     void breakRobot(int id);
@@ -102,6 +124,19 @@ private:
 
     // Random breakdowns (engine/breakdowns.cpp)
     void updateBreakdowns();
+
+    // Variable travel times (engine/travel_times.cpp)
+    void updateTravelTimes();
+    bool isHeldUp(const Agent& agent) const;
+
+    // Forecasting (engine/forecasting.cpp)
+    void startForecast();
+    void countOrderForForecast(GridPos shelf);
+    void updateForecast();
+    void parkIdleRobots();
+
+    // Stress test (engine/stress_test.cpp)
+    void updateStressTest();
 
     // Batteries (engine/battery.cpp)
     void sendToChargers();
@@ -152,6 +187,13 @@ private:
     std::vector<GridPos> shelvesByPopularity_;  // most popular first
     std::vector<double> shelfWeightsUpTo_;  // running total of the weights, in that order
     std::vector<GridPos> chargers_;
+    // Forecasting: one filter per shelf (same order as shelves_), and this window's counts.
+    std::vector<int> shelfIndexByCell_;  // index = cell; -1 = not a shelf
+    std::vector<Kalman1D> shelfDemand_;
+    std::vector<int> shelfOrdersThisWindow_;
+    std::uint64_t forecastWindowTicks_ = 1;
+    std::vector<GridPos> busyShelves_;  // above-average demand, busiest first
+    StressTest stress_;
     FleetPlanner planner_;
     // Distances to each shelf, charging station and to the nearest packing station, worked out
     // when first needed.
