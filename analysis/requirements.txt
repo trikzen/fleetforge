@@ -1,0 +1,6 @@
+# Install into the project's .venv (git-ignored):
+#   python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
+pandas==3.1.2
+scipy==1.18.1
+matplotlib==3.11.2
+pytest==9.2.0
