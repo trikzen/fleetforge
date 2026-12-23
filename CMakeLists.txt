@@ -153,12 +153,17 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/save_csv.cpp
     apps/app/saved_runs.cpp
     apps/app/widgets.cpp
+    render/full_screen.cpp
     render/renderer.cpp
     render/renderer2d.cpp
     render/screen_scale.cpp
     render/text.cpp
     render/theme.cpp)
   target_link_libraries(app PRIVATE engine loaders raylib project_warnings)
+  if(NOT EMSCRIPTEN)
+    # GLFW, the window library inside raylib, for full screen (render/full_screen.cpp).
+    target_include_directories(app SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src/external/glfw/include)
+  endif()
 
   if(EMSCRIPTEN)
     # index.html + index.js + index.wasm + index.data (maps and fonts, packed for the browser).

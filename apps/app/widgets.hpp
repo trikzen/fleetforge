@@ -30,6 +30,12 @@ public:
     bool toggle(Rectangle box, bool on);
     // A slider; `id` tells sliders apart while one is being dragged. Returns the new value.
     double slider(int id, Rectangle box, double value, double min, double max);
+    // A box to type a whole number in; `id` tells boxes apart. Click it to start typing: the first
+    // digit replaces what is there, Backspace removes one. Enter, or a click anywhere else, ends
+    // it, and then it returns true. Only digits, at most maxDigits of them.
+    bool numberBox(int id, Rectangle box, const std::string& label, std::string& text,
+                   int maxDigits);
+    bool typing() const { return typing_ != -1; }
     // The key that does the same thing, in a small box, like [S].
     void keyBadge(Vector2 topRight, const std::string& key);
 
@@ -41,6 +47,8 @@ private:
     const Theme* theme_ = nullptr;  // a pointer, not a reference, so begin() can change it
     bool blocked_ = false;
     int dragging_ = -1;  // id of the slider held down, or -1
+    int typing_ = -1;    // id of the number box being typed in, or -1
+    bool replaceText_ = false;  // nothing typed yet since the click: the next digit replaces it all
 };
 
 }  // namespace ff

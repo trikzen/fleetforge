@@ -109,10 +109,14 @@ struct Config {
     int maxSlowStepPercent = 50;   // top of the slow steps slider
     int slowStepPercentStep = 5;
     int rushHourOrders = 100;
+    int maxSeedDigits = 9;         // the seed box: 9 digits always fit in the 32-bit seed
+    std::uint32_t maxRandomSeed = 999999;  // the Random button picks from 1 to this
 
     // Window
-    int windowWidth = 1360;
-    int windowHeight = 880;
+    int windowWidth = 1360;        // the size it opens with, and the smallest layout: in a smaller
+    int windowHeight = 880;        // window everything is drawn smaller, in a bigger one the map grows
+    int minWindowWidth = 680;      // it can't be dragged smaller than this
+    int minWindowHeight = 440;
     int topBarHeight = 60;         // pause, speed and the live counters, across the window
     int panelWidth = 620;          // the two columns of cards on the right; the map gets the rest
     ThemeKind theme = ThemeKind::Dark;

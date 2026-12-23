@@ -24,6 +24,7 @@ std::array<LoadedStyle, 4> styles = {{
 }};
 
 float textScale = 1;  // real pixels per layout pixel
+float fontScale = 1;  // what the fonts were loaded for: the same, except while the window is resized
 
 const LoadedStyle& styleOf(TextStyle style) {
     return styles[static_cast<std::size_t>(style)];
@@ -36,7 +37,7 @@ Font fontOf(const LoadedStyle& s) {
 // The size to ask raylib for, in layout pixels. Fonts are loaded at a whole number of real
 // pixels; asking for exactly that size means no letter is stretched, not even by half a pixel.
 float drawnSize(const LoadedStyle& s) {
-    return s.loaded ? static_cast<float>(s.font.baseSize) / textScale
+    return s.loaded ? static_cast<float>(s.font.baseSize) / fontScale
                     : static_cast<float>(s.size);
 }
 
@@ -49,7 +50,7 @@ void loadFonts() {
     for (LoadedStyle& s : styles) {
         if (FileExists(s.file)) {
             // nullptr, 0: the usual 95 letters, digits and signs (ASCII 32 to 126).
-            s.font = LoadFontEx(s.file, static_cast<int>(std::lround(s.size * textScale)), nullptr, 0);
+            s.font = LoadFontEx(s.file, static_cast<int>(std::lround(s.size * fontScale)), nullptr, 0);
             s.loaded = s.font.texture.id != 0;
         }
     }
@@ -64,11 +65,13 @@ void unloadFonts() {
     }
 }
 
-void setTextScale(float scale) {
+void reloadFonts(float scale) {
     unloadFonts();
-    textScale = scale;
+    fontScale = scale;
     loadFonts();
 }
+
+void setTextScale(float scale) { textScale = scale; }
 
 void drawText(const std::string& text, Vector2 at, TextStyle style, Color colour) {
     const LoadedStyle& s = styleOf(style);

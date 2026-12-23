@@ -6,10 +6,13 @@
   <title>FleetForge: warehouse robots bidding for orders</title>
   <style>
     body { margin: 0; background: #111; color: #ddd; font: 16px/1.5 system-ui, sans-serif; }
-    main { max-width: 1360px; margin: 0 auto; padding: 16px; }
+    main { padding: 16px; }
     h1 { font-size: 22px; margin: 0 0 4px; }
     p { margin: 4px 0 12px; color: #aaa; }
-    canvas { display: block; width: 100%; max-width: 1360px; height: auto; background: #000; outline: none; }
+    /* As wide as the page. As high as the 1360x880 layout needs, or more if the window has room
+       under the text above it. The app fits itself to whatever size this gives. */
+    canvas { display: block; width: 100%; background: #000; outline: none;
+             height: max(calc(min(100vw - 32px, 1360px) * 880 / 1360), calc(100vh - 160px)); }
     kbd { background: #333; border-radius: 4px; padding: 1px 6px; color: #fff; }
     #status { color: #888; }
   </style>
@@ -18,7 +21,7 @@
 <main>
   <h1>FleetForge</h1>
   <p>Warehouse robots plan routes with A* and win orders in an auction. C++20 and raylib, compiled to WebAssembly.</p>
-  <p><kbd>Space</kbd> pause &nbsp; <kbd>1</kbd> to <kbd>4</kbd> speed 1×, 5×, 20×, max &nbsp; <kbd>S</kbd> switch strategy &nbsp; <kbd>P</kbd> switch pathfinding &nbsp; <kbd>B</kbd> batteries on or off &nbsp; <kbd>K</kbd> random breakdowns &nbsp; <kbd>T</kbd> switch theme. Click a robot to break it, click it again to fix it.</p>
+  <p><kbd>Space</kbd> pause &nbsp; <kbd>1</kbd> to <kbd>4</kbd> speed 1×, 5×, 20×, max &nbsp; <kbd>S</kbd> switch strategy &nbsp; <kbd>P</kbd> switch pathfinding &nbsp; <kbd>B</kbd> batteries on or off &nbsp; <kbd>K</kbd> random breakdowns &nbsp; <kbd>T</kbd> switch theme. Click a robot to break it, click it again to fix it. The button at the top right is full screen.</p>
   <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
   <p id="status">Loading…</p>
 </main>

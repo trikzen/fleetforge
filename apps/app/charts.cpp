@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "apps/app/cards.hpp"
+#include "render/screen_scale.hpp"
 #include "render/text.hpp"
 
 namespace ff {
@@ -224,7 +225,7 @@ void drawMarkers(const Plot& plot, std::span<const double> minutes, const std::s
 }
 
 const TimelinePoint* pointUnderMouse(const Plot& plot, std::span<const TimelinePoint> points) {
-    const Vector2 mouse = GetMousePosition();
+    const Vector2 mouse = mousePosition();
     if (points.empty() || !CheckCollisionPointRec(mouse, plot.box)) {
         return nullptr;
     }

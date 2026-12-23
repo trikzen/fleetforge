@@ -20,7 +20,9 @@ enum class TextStyle {
 // files (run from the wrong folder) the text falls back to raylib's own font.
 void loadFonts();
 void unloadFonts();
-// Real pixels per layout pixel (see screen_scale.hpp). Reloads the fonts at the new size.
+// Loads the fonts again, for this many real pixels per layout pixel (see screen_scale.hpp).
+void reloadFonts(float scale);
+// The number of real pixels per layout pixel now, to put letters on whole ones.
 void setTextScale(float scale);
 
 void drawText(const std::string& text, Vector2 at, TextStyle style, Color colour);

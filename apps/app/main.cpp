@@ -19,6 +19,7 @@
 #include "engine/warehouse_scenario.hpp"
 #include "loaders/text_map_loader.hpp"
 #include "raylib.h"
+#include "render/full_screen.hpp"
 #include "render/renderer.hpp"
 #include "render/screen_scale.hpp"
 #include "render/text.hpp"
@@ -54,6 +55,7 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.slowStepPercent = config.slowStepPercent;
     settings.forecasting = config.forecasting;
     settings.mapIndex = config.startMap;
+    settings.seed = config.seed;
     settings.theme = config.theme;
     return settings;
 }
@@ -61,6 +63,7 @@ ff::Settings startSettings(const ff::Config& config) {
 // The engine doesn't know the panel's Settings, so this puts them into its own Config.
 ff::Config configFor(ff::Config config, const ff::Settings& settings) {
     config.startMap = settings.mapIndex;
+    config.seed = settings.seed;
     config.robotCount = settings.robotCount;
     config.ordersPerMinute = settings.ordersPerMinute;
     config.strategy = settings.strategy;
@@ -77,7 +80,7 @@ ff::Config configFor(ff::Config config, const ff::Settings& settings) {
     return config;
 }
 
-// A fresh run: this map, the current settings, and the config's seed.
+// A fresh run: this map, the current settings, and the seed in them.
 ff::Simulation makeSimulation(const ff::Config& config, const ff::Settings& settings,
                               const std::vector<ff::Map>& maps) {
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
@@ -159,7 +162,8 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
 
 // The Reset button: a fresh run from tick 0 with every simulation setting back to its default
 // (from Config), and empty live charts. What only changes how you look at it stays: the tab, the
-// theme, the battery bars, the speed and pause. So do the saved runs, and a Run button run that
+// theme, the battery bars, the speed and pause. So does the seed you picked: a reset to try other
+// settings on the same orders is what makes two saved runs fair to compare. So do the saved runs, and a Run button run that
 // is still going: they are what you compare the new run with.
 void resetRun(App& app) {
     ff::Settings fresh = startSettings(app.config);
@@ -168,6 +172,7 @@ void resetRun(App& app) {
     fresh.batteryBars = app.settings.batteryBars;
     fresh.speed = app.settings.speed;
     fresh.paused = app.settings.paused;
+    fresh.seed = app.settings.seed;
     // The old simulation and its event log are deleted here, when sim is given the new one.
     app.sim = makeSimulation(app.config, fresh, app.maps);
     app.timeline = ff::RunTimeline(configFor(app.config, fresh));
@@ -177,7 +182,7 @@ void resetRun(App& app) {
 
 // Clicking a robot on the map breaks it, clicking a broken one repairs it.
 void handleMapClick(App& app, Rectangle mapArea) {
-    const Vector2 mouse = GetMousePosition();
+    const Vector2 mouse = ff::mousePosition();
     if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || app.panel.isMapListOpen() ||
         !CheckCollisionPointRec(mouse, mapArea)) {
         return;
@@ -197,7 +202,8 @@ void handleMapClick(App& app, Rectangle mapArea) {
 // Passes on what the user changed.
 void applySettings(App& app, ff::Settings wanted) {
     const ff::Settings old = app.settings;
-    if (wanted.mapIndex != old.mapIndex) {
+    // A new map or a new seed can't be changed in a running simulation: start a new one.
+    if (wanted.mapIndex != old.mapIndex || wanted.seed != old.seed) {
         app.sim = makeSimulation(app.config, wanted, app.maps);
         app.timeline = ff::RunTimeline(configFor(app.config, wanted));  // a new run: start counting from zero
         app.unsimulatedSeconds = 0;
@@ -296,8 +302,13 @@ float runTicks(App& app, double budgetSeconds) {
 }
 
 // The Run buttons and Export CSV: the current settings from the start, on their own simulation, on
-// this many seeds.
+// this many seeds. One seed is the seed you picked. Several always start from the config's seed
+// (42, 43, ...), so every "10 seeds" card runs the same orders and they can be compared.
 void startHeadless(App& app, int seeds, bool exporting) {
+    ff::Config config = configFor(app.config, app.settings);
+    if (seeds > 1) {
+        config.seed = app.config.seed;
+    }
     app.headlessError.clear();
     app.exported.clear();
     app.exporting = exporting;
@@ -305,7 +316,7 @@ void startHeadless(App& app, int seeds, bool exporting) {
         // emplace() builds the run inside the optional, from these constructor arguments.
         app.headless.emplace(app.maps[static_cast<std::size_t>(app.settings.mapIndex)],
                              [] { return std::make_unique<ff::WarehouseScenario>(); },
-                             configFor(app.config, app.settings), app.config.runCardMinutes, seeds);
+                             config, app.config.runCardMinutes, seeds);
     } catch (const std::exception& error) {
         (exporting ? app.exported : app.headlessError) = error.what();
     }
@@ -336,9 +347,10 @@ void UpdateDrawFrame(App& app) {
     // The top bar across the whole window. Under it, on the Simulation tab, the map on the left
     // and the cards on the right; on the Analytics tab one page over the full width.
     // All of it in layout pixels; screen_scale turns those into the screen's real ones.
-    ff::updateScreenScale(app.config.windowWidth, app.config.windowHeight);
-    const float width = static_cast<float>(app.config.windowWidth);
-    const float height = static_cast<float>(app.config.windowHeight);
+    // A bigger window has more of them: the map and the charts get the extra room.
+    const Vector2 window = ff::updateScreenScale(app.config.windowWidth, app.config.windowHeight);
+    const float width = window.x;
+    const float height = window.y;
     const float bar = static_cast<float>(app.config.topBarHeight);
     const float panelWidth = static_cast<float>(app.config.panelWidth);
     const Rectangle topBar{0, 0, width, bar};
@@ -350,7 +362,16 @@ void UpdateDrawFrame(App& app) {
     // The stress test changes the robot count by itself; the slider follows.
     app.settings.robotCount = static_cast<int>(app.sim.agents().size());
     ff::Settings wanted = app.settings;
-    handleKeys(app.config, wanted);
+    // While a seed is typed, 1 to 4 are digits and R is just a letter, not shortcuts.
+    const bool typing = app.panel.isTyping();
+    if (!typing) {
+        handleKeys(app.config, wanted);
+    }
+#if !defined(__EMSCRIPTEN__)  // in the browser, F11 and Escape are the browser's own keys
+    if ((!typing && IsKeyPressed(KEY_F11)) || (IsKeyPressed(KEY_ESCAPE) && ff::isFullScreen())) {
+        ff::toggleFullScreen();
+    }
+#endif
     if (onSimulation) {
         handleMapClick(app, mapArea);  // on the other tab there are no robots to click
     }
@@ -396,7 +417,7 @@ void UpdateDrawFrame(App& app) {
                                        app.timeline, app.sim.tick()));
     }
     applySettings(app, wanted);
-    if (clicks.reset || IsKeyPressed(KEY_R)) {
+    if (clicks.reset || (!typing && IsKeyPressed(KEY_R))) {
         resetRun(app);
         return;  // nothing else this frame belongs to the run that was just thrown away
     }
@@ -411,6 +432,9 @@ void UpdateDrawFrame(App& app) {
     }
     if (analyticsClicks.stopHeadless) {
         app.headless.reset();
+    }
+    if (clicks.fullScreen) {
+        ff::toggleFullScreen();
     }
     if (clicks.rushHour) {
         app.sim.rushHour(app.config.rushHourOrders);
@@ -440,8 +464,12 @@ int main() {
 
         // Smooth edges on the rounded corners and circles, where the graphics card can.
         // High DPI: a window with all of the screen's real pixels, not a stretched one.
-        SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI);
+        SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI | FLAG_WINDOW_RESIZABLE);
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
+        SetWindowMinSize(config.minWindowWidth, config.minWindowHeight);
+        // raylib closes the window on Escape. Here Escape leaves full screen, and pressing it
+        // once too often must not throw away the saved runs.
+        SetExitKey(KEY_NULL);
         ff::loadFonts();
         {
             // Inside its own braces, so everything in it (a renderer can hold textures) is
