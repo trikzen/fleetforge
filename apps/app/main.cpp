@@ -4,11 +4,15 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "apps/app/analytics_tab.hpp"
 #include "apps/app/control_panel.hpp"
+#include "apps/app/saved_runs.hpp"
 #include "engine/config.hpp"
+#include "engine/run_summary.hpp"
 #include "engine/run_timeline.hpp"
 #include "engine/simulation.hpp"
 #include "engine/warehouse_scenario.hpp"
@@ -52,9 +56,9 @@ ff::Settings startSettings(const ff::Config& config) {
     return settings;
 }
 
-// A fresh run: this map, the current settings, and the config's seed.
-ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
-                              const std::vector<ff::Map>& maps) {
+// The engine doesn't know the panel's Settings, so this puts them into its own Config.
+ff::Config configFor(ff::Config config, const ff::Settings& settings) {
+    config.startMap = settings.mapIndex;
     config.robotCount = settings.robotCount;
     config.ordersPerMinute = settings.ordersPerMinute;
     config.strategy = settings.strategy;
@@ -68,8 +72,14 @@ ff::Simulation makeSimulation(ff::Config config, const ff::Settings& settings,
     config.variableTravel = settings.variableTravel;
     config.slowStepPercent = settings.slowStepPercent;
     config.forecasting = settings.forecasting;
+    return config;
+}
+
+// A fresh run: this map, the current settings, and the config's seed.
+ff::Simulation makeSimulation(const ff::Config& config, const ff::Settings& settings,
+                              const std::vector<ff::Map>& maps) {
     return ff::Simulation(maps[static_cast<std::size_t>(settings.mapIndex)],
-                          std::make_unique<ff::WarehouseScenario>(), config);
+                          std::make_unique<ff::WarehouseScenario>(), configFor(config, settings));
 }
 
 // Everything the main loop needs to remember between frames.
@@ -80,9 +90,10 @@ struct App {
           maps(std::move(loadedMaps)),
           settings(startSettings(config)),
           sim(makeSimulation(config, settings, maps)),
-          timeline(config),
+          timeline(configFor(config, settings)),
           renderer(ff::makeRenderer(settings.theme)),
-          panel(config) {}
+          panel(config),
+          saved(config.maxSavedRuns) {}
 
     ff::Config config;
     std::vector<ff::Map> maps;  // same order as config.maps
@@ -91,12 +102,16 @@ struct App {
     ff::RunTimeline timeline;  // the numbers behind the charts, for the run in sim
     std::unique_ptr<ff::Renderer> renderer;
     ff::ControlPanel panel;
+    ff::AnalyticsTab analytics;
+    ff::SavedRuns saved;                      // the run cards; gone when the app closes
+    std::optional<ff::HeadlessRun> headless;  // the Run button's run, while there is one
+    std::string headlessError;
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
 // Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
 // K random breakdowns, H popular shelves, V variable travel times, F forecasting, T goes to the
-// next theme.
+// next theme. R (reset) is a click, not a setting: see UpdateDrawFrame.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
@@ -138,6 +153,24 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
     }
 }
 
+// The Reset button: a fresh run from tick 0 with every simulation setting back to its default
+// (from Config), and empty live charts. What only changes how you look at it stays: the tab, the
+// theme, the battery bars, the speed and pause. So do the saved runs, and a Run button run that
+// is still going: they are what you compare the new run with.
+void resetRun(App& app) {
+    ff::Settings fresh = startSettings(app.config);
+    fresh.tab = app.settings.tab;
+    fresh.theme = app.settings.theme;
+    fresh.batteryBars = app.settings.batteryBars;
+    fresh.speed = app.settings.speed;
+    fresh.paused = app.settings.paused;
+    // The old simulation and its event log are deleted here, when sim is given the new one.
+    app.sim = makeSimulation(app.config, fresh, app.maps);
+    app.timeline = ff::RunTimeline(configFor(app.config, fresh));
+    app.unsimulatedSeconds = 0;
+    app.settings = fresh;
+}
+
 // Clicking a robot on the map breaks it, clicking a broken one repairs it.
 void handleMapClick(App& app, Rectangle mapArea) {
     const Vector2 mouse = GetMousePosition();
@@ -162,7 +195,7 @@ void applySettings(App& app, ff::Settings wanted) {
     const ff::Settings old = app.settings;
     if (wanted.mapIndex != old.mapIndex) {
         app.sim = makeSimulation(app.config, wanted, app.maps);
-        app.timeline = ff::RunTimeline(app.config);  // a new run: start counting from zero
+        app.timeline = ff::RunTimeline(configFor(app.config, wanted));  // a new run: start counting from zero
         app.unsimulatedSeconds = 0;
     } else {
         if (wanted.robotCount != old.robotCount) {
@@ -223,14 +256,14 @@ void applySettings(App& app, ff::Settings wanted) {
     app.settings = wanted;
 }
 
-// Runs the ticks that fit in this frame. Returns alpha: how far we are towards the next tick,
+// Runs the ticks that fit in this frame, for at most budgetSeconds. Returns alpha: how far we are towards the next tick,
 // from 0 to 1, for smooth movement.
-float runTicks(App& app) {
+float runTicks(App& app, double budgetSeconds) {
     const ff::Config& config = app.config;
     const int speed = app.settings.speed;
     const double started = GetTime();
     // Heavy ticks must not make the window stutter, so a frame stops when its time is up.
-    const auto timeIsUp = [&] { return GetTime() - started > config.maxTickSecondsPerFrame; };
+    const auto timeIsUp = [&] { return GetTime() - started > budgetSeconds; };
 
     if (speed == ff::Config::kMaxSpeed) {
         app.unsimulatedSeconds = 0;
@@ -258,6 +291,35 @@ float runTicks(App& app) {
     return static_cast<float>(app.unsimulatedSeconds / tickSeconds);
 }
 
+// The Run button: the current settings from the start, on their own simulation.
+void startHeadless(App& app) {
+    app.headlessError.clear();
+    try {
+        // emplace() builds the run inside the optional, from these constructor arguments.
+        app.headless.emplace(app.maps[static_cast<std::size_t>(app.settings.mapIndex)],
+                             std::make_unique<ff::WarehouseScenario>(),
+                             configFor(app.config, app.settings), app.config.runCardMinutes);
+    } catch (const std::exception& error) {
+        app.headlessError = error.what();
+    }
+}
+
+// Some ticks of the headless run, if there is one. At the end only its card is kept: reset()
+// deletes the run, with its simulation and its event log.
+void runHeadlessTicks(App& app, double budgetSeconds) {
+    if (!app.headless) {
+        return;
+    }
+    const double started = GetTime();
+    while (!app.headless->done() && GetTime() - started < budgetSeconds) {
+        app.headless->step();
+    }
+    if (app.headless->done()) {
+        app.saved.add(app.headless->summary());
+        app.headless.reset();
+    }
+}
+
 // One frame: update once, draw once, return. In the browser, the browser calls this itself.
 void UpdateDrawFrame(App& app) {
     // The top bar across the whole window. Under it, on the Simulation tab, the map on the left
@@ -279,23 +341,48 @@ void UpdateDrawFrame(App& app) {
     if (onSimulation) {
         handleMapClick(app, mapArea);  // on the other tab there are no robots to click
     }
-    const float alpha = runTicks(app);  // on both tabs: the run goes on while you look at charts
+    // A headless run gets half of the time for ticks, so together they don't slow the window down.
+    const double budget = app.config.maxTickSecondsPerFrame / (app.headless ? 2 : 1);
+    const float alpha = runTicks(app, budget);  // on both tabs: the run goes on while you look at charts
     app.timeline.update(app.sim.log(), app.sim.tick());
+    runHeadlessTicks(app, budget);
 
     BeginDrawing();
     const ff::Theme& theme = ff::themeFor(app.settings.theme);
     ClearBackground(theme.background);
+    ff::AnalyticsClicks analyticsClicks;
     if (onSimulation) {
         app.renderer->draw(app.sim, alpha, mapArea);
     } else {
-        ff::drawAnalyticsTab(page, theme, app.sim, app.timeline);
+        ff::HeadlessStatus headless;
+        headless.running = app.headless.has_value();
+        headless.progress = app.headless ? app.headless->progress() : 0;
+        headless.minutes = app.config.runCardMinutes;
+        headless.error = app.headlessError;
+        analyticsClicks = app.analytics.draw(page, theme, app.config, app.sim, app.timeline,
+                                             app.saved, headless);
     }
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
                        app.sim.stressTest());
     EndDrawing();
 
+    // Before applySettings, which may start another run.
+    if (analyticsClicks.saveRun) {
+        app.saved.add(ff::summarizeRun(configFor(app.config, app.settings), app.sim.log(),
+                                       app.timeline, app.sim.tick()));
+    }
     applySettings(app, wanted);
+    if (clicks.reset || IsKeyPressed(KEY_R)) {
+        resetRun(app);
+        return;  // nothing else this frame belongs to the run that was just thrown away
+    }
+    if (analyticsClicks.startHeadless) {
+        startHeadless(app);
+    }
+    if (analyticsClicks.stopHeadless) {
+        app.headless.reset();
+    }
     if (clicks.rushHour) {
         app.sim.rushHour(app.config.rushHourOrders);
     }

@@ -22,6 +22,8 @@ public:
     bool button(Rectangle box, const std::string& text, bool chosen = false);
     // A tab in the top bar: plain text, with an accent line under the open one.
     bool tab(Rectangle box, const std::string& text, bool open);
+    // A tick box in the colour given. Only draws: the whole row around it can be clicked.
+    void tickBox(Rectangle box, bool on, Color colour) const;
     // A row of buttons of which one is chosen. Returns the index of the chosen one.
     int choice(Rectangle box, const std::vector<std::string>& names, int current);
     // An on/off switch. Returns the new state.

@@ -54,6 +54,19 @@ bool Widgets::tab(Rectangle box, const std::string& text, bool open) {
     return clicked(box);
 }
 
+void Widgets::tickBox(Rectangle box, bool on, Color colour) const {
+    if (!on) {
+        DrawRectangleRoundedLinesEx(box, kRoundness, kSegments, 2, theme_->textMuted);
+        return;
+    }
+    DrawRectangleRounded(box, kRoundness, kSegments, colour);
+    const auto at = [&](float x, float y) {
+        return Vector2{box.x + x * box.width, box.y + y * box.height};
+    };
+    DrawLineEx(at(0.25f, 0.5f), at(0.45f, 0.7f), 2, WHITE);
+    DrawLineEx(at(0.45f, 0.7f), at(0.78f, 0.3f), 2, WHITE);
+}
+
 int Widgets::choice(Rectangle box, const std::vector<std::string>& names, int current) {
     constexpr float kGap = 4;
     const float count = static_cast<float>(names.size());

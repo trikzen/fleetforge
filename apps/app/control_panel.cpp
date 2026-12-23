@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "apps/app/saved_runs.hpp"
 #include "render/text.hpp"
 
 namespace ff {
@@ -21,12 +22,10 @@ constexpr float kCardPad = 16;     // inside a card
 constexpr float kRowGap = 12;      // between the rows of a card
 constexpr float kLabelGap = 8;     // between a label and its control
 constexpr float kIndent = 12;      // sub-settings, under the switch they belong to
-constexpr float kSpeedSlider = 110;
+constexpr float kSpeedSlider = 100;
 
-// Names for the settings, in the order of their enums: used by the cards and the top bar.
+// In the order of the Tab enum.
 const std::vector<std::string> kTabNames = {"Simulation", "Analytics"};
-const std::vector<std::string> kStrategyNames = {"Nearest", "Auction", "Global"};
-const std::vector<std::string> kPathfindingNames = {"Plain A*", "Cooperative"};
 
 // Ids that tell the sliders apart while one is dragged.
 enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kOften, kRepair, kSlowSteps };
@@ -197,6 +196,12 @@ void pauseIcon(Vector2 at, Color colour) {
     DrawRectangleRec({at.x + 1, at.y - 6, 4, 12}, colour);
 }
 
+// A circular arrow: three quarters of a ring, with an arrowhead where it ends.
+void resetIcon(Vector2 at, Color colour) {
+    DrawRing(at, 4.5f, 6.5f, -45, 225, 24, colour);
+    DrawTriangle({at.x + 2, at.y - 9}, {at.x + 2, at.y - 1}, {at.x + 8, at.y - 5}, colour);
+}
+
 void playIcon(Vector2 at, Color colour) {
     DrawTriangle({at.x - 4, at.y - 6}, {at.x - 4, at.y + 6}, {at.x + 6, at.y}, colour);
 }
@@ -251,7 +256,7 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
     // Remembered first: a click on a tab changes settings.tab, but this frame finishes the page
     // it started. The new one is drawn from the next frame on.
     const Tab tab = settings.tab;
-    drawTopBar(topBar, settings, counters);
+    drawTopBar(topBar, settings, counters, clicks);
     if (tab != Tab::Simulation) {
         return clicks;  // the other page fills the space under the bar itself
     }
@@ -347,7 +352,8 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
     return clicks;
 }
 
-void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters& counters) {
+void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
+                              PanelClicks& clicks) {
     const Theme& t = widgets_.theme();
     DrawRectangleRec(area, t.topBar);
     DrawRectangleRec({area.x, area.y + area.height - 1, area.width, 1}, t.line);
@@ -370,17 +376,20 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     }
     x += 16;
 
-    const Rectangle pause{x, top, 110, kButtonHeight};
+    const Rectangle pause{x, top, 100, kButtonHeight};
     if (widgets_.button(pause, settings.paused ? "   Play" : "   Pause")) {
         settings.paused = !settings.paused;
     }
     (settings.paused ? playIcon : pauseIcon)({pause.x + 24, middle}, t.text);
-    x += pause.width + 14;
+    x += pause.width + 8;
 
-    const std::string space = "Space";
-    const float spaceWidth = measureText(space, TextStyle::Small).x + 10;
-    widgets_.keyBadge({x + spaceWidth, middle - 11}, space);
-    x += spaceWidth + 10;
+    // Next to pause: start the run again from tick 0 with the default settings (R).
+    const Rectangle reset{x, top, 92, kButtonHeight};
+    clicks.reset = widgets_.button(reset, "   Reset");
+    resetIcon({reset.x + 20, middle}, t.text);
+    x += reset.width + 14;
+
+    // The Space badge that was here made way for Reset; the keys are listed in the README.
     drawMiddle("Speed", x, middle, TextStyle::Body, t.textMuted);
     x += measureText("Speed", TextStyle::Body).x + 12;
 

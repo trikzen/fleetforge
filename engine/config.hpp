@@ -82,6 +82,9 @@ struct Config {
     int jamTicks = 3;              // a robot that waits this many ticks in a row counts as a jam
     double timelineStepSeconds = 10;    // the charts get a new point this often (simulated time)
     double timelineWindowSeconds = 60;  // and each point covers this long: the last minute
+    double recentMinutes = 5;           // what "Last 5 min" on the Analytics tab shows
+    double runCardMinutes = 20;         // simulated minutes for the Run button there
+    int maxSavedRuns = 8;               // run cards kept at once: as many as fit in the list
     double frozenAfterSeconds = 300;  // no delivery this long at the end, orders waiting: frozen
 
     // App: what the control panel offers

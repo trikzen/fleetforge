@@ -102,7 +102,7 @@ cmake --build build -j
 ctest --test-dir build       # tests
 ```
 
-The top bar has pause, the speed (with a Max button) and live counters. The map is on the left with a
+The top bar has pause, a Reset button, the speed (with a Max button) and live counters. The map is on the left with a
 legend under it, and the settings are on cards on the right: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map**,
 **Things that go wrong** (batteries, random breakdowns with how often and how long a repair takes,
@@ -113,7 +113,7 @@ Clicking a robot breaks it, and clicking it again fixes it. Each switch shows it
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 
-Keys: <kbd>Space</kbd> pause, <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme.
+Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 

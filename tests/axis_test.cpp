@@ -22,5 +22,12 @@ TEST(Axis, AnEmptyChartStillGetsAScale) {
     expectAxis(axisFor(0, 0, 4), 1, 1);  // never a height of 0: the chart divides by it
 }
 
+TEST(Axis, LabelsThatWouldOverlapAreMovedApart) {
+    EXPECT_EQ(spreadOut({50, 10, 90}, 16, 0, 100), (std::vector<float>{50, 10, 90}));  // all fine
+    EXPECT_EQ(spreadOut({52, 50, 51}, 16, 0, 100), (std::vector<float>{82, 50, 66}));  // in order
+    EXPECT_EQ(spreadOut({99, 100}, 16, 0, 100), (std::vector<float>{84, 100}));        // at the end
+    EXPECT_TRUE(spreadOut({}, 16, 0, 100).empty());
+}
+
 }  // namespace
 }  // namespace ff

@@ -41,6 +41,7 @@ struct PanelClicks {
     bool rushHour = false;
     bool breakRobot = false;
     bool stressTest = false;  // start it, or stop it if it is running
+    bool reset = false;       // a fresh run: tick 0, every simulation setting back to default
 };
 
 // The top bar (tabs, pause, speed, and what is running) and, on the Simulation tab, the cards on
@@ -57,7 +58,8 @@ public:
     bool isMapListOpen() const { return mapListOpen_; }
 
 private:
-    void drawTopBar(Rectangle area, Settings& settings, const Counters& counters);
+    void drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
+                    PanelClicks& clicks);
     void drawCounters(Rectangle area, float x, const Counters& counters);  // Simulation tab
     void drawRunSetup(Rectangle area, const Settings& settings);           // Analytics tab
     void drawMapList(Settings& settings);

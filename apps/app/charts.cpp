@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "apps/app/cards.hpp"
 #include "render/text.hpp"
 
 namespace ff {
@@ -16,8 +17,6 @@ constexpr float kLabelGap = 8;       // between the labels and the plot
 constexpr float kLabelHeight = 16;
 constexpr int kMaxTimeSteps = 6;
 constexpr double kShortestMinutes = 5;  // a run shorter than this fills only part of the width
-
-std::string wholeNumber(double value) { return std::to_string(std::lround(value)); }
 
 void drawVertical(const Plot& plot, float x, Color colour) {
     constexpr float kDot = 3;
@@ -61,14 +60,21 @@ double highestOf(std::span<const TimelinePoint> points, PointValue value) {
     return highest;
 }
 
-Plot drawAxes(Rectangle area, double minutes, const Axis& axis, const Theme& theme) {
+std::span<const TimelinePoint> pointsSince(std::span<const TimelinePoint> points, double minute) {
+    const auto first = std::partition_point(
+        points.begin(), points.end(), [=](const TimelinePoint& p) { return p.minute < minute; });
+    return points.subspan(static_cast<std::size_t>(first - points.begin()));
+}
+
+Plot drawAxes(Rectangle area, double from, double to, const Axis& axis, const Theme& theme) {
     // The highest label is the widest, so it decides where the plot starts.
     const float labelWidth = measureText(wholeNumber(axis.top), TextStyle::Small).x;
     const float left = labelWidth + kLabelGap;
     Plot plot;
     plot.box = {area.x + left, area.y + kLabelHeight / 2, area.width - left,
                 area.height - kLabelHeight * 1.5f - kLabelGap / 2};
-    plot.minutes = std::max(minutes, kShortestMinutes);
+    plot.from = from;
+    plot.to = std::max(to, from + kShortestMinutes);
     plot.top = axis.top;
 
     const int rows = static_cast<int>(std::lround(axis.top / axis.step));
@@ -82,10 +88,11 @@ Plot drawAxes(Rectangle area, double minutes, const Axis& axis, const Theme& the
                  theme.textMuted);
     }
 
-    const double step = axisFor(plot.minutes, 0, kMaxTimeSteps).step;
+    const double step = axisFor(plot.to - plot.from, 0, kMaxTimeSteps).step;
+    const int first = static_cast<int>(std::ceil(plot.from / step));
     const float labelY = plot.box.y + plot.box.height + kLabelGap / 2;
-    for (int i = 0; i * step <= plot.minutes; ++i) {
-        const std::string label = wholeNumber(i * step) + (i == 0 ? " min" : "");
+    for (int i = first; i * step <= plot.to; ++i) {
+        const std::string label = wholeNumber(i * step) + (i == first ? " min" : "");
         const float width = measureText(label, TextStyle::Small).x;
         // Centred under its minute, but never past the ends of the axis.
         const float x = std::clamp(plot.x(i * step) - width / 2, plot.box.x,
@@ -137,14 +144,75 @@ void drawLine(const Plot& plot, std::span<const TimelinePoint> points, PointValu
     finishColumn();
 }
 
+void drawArea(const Plot& plot, std::span<const TimelinePoint> points, PointValue value,
+              Color colour) {
+    const float bottom = plot.box.y + plot.box.height;
+    bool drawing = false;
+    Vector2 last{};
+    for (const TimelinePoint& point : points) {
+        const Vector2 at{plot.x(point.minute), plot.y(point.*value)};
+        if (drawing && at.x - last.x < 1 && &point != &points.back()) {
+            continue;  // the same pixel column again
+        }
+        if (drawing) {
+            // Two triangles make the piece between two points. raylib wants the corners
+            // counter-clockwise, or it draws nothing.
+            DrawTriangle(last, {last.x, bottom}, {at.x, bottom}, colour);
+            DrawTriangle(last, {at.x, bottom}, at, colour);
+        }
+        drawing = true;
+        last = at;
+    }
+}
+
+std::vector<Bar> jamBars(std::span<const TimelinePoint> points, double stepMinutes, int maxBars) {
+    std::vector<Bar> bars;
+    int inBar = 0;  // points in the current bar
+    const auto finishBar = [&] {
+        if (!bars.empty()) {
+            bars.back().value /= inBar * stepMinutes;
+        }
+        inBar = 0;
+    };
+    if (points.empty()) {
+        return bars;
+    }
+    const double minutes = axisFor(points.back().minute - points.front().minute, 1, maxBars).step;
+    for (const TimelinePoint& point : points) {
+        // A point is about the time before it, so the one at exactly 5 min belongs to minute 4-5.
+        constexpr double kJustBefore = 1e-6;
+        const double from = std::floor((point.minute - kJustBefore) / minutes) * minutes;
+        if (bars.empty() || bars.back().from != from) {
+            finishBar();
+            bars.push_back({from, from + minutes, 0});
+        }
+        bars.back().value += point.newJams;
+        ++inBar;
+    }
+    finishBar();
+    return bars;
+}
+
+void drawBars(const Plot& plot, std::span<const Bar> bars, Color colour) {
+    constexpr float kBarGap = 2;
+    for (const Bar& bar : bars) {
+        const float left = std::max(plot.x(bar.from), plot.box.x) + kBarGap / 2;
+        const float right = std::min(plot.x(bar.to), plot.box.x + plot.box.width) - kBarGap / 2;
+        const float y = plot.y(bar.value);
+        if (bar.value > 0 && right > left) {
+            DrawRectangleRec({left, y, right - left, plot.box.y + plot.box.height - y}, colour);
+        }
+    }
+}
+
 void drawMarkers(const Plot& plot, std::span<const double> minutes, const std::string& label,
                  Color colour) {
     const float width = measureText(label, TextStyle::Small).x;
     float freeFrom = plot.box.x;  // labels may not cover the axis, or each other
     for (const double minute : minutes) {
         const float x = plot.x(minute);
-        if (x > plot.box.x + plot.box.width) {
-            continue;  // happened just now: the chart doesn't reach that far yet
+        if (x < plot.box.x || x > plot.box.x + plot.box.width) {
+            continue;  // before "Last 5 min", or just now, where the chart doesn't reach yet
         }
         drawVertical(plot, x, colour);
         const float left = x - kLabelGap - width;
@@ -160,7 +228,8 @@ const TimelinePoint* pointUnderMouse(const Plot& plot, std::span<const TimelineP
     if (points.empty() || !CheckCollisionPointRec(mouse, plot.box)) {
         return nullptr;
     }
-    const double minute = (mouse.x - plot.box.x) / plot.box.width * plot.minutes;
+    const double minute =
+        plot.from + (mouse.x - plot.box.x) / plot.box.width * (plot.to - plot.from);
     // Points are in order of time, so this can be a binary search, like bsearch() in C. It gives
     // the first point at or after the mouse; the one before it may be closer.
     const auto after = std::lower_bound(
@@ -176,18 +245,26 @@ const TimelinePoint* pointUnderMouse(const Plot& plot, std::span<const TimelineP
     return &*after;
 }
 
-void drawReadout(const Plot& plot, double minute, const std::string& text, const Theme& theme) {
+void drawReadout(const Plot& plot, double minute, const std::vector<ReadoutLine>& lines,
+                 const Theme& theme) {
     constexpr float kPad = 8;
+    constexpr float kRow = 18;
     const float x = plot.x(minute);
     DrawRectangleRec({std::round(x), plot.box.y, 1, plot.box.height}, theme.textMuted);
-    const Vector2 size = measureText(text, TextStyle::Small);
-    const float width = size.x + 2 * kPad;
+    float width = 0;
+    for (const ReadoutLine& line : lines) {
+        width = std::max(width, measureText(line.text, TextStyle::Small).x + 2 * kPad);
+    }
     // Right of the line, or left of it when there is no room.
     const bool fits = x + kPad + width <= plot.box.x + plot.box.width;
     const Rectangle box{fits ? x + kPad : std::max(plot.box.x, x - kPad - width), plot.box.y + 20,
-                        width, size.y + kPad};
-    DrawRectangleRounded(box, 0.2f, 6, theme.control);
-    drawText(text, {box.x + kPad, box.y + kPad / 2}, TextStyle::Small, theme.text);
+                        width, kRow * static_cast<float>(lines.size()) + kPad};
+    DrawRectangleRounded(box, 2 * 4 / std::min(box.width, box.height), 6, theme.control);
+    float y = box.y + kPad / 2 + 1;
+    for (const ReadoutLine& line : lines) {
+        drawText(line.text, {box.x + kPad, y}, TextStyle::Small, line.colour);
+        y += kRow;
+    }
 }
 
 }  // namespace ff

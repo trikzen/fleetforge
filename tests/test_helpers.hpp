@@ -106,6 +106,9 @@ inline Config testConfig() {
     config.jamTicks = 3;
     config.timelineStepSeconds = 10;
     config.timelineWindowSeconds = 60;
+    config.recentMinutes = 5;
+    config.maxSavedRuns = 8;
+    config.frozenAfterSeconds = 300;
     return config;
 }
 
