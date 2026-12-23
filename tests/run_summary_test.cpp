@@ -82,5 +82,68 @@ TEST(RunSummary, TooManyRobotsThrows) {
                  std::runtime_error);
 }
 
+std::unique_ptr<Scenario> warehouse() { return std::make_unique<WarehouseScenario>(); }
+
+// Ten seeds in one go must be exactly ten separate runs, and their average.
+TEST(HeadlessSeeds, IsTheSameAsSeparateRuns) {
+    const Config config = busyConfig();
+    constexpr int kSeeds = 10;
+    HeadlessSeeds together(test::shopWithChargers(), warehouse, config, 5, kSeeds);
+    EXPECT_EQ(together.current(), 1);
+    while (!together.done()) {
+        together.step();
+    }
+    EXPECT_EQ(together.progress(), 1);
+    const RunSummary all = together.summary();
+    ASSERT_EQ(all.seeds.size(), static_cast<std::size_t>(kSeeds));
+
+    double deliveries = 0;
+    double jams = 0;
+    double lastMinute = 0;
+    for (int i = 0; i < kSeeds; ++i) {
+        Config one = config;
+        one.seed = config.seed + static_cast<std::uint32_t>(i);
+        const RunSummary run = runHeadless(test::shopWithChargers(), warehouse(), one, 5);
+        const SeedResult& seed = all.seeds[static_cast<std::size_t>(i)];
+        EXPECT_EQ(seed.seed, one.seed);
+        EXPECT_EQ(seed.stats.created, run.stats.created);
+        EXPECT_EQ(seed.stats.delivered, run.stats.delivered);
+        EXPECT_EQ(seed.stats.meanWaitSeconds, run.stats.meanWaitSeconds);
+        EXPECT_EQ(seed.stats.maxWaitSeconds, run.stats.maxWaitSeconds);
+        EXPECT_EQ(seed.busyShare, run.busyShare);
+        deliveries += run.stats.deliveriesPerMinute;
+        jams += run.jams;
+        lastMinute += run.points.back().deliveredPerMinute;
+    }
+    EXPECT_NEAR(all.stats.deliveriesPerMinute, deliveries / kSeeds, 1e-9);
+    EXPECT_NEAR(all.jams, jams / kSeeds, 1e-9);
+    EXPECT_NEAR(all.points.back().deliveredPerMinute, lastMinute / kSeeds, 1e-9);
+    EXPECT_EQ(all.minutes, 5);
+    EXPECT_EQ(all.config.seed, config.seed);
+}
+
+TEST(HeadlessSeeds, AveragesSkipMinutesWithoutDeliveries) {
+    RunSummary a;
+    a.points.resize(2);
+    a.points[0].waitSeconds = std::nan("");
+    a.points[1].waitSeconds = std::nan("");
+    a.seeds.resize(1);
+    RunSummary b = a;
+    b.points[1].waitSeconds = 8;
+    b.stats.frozen = true;
+    const RunSummary mean = averageRuns({a, b});
+    EXPECT_TRUE(std::isnan(mean.points[0].waitSeconds));
+    EXPECT_EQ(mean.points[1].waitSeconds, 8);  // not 4, and not NaN
+    EXPECT_TRUE(mean.stats.frozen);
+    EXPECT_EQ(mean.seeds.size(), 2u);
+    EXPECT_THROW(averageRuns({}), std::invalid_argument);
+}
+
+TEST(HeadlessSeeds, TooManyRobotsThrowsAtOnce) {
+    Config config = test::testConfig();
+    config.robotCount = 500;
+    EXPECT_THROW(HeadlessSeeds(test::smallShop(), warehouse, config, 1, 10), std::runtime_error);
+}
+
 }  // namespace
 }  // namespace ff

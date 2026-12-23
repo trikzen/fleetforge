@@ -13,15 +13,23 @@ namespace ff {
 struct AnalyticsClicks {
     bool saveRun = false;       // keep a card of the live run
     bool startHeadless = false; // run the current settings to the end, without drawing
+    bool startSeeds = false;    // the same on several seeds
     bool stopHeadless = false;
+    bool exportCsv = false;     // the same on even more seeds, as a file
 };
 
-// What the headless run is doing, for the Run button and its progress bar.
+// What the headless run is doing, for the Run buttons, Export CSV and the progress bar.
 struct HeadlessStatus {
     bool running = false;
     double progress = 0;  // 0 to 1
+    int seed = 1;         // which seed it is on, counted from 1
+    int seeds = 1;        // of how many
     double minutes = 0;   // how long a run is
+    bool exporting = false;  // for Export CSV, so it won't end up in the list
+    int manySeeds = 0;    // how many the Run ... seeds button does
+    int exportSeeds = 0;  // and Export CSV
     std::string error;    // why the last one couldn't start, or empty
+    std::string exported;  // what the last Export CSV did, or empty
 };
 
 // The Analytics page: everything under the top bar while its tab is open. Like a renderer it gets

@@ -84,6 +84,8 @@ struct Config {
     double timelineWindowSeconds = 60;  // and each point covers this long: the last minute
     double recentMinutes = 5;           // what "Last 5 min" on the Analytics tab shows
     double runCardMinutes = 20;         // simulated minutes for the Run button there
+    int manySeeds = 10;                 // and how many seeds its Run 10 seeds button runs,
+    int exportSeeds = 30;               // and its Export CSV button
     int maxSavedRuns = 8;               // run cards kept at once: as many as fit in the list
     double frozenAfterSeconds = 300;  // no delivery this long at the end, orders waiting: frozen
 

@@ -10,6 +10,7 @@
 
 #include "apps/app/analytics_tab.hpp"
 #include "apps/app/control_panel.hpp"
+#include "apps/app/save_csv.hpp"
 #include "apps/app/saved_runs.hpp"
 #include "engine/config.hpp"
 #include "engine/run_summary.hpp"
@@ -104,8 +105,10 @@ struct App {
     ff::ControlPanel panel;
     ff::AnalyticsTab analytics;
     ff::SavedRuns saved;                      // the run cards; gone when the app closes
-    std::optional<ff::HeadlessRun> headless;  // the Run button's run, while there is one
+    std::optional<ff::HeadlessSeeds> headless;  // the run of a Run button or Export CSV, if any
+    bool exporting = false;                   // it is for Export CSV
     std::string headlessError;
+    std::string exported;                     // what the last Export CSV did
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
@@ -291,16 +294,19 @@ float runTicks(App& app, double budgetSeconds) {
     return static_cast<float>(app.unsimulatedSeconds / tickSeconds);
 }
 
-// The Run button: the current settings from the start, on their own simulation.
-void startHeadless(App& app) {
+// The Run buttons and Export CSV: the current settings from the start, on their own simulation, on
+// this many seeds.
+void startHeadless(App& app, int seeds, bool exporting) {
     app.headlessError.clear();
+    app.exported.clear();
+    app.exporting = exporting;
     try {
         // emplace() builds the run inside the optional, from these constructor arguments.
         app.headless.emplace(app.maps[static_cast<std::size_t>(app.settings.mapIndex)],
-                             std::make_unique<ff::WarehouseScenario>(),
-                             configFor(app.config, app.settings), app.config.runCardMinutes);
+                             [] { return std::make_unique<ff::WarehouseScenario>(); },
+                             configFor(app.config, app.settings), app.config.runCardMinutes, seeds);
     } catch (const std::exception& error) {
-        app.headlessError = error.what();
+        (exporting ? app.exported : app.headlessError) = error.what();
     }
 }
 
@@ -315,7 +321,11 @@ void runHeadlessTicks(App& app, double budgetSeconds) {
         app.headless->step();
     }
     if (app.headless->done()) {
-        app.saved.add(app.headless->summary());
+        if (app.exporting) {
+            app.exported = ff::saveCsv(app.headless->summary());
+        } else {
+            app.saved.add(app.headless->summary());
+        }
         app.headless.reset();
     }
 }
@@ -341,11 +351,13 @@ void UpdateDrawFrame(App& app) {
     if (onSimulation) {
         handleMapClick(app, mapArea);  // on the other tab there are no robots to click
     }
-    // A headless run gets half of the time for ticks, so together they don't slow the window down.
-    const double budget = app.config.maxTickSecondsPerFrame / (app.headless ? 2 : 1);
-    const float alpha = runTicks(app, budget);  // on both tabs: the run goes on while you look at charts
+    // With a headless run going, the live one may use half of the time for ticks, and the headless
+    // one all that is left. So together they don't slow the window down.
+    const double budget = app.config.maxTickSecondsPerFrame;
+    const double ticksStarted = GetTime();
+    const float alpha = runTicks(app, app.headless ? budget / 2 : budget);  // on both tabs: the run goes on while you look at charts
     app.timeline.update(app.sim.log(), app.sim.tick());
-    runHeadlessTicks(app, budget);
+    runHeadlessTicks(app, budget - (GetTime() - ticksStarted));
 
     BeginDrawing();
     const ff::Theme& theme = ff::themeFor(app.settings.theme);
@@ -357,6 +369,12 @@ void UpdateDrawFrame(App& app) {
         ff::HeadlessStatus headless;
         headless.running = app.headless.has_value();
         headless.progress = app.headless ? app.headless->progress() : 0;
+        headless.seed = app.headless ? app.headless->current() : 1;
+        headless.seeds = app.headless ? app.headless->seeds() : 1;
+        headless.exporting = app.exporting;
+        headless.manySeeds = app.config.manySeeds;
+        headless.exportSeeds = app.config.exportSeeds;
+        headless.exported = app.exported;
         headless.minutes = app.config.runCardMinutes;
         headless.error = app.headlessError;
         analyticsClicks = app.analytics.draw(page, theme, app.config, app.sim, app.timeline,
@@ -378,7 +396,13 @@ void UpdateDrawFrame(App& app) {
         return;  // nothing else this frame belongs to the run that was just thrown away
     }
     if (analyticsClicks.startHeadless) {
-        startHeadless(app);
+        startHeadless(app, 1, false);
+    }
+    if (analyticsClicks.startSeeds) {
+        startHeadless(app, app.config.manySeeds, false);
+    }
+    if (analyticsClicks.exportCsv) {
+        startHeadless(app, app.config.exportSeeds, true);
     }
     if (analyticsClicks.stopHeadless) {
         app.headless.reset();

@@ -30,6 +30,14 @@ struct SavedRun {
     int colour = 0;         // which of the chart colours it has, or had last
 };
 
+// The totals of a run as one SeedResult: the averages, if it is about several seeds. So the same
+// function can pick a number from the average and from each seed.
+SeedResult totalsOf(const RunSummary& run);
+
+// How far the seeds of a run are apart: the standard deviation of one of their numbers. 0 for a
+// single seed.
+double spreadOf(const RunSummary& run, double (*number)(const SeedResult& seed));
+
 // What the runs that are being compared have in common.
 struct Comparison {
     std::string different;  // "Strategy, Robots"

@@ -12,7 +12,6 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
-#include <iomanip>
 #include <iostream>
 #include <mutex>
 #include <sstream>
@@ -22,6 +21,7 @@
 #include <vector>
 
 #include "engine/config.hpp"
+#include "engine/run_csv.hpp"
 #include "engine/run_stats.hpp"
 #include "engine/simulation.hpp"
 #include "engine/warehouse_scenario.hpp"
@@ -77,19 +77,6 @@ struct Options {
     std::string out;
 };
 
-const char* nameOf(StrategyKind kind) {
-    switch (kind) {
-        case StrategyKind::NearestRobot:  return "nearest";
-        case StrategyKind::Auction:       return "auction";
-        case StrategyKind::GlobalAuction: return "global";
-    }
-    return "?";
-}
-
-const char* nameOf(PathfindingKind kind) {
-    return kind == PathfindingKind::PlainAStar ? "plain" : "cooperative";
-}
-
 // "a,b,c" → {"a", "b", "c"}
 std::vector<std::string> splitList(const std::string& text) {
     std::vector<std::string> parts;
@@ -120,7 +107,7 @@ std::vector<T> parseList(const std::string& text, Parse parse) {
 
 StrategyKind parseStrategy(const std::string& s) {
     for (const StrategyKind kind : kAllStrategies) {
-        if (s == nameOf(kind)) {
+        if (s == csvName(kind)) {
             return kind;
         }
     }
@@ -290,7 +277,7 @@ std::vector<Setup> allSetups(const Options& o) {
     return setups;
 }
 
-Result runOne(const Setup& setup, const Map& map, Config config, std::uint64_t ticks) {
+Config configFor(const Setup& setup, Config config) {
     config.seed = setup.seed;
     config.robotCount = setup.robots;
     config.ordersPerMinute = setup.ordersPerMinute;
@@ -307,7 +294,10 @@ Result runOne(const Setup& setup, const Map& map, Config config, std::uint64_t t
         config.slowStepPercent = setup.slowPercent;
     }
     config.forecasting = setup.forecast;
+    return config;
+}
 
+Result runOne(const Map& map, const Config& config, std::uint64_t ticks) {
     Result result;
     try {
         Simulation sim(map, std::make_unique<WarehouseScenario>(), config);
@@ -325,35 +315,18 @@ Result runOne(const Setup& setup, const Map& map, Config config, std::uint64_t t
     return result;
 }
 
-void writeCsv(std::ostream& out, const Options& o, const std::vector<Setup>& setups,
-              const std::vector<Result>& results) {
-    out << "map,strategy,pathfinding,battery,breakdowns,popular_shelves,shelf_skew,"
-           "variable_travel,slow_step_percent,forecasting,robots,orders_per_minute,seed,minutes,"
-           "plan_attempts,created,delivered,deliveries_per_minute,mean_wait_s,max_wait_s,"
-           "oldest_open_s,longest_gap_s,frozen,ms_per_tick,error\n";
-    out << std::fixed;
+void writeCsv(std::ostream& out, const Options& o, const Config& base,
+              const std::vector<Setup>& setups, const std::vector<Result>& results) {
+    writeCsvHeader(out);
     for (std::size_t i = 0; i < setups.size(); ++i) {
-        const Setup& s = setups[i];
-        const Result& r = results[i];
-        const std::string mapName = std::filesystem::path(o.maps[s.mapIndex]).stem().string();
-        out << mapName << ',' << nameOf(s.strategy) << ',' << nameOf(s.pathfinding) << ','
-            << (s.battery ? "on" : "off") << ',' << (s.breakdowns ? "on" : "off") << ','
-            << (s.popular ? "on" : "off") << ',';
-        if (s.popular) {  // empty when off: the skew doesn't apply then
-            out << std::setprecision(2) << s.skew;
-        }
-        out << ',' << (s.travel ? "on" : "off") << ',';
-        if (s.travel) {
-            out << s.slowPercent;
-        }
-        out << ',' << (s.forecast ? "on" : "off") << ','
-            << s.robots << ',' << std::setprecision(1) << s.ordersPerMinute << ',' << s.seed
-            << ',' << o.minutes << ',' << o.planAttempts << ',' << r.stats.created << ','
-            << r.stats.delivered << ',' << std::setprecision(3) << r.stats.deliveriesPerMinute
-            << ',' << r.stats.meanWaitSeconds << ',' << r.stats.maxWaitSeconds << ','
-            << r.stats.oldestOpenSeconds << ',' << r.stats.longestGapSeconds << ','
-            << (r.stats.frozen ? 1 : 0) << ',' << std::setprecision(4) << r.msPerTick << ','
-            << r.error << '\n';  // error messages from the engine contain no commas
+        CsvRow row;
+        row.map = csvMapName(o.maps[setups[i].mapIndex]);
+        row.config = configFor(setups[i], base);
+        row.minutes = o.minutes;
+        row.stats = results[i].stats;
+        row.msPerTick = results[i].msPerTick;
+        row.error = results[i].error;  // error messages from the engine contain no commas
+        writeCsvRow(out, row);
     }
 }
 
@@ -391,7 +364,7 @@ int main(int argc, char** argv) {
             for (unsigned t = 0; t < options.threads; ++t) {
                 workers.emplace_back([&] {
                     for (std::size_t i = next++; i < setups.size(); i = next++) {
-                        results[i] = runOne(setups[i], maps[setups[i].mapIndex], base, ticks);
+                        results[i] = runOne(maps[setups[i].mapIndex], configFor(setups[i], base), ticks);
                         const std::size_t finished = ++done;
                         if (finished % 50 == 0 || finished == setups.size()) {
                             const std::lock_guard lock(printing);  // unlocks at the closing brace
@@ -411,7 +384,7 @@ int main(int argc, char** argv) {
         if (!file) {
             throw std::runtime_error("can't write " + options.out);
         }
-        writeCsv(file, options, setups, results);
+        writeCsv(file, options, base, setups, results);
 
         const auto failed = std::count_if(results.begin(), results.end(),
                                           [](const Result& r) { return !r.error.empty(); });
