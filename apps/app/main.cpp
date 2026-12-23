@@ -19,6 +19,7 @@
 #include "loaders/text_map_loader.hpp"
 #include "raylib.h"
 #include "render/renderer.hpp"
+#include "render/screen_scale.hpp"
 #include "render/text.hpp"
 
 #if defined(__EMSCRIPTEN__)
@@ -324,8 +325,10 @@ void runHeadlessTicks(App& app, double budgetSeconds) {
 void UpdateDrawFrame(App& app) {
     // The top bar across the whole window. Under it, on the Simulation tab, the map on the left
     // and the cards on the right; on the Analytics tab one page over the full width.
-    const float width = static_cast<float>(GetScreenWidth());
-    const float height = static_cast<float>(GetScreenHeight());
+    // All of it in layout pixels; screen_scale turns those into the screen's real ones.
+    ff::updateScreenScale(app.config.windowWidth, app.config.windowHeight);
+    const float width = static_cast<float>(app.config.windowWidth);
+    const float height = static_cast<float>(app.config.windowHeight);
     const float bar = static_cast<float>(app.config.topBarHeight);
     const float panelWidth = static_cast<float>(app.config.panelWidth);
     const Rectangle topBar{0, 0, width, bar};
@@ -350,6 +353,7 @@ void UpdateDrawFrame(App& app) {
     BeginDrawing();
     const ff::Theme& theme = ff::themeFor(app.settings.theme);
     ClearBackground(theme.background);
+    ff::beginScaledDrawing();
     ff::AnalyticsClicks analyticsClicks;
     if (onSimulation) {
         app.renderer->draw(app.sim, alpha, mapArea);
@@ -365,6 +369,7 @@ void UpdateDrawFrame(App& app) {
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
                        app.sim.stressTest());
+    ff::endScaledDrawing();
     EndDrawing();
 
     // Before applySettings, which may start another run.
@@ -410,7 +415,8 @@ int main() {
         }
 
         // Smooth edges on the rounded corners and circles, where the graphics card can.
-        SetConfigFlags(FLAG_MSAA_4X_HINT);
+        // High DPI: a window with all of the screen's real pixels, not a stretched one.
+        SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI);
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
         ff::loadFonts();
         {

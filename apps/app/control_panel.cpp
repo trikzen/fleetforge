@@ -228,7 +228,7 @@ void barsIcon(Vector2 at, Color colour) {
 std::string stressStatus(const StressTest& stress, int robots, int maxRobots) {
     switch (stress.phase) {
         case StressTest::Phase::Off:
-            return "adds robots until deliveries stop rising";
+            return "adds robots until it peaks";
         case StressTest::Phase::WarmingUp:
         case StressTest::Phase::Measuring:
             return "round " + std::to_string(stress.rounds + 1) + ": " + std::to_string(robots) +

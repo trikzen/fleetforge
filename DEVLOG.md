@@ -699,3 +699,37 @@ minute. No GIF for this one: it is a number going wrong, not robots moving wrong
   60-robot limit; the panel says "still rising" then.
 - The stress test isn't in batch mode yet ("how many robots does each strategy need?" would be a
   good experiment).
+
+---
+
+## 11. Everything looks low resolution
+
+**Seen in:** v1.4, on a 2560×1600 laptop screen at 200% scaling, in the browser and on the desktop. **Fixed:** browser yes; desktop needs a few packages.
+
+![Top: stretched. Bottom: drawn at the screen's own resolution](docs/devlog/sharp-before-after.png)
+
+*The same frame at 200%. Top: drawn at 1360×880 and stretched. Bottom: drawn with twice the pixels.*
+
+### Why
+
+The app always drew a picture of 1360×880 pixels. At 200% scaling that picture covers twice as
+many real pixels in each direction, so every pixel became a 2×2 block, letters included.
+
+### What I tried
+
+- raylib's `FLAG_WINDOW_HIGHDPI` alone. It does not resize the canvas in the browser. Under WSL it
+  does nothing for an X11 window: that is told the screen is 1280×800 at 100%.
+- Browser: ask the page how many real pixels the canvas covers, make the canvas exactly that big,
+  and enlarge the drawing with a camera zoom. Fonts are loaded again at the new size.
+- Desktop: a Wayland window is told about the 200%, and raylib then does the rest.
+
+### Before and after
+
+| | Before | After |
+|---|---|---|
+| Browser, 1280 wide window at 200% | 1360×880, stretched | 2414×1562, one to one |
+| Desktop, full screen on the laptop, X11 → Wayland | 1280×800, stretched | 2560×1600, one to one |
+
+Four times the pixels cost time on the desktop, where WSL draws on the processor by default:
+33 frames per second, against 60 before. On the NVIDIA card it is 58
+(`GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`).

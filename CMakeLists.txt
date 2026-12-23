@@ -118,6 +118,26 @@ if(FLEETFORGE_BUILD_APP)
     GIT_TAG 6.2          # fixed version, so every build gets the same raylib
     GIT_SHALLOW TRUE)
   set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  # Under WSL (and other Wayland desktops) an X11 window is never told about the screen's 200%
+  # scaling: it gets stretched and looks blurry. A Wayland window is told. It needs
+  #   sudo apt install pkg-config libwayland-dev libxkbcommon-dev libdecor-0-plugin-1-cairo
+  # and without those the window is X11, as before.
+  if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN AND DEFINED ENV{WAYLAND_DISPLAY})
+    find_package(PkgConfig QUIET)
+    find_program(WAYLAND_SCANNER_EXECUTABLE NAMES wayland-scanner)
+    if(PkgConfig_FOUND AND WAYLAND_SCANNER_EXECUTABLE)
+      pkg_check_modules(FLEETFORGE_WAYLAND QUIET
+        wayland-client wayland-cursor wayland-egl xkbcommon)
+    endif()
+    if(FLEETFORGE_WAYLAND_FOUND)
+      # raylib only handles the scaling right when X11 is left out.
+      set(GLFW_BUILD_WAYLAND ON CACHE BOOL "" FORCE)
+      set(GLFW_BUILD_X11 OFF CACHE BOOL "" FORCE)
+      message(STATUS "Desktop window: Wayland, sharp on scaled screens")
+    else()
+      message(STATUS "Desktop window: X11 (install the Wayland packages for a sharp window)")
+    endif()
+  endif()
   FetchContent_MakeAvailable(raylib)
 
   add_executable(app
@@ -132,6 +152,7 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/widgets.cpp
     render/renderer.cpp
     render/renderer2d.cpp
+    render/screen_scale.cpp
     render/text.cpp
     render/theme.cpp)
   target_link_libraries(app PRIVATE engine loaders raylib project_warnings)
