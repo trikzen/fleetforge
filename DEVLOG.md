@@ -733,3 +733,44 @@ many real pixels in each direction, so every pixel became a 2×2 block, letters 
 Four times the pixels cost time on the desktop, where WSL draws on the processor by default:
 33 frames per second, against 60 before. On the NVIDIA card it is 58
 (`GALLIUM_DRIVER=d3d12 MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`).
+
+---
+
+## 12. Picking a smaller map closes the app
+
+**Seen in:** v1.4, found by reading the code, then reproduced. **Fixed.**
+
+| Before | After |
+|---|---|
+| ![60 robots in the big warehouse, then the small shop: the app closes](docs/devlog/small-map-before.gif) | ![The same, fixed: the small shop opens with the 40 robots that fit](docs/devlog/small-map-after.gif) |
+
+*Same seed (42), same 60 robots in the big warehouse, then the small shop is picked. Before, the
+window closes (the last frames show what the terminal said). After, the small shop opens with 40.*
+
+### Why
+
+The stress test adds robots, up to 200, so the big warehouse can end up with 60. Picking another
+map builds a new `Simulation` with the same robot count. The small shop only has room for 40, so
+the constructor throws "the map has fewer free cells than robots". Nothing in the frame catches
+it, so it reaches `main`, which prints it and ends the app. In the browser the page stops.
+
+Changing the robot count on a running simulation never had this problem: `setRobotCount()` just
+stops when the map is full. And a new seed keeps the map, so the robots always fit.
+
+### What I tried
+
+- Letting the constructor place as many as fit instead of throwing. No: batch mode would then
+  quietly run fewer robots than asked for, and its CSV would be wrong.
+- What I did: `Simulation::roomForRobots(map, scenario)` counts the cells a robot may start on
+  (the same check the constructor uses), and the app lowers its robot count to that before it
+  builds the new simulation. The robots slider shows the new count.
+- Found on the way: with more robots than the slider's top (30), the slider was drawn past the
+  edge of its card. It now stops at the end.
+
+### Before and after
+
+| | Before | After |
+|---|---|---|
+| 60 robots, big warehouse → small shop | app closes | small shop, 40 robots |
+| 60 robots → narrow aisle, → big warehouse | fine | fine |
+| Tests | 119 | 120 (room for robots is exactly where the constructor stops) |

@@ -204,6 +204,13 @@ void applySettings(App& app, ff::Settings wanted) {
     const ff::Settings old = app.settings;
     // A new map or a new seed can't be changed in a running simulation: start a new one.
     if (wanted.mapIndex != old.mapIndex || wanted.seed != old.seed) {
+        // A stress test can leave more robots than a smaller map has room for, and the new
+        // simulation would throw (and close the app). So keep only as many as fit; the slider
+        // follows. Live, setRobotCount() already stops when the map is full.
+        const ff::WarehouseScenario rules;
+        const int room = ff::Simulation::roomForRobots(
+            app.maps[static_cast<std::size_t>(wanted.mapIndex)], rules);
+        wanted.robotCount = std::min(wanted.robotCount, room);
         app.sim = makeSimulation(app.config, wanted, app.maps);
         app.timeline = ff::RunTimeline(configFor(app.config, wanted));  // a new run: start counting from zero
         app.unsimulatedSeconds = 0;

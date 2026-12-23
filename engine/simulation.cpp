@@ -62,15 +62,33 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
     forgetDistances();
 }
 
-// Where a new robot may appear: a cell it can enter, that isn't a drop-off, a
-// charging station or taken.
+namespace {
+
+// A cell a robot may start on: one it can enter, that isn't a drop-off or a charging station.
+bool canStartOn(const Map& map, const Scenario& scenario, GridPos cell) {
+    return scenario.canEnter(map, cell) && !scenario.isDropOffSpot(map, cell) &&
+           !scenario.isChargingSpot(map, cell);
+}
+
+}  // namespace
+
+int Simulation::roomForRobots(const Map& map, const Scenario& scenario) {
+    int room = 0;
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            room += canStartOn(map, scenario, {x, y}) ? 1 : 0;
+        }
+    }
+    return room;
+}
+
+// Where a new robot may appear: a start cell that isn't taken.
 std::vector<GridPos> Simulation::startCells() const {
     std::vector<GridPos> cells;
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
             const GridPos cell{x, y};
-            if (scenario_->canEnter(map_, cell) && !scenario_->isDropOffSpot(map_, cell) &&
-                !scenario_->isChargingSpot(map_, cell) && !isOccupied(cell)) {
+            if (canStartOn(map_, *scenario_, cell) && !isOccupied(cell)) {
                 cells.push_back(cell);
             }
         }

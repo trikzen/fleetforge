@@ -28,6 +28,11 @@ public:
     // or too few cells for the robots to start on.
     Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config& config);
 
+    // How many robots fit on this map: the cells a robot may start on. The constructor throws
+    // if Config::robotCount is more, so the app lowers its robot count to this before it
+    // switches to a smaller map. `static`: it needs no simulation, only the map and the rules.
+    static int roomForRobots(const Map& map, const Scenario& scenario);
+
     void step();  // advance the world by exactly one tick
 
     // Switch how orders are handed out, from the next tick on. Orders already handed out stay.
