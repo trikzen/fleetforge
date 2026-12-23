@@ -28,7 +28,12 @@ std::vector<SettingText> settingsOf(const RunSummary& run) {
     const std::string rate = shortNumber(c.ordersPerMinute);
     const std::string path = kPathfindingNames[static_cast<std::size_t>(c.pathfinding)];
     const std::string map = c.maps[static_cast<std::size_t>(c.startMap)].name;
-    const std::string seed = "seed " + std::to_string(c.seed);
+    const bool several = run.seeds.size() > 1;
+    const std::string seed =
+        several ? "seeds " + std::to_string(run.seeds.front().seed) + " to " +
+                      std::to_string(run.seeds.back().seed)
+                : "seed " + std::to_string(c.seed);
+    const std::string seedInName = several ? std::to_string(run.seeds.size()) + " seeds" : seed;
     const std::string length = shortNumber(std::round(run.minutes * 10) / 10) + " min";
     const std::string perHour =
         std::to_string(std::lround(3600 * c.ticksPerSecond / c.stepsBetweenBreakdowns)) + "/h";
@@ -57,9 +62,34 @@ std::vector<SettingText> settingsOf(const RunSummary& run) {
         toggle("Travel times", c.variableTravel, "slow steps " + slow, "slow steps"),
         toggle("Forecasting", c.forecasting, "forecasting", "forecasting"),
         toggle("Rush hours", !run.rushHours.empty(), rushes + "x rush hour", "rush hour"),
-        {"Seed", seed, seed, true},
+        {"Seed", seed, seedInName, true},
         {"Length", length, "", true},
     };
+}
+
+SeedResult totalsOf(const RunSummary& run) {
+    SeedResult totals;
+    totals.seed = run.config.seed;
+    totals.stats = run.stats;
+    totals.busyShare = run.busyShare;
+    totals.jamsPerMinute = run.minutes > 0 ? run.jams / run.minutes : 0;
+    return totals;
+}
+
+double spreadOf(const RunSummary& run, double (*number)(const SeedResult& seed)) {
+    const double count = static_cast<double>(run.seeds.size());
+    if (count < 2) {
+        return 0;
+    }
+    double sum = 0;
+    for (const SeedResult& seed : run.seeds) {
+        sum += number(seed);
+    }
+    double squares = 0;
+    for (const SeedResult& seed : run.seeds) {
+        squares += (number(seed) - sum / count) * (number(seed) - sum / count);
+    }
+    return std::sqrt(squares / (count - 1));
 }
 
 Comparison compareRuns(const std::vector<const SavedRun*>& runs) {
@@ -75,6 +105,9 @@ Comparison compareRuns(const std::vector<const SavedRun*>& runs) {
     bool sameSeed = true;
     bool sameMap = true;
     bool sameLength = true;
+    const bool sameCount = std::all_of(runs.begin(), runs.end(), [&](const SavedRun* run) {
+        return run->summary.seeds.size() == runs.front()->summary.seeds.size();
+    });
     for (std::size_t i = 0; i < settings[0].size(); ++i) {
         const SettingText& first = settings[0][i];
         const bool same = std::all_of(settings.begin(), settings.end(), [&](const auto& run) {
@@ -91,6 +124,8 @@ Comparison compareRuns(const std::vector<const SavedRun*>& runs) {
     }
     if (!sameMap) {
         result.notes.push_back("Different maps: the numbers can't be compared one to one.");
+    } else if (!sameCount) {
+        result.notes.push_back("An average of several seeds next to a single run: that one may be lucky.");
     } else if (!sameSeed) {
         result.notes.push_back("Different seeds: the orders differ too, so part of this is luck.");
     }

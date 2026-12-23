@@ -110,5 +110,39 @@ TEST(SavedRuns, ComparesTheSettings) {
     EXPECT_TRUE(compareRuns({}).different.empty());
 }
 
+RunSummary seedsCard(StrategyKind strategy) {
+    RunSummary summary = card(strategy);
+    for (std::uint32_t i = 0; i < 10; ++i) {
+        SeedResult seed;
+        seed.seed = 42 + i;
+        seed.busyShare = i < 5 ? 0.4 : 0.6;
+        summary.seeds.push_back(seed);
+    }
+    return summary;
+}
+
+TEST(SavedRuns, SeveralSeedsInNamesAndNotes) {
+    SavedRuns saved(8);
+    RunSummary single = card(StrategyKind::GlobalAuction);
+    single.seeds.resize(1);
+    saved.add(single);
+    saved.add(seedsCard(StrategyKind::GlobalAuction));
+    saved.add(seedsCard(StrategyKind::Auction));
+    EXPECT_EQ(saved.runs()[1].name, "Global, 10 seeds");
+    EXPECT_EQ(compareRuns(saved.shown()).notes.size(), 1u);  // one run against averages
+    saved.toggle(saved.runs()[0].id);
+    const Comparison c = compareRuns(saved.shown());  // the same 10 seeds: fair
+    EXPECT_TRUE(c.notes.empty());
+    EXPECT_EQ(c.different, "Strategy");
+    EXPECT_NE(c.same.find("seeds 42 to 51"), std::string::npos);
+}
+
+TEST(SavedRuns, SpreadIsTheStandardDeviation) {
+    const auto busy = [](const SeedResult& seed) { return seed.busyShare; };
+    // Every seed is 0.1 from the average: sqrt(10 * 0.01 / 9).
+    EXPECT_NEAR(spreadOf(seedsCard(StrategyKind::Auction), busy), 0.105409, 1e-6);
+    EXPECT_EQ(spreadOf(card(StrategyKind::Auction), busy), 0);
+}
+
 }  // namespace
 }  // namespace ff

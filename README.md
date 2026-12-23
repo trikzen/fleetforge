@@ -110,6 +110,10 @@ variable travel times, break a robot), **Appearance** (light or dark, battery ba
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
 Clicking a robot breaks it, and clicking it again fixes it. Each switch shows its key.
 
+The **Analytics** tab has charts of the run you are watching, and a page to compare saved runs. *Run* and
+*Run 10 seeds* play 20 simulated minutes of the current settings in the background, and *Export CSV* does
+30 seeds and saves them as the same CSV as batch mode (in `results/`, or as a download in the browser).
+
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 

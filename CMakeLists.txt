@@ -41,6 +41,7 @@ add_library(engine STATIC
   engine/min_cost_matching.cpp
   engine/pathfinding.cpp
   engine/popular_shelves.cpp
+  engine/run_csv.cpp
   engine/run_stats.cpp
   engine/run_summary.cpp
   engine/run_timeline.cpp
@@ -94,6 +95,7 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
     tests/popular_shelves_test.cpp
+    tests/run_csv_test.cpp
     tests/run_stats_test.cpp
     tests/run_summary_test.cpp
     tests/run_timeline_test.cpp
@@ -148,6 +150,7 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/compare_page.cpp
     apps/app/control_panel.cpp
     apps/app/main.cpp
+    apps/app/save_csv.cpp
     apps/app/saved_runs.cpp
     apps/app/widgets.cpp
     render/renderer.cpp
