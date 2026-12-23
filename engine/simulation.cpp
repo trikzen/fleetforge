@@ -103,6 +103,7 @@ void Simulation::step() {
     } else {
         moveWithYieldRule();
     }
+    recordJams();
     updateBatteries();
     updateTravelTimes();
     updateBreakdowns();
@@ -374,6 +375,18 @@ void Simulation::moveByPlan(const std::vector<TimedPath>& plans) {
             handleArrival(agent);
         }
         showRoute(agent, plan);
+    }
+}
+
+// Only writes to the log, for the stats: nothing the robots do depends on it. RobotBlocked is
+// logged on the first tick of a wait, and most waits are over a tick later, so that isn't a jam yet.
+void Simulation::recordJams() {
+    for (Agent& agent : agents_) {
+        // An idle robot on its way to a busy shelf (forecasting) holds nothing up.
+        agent.waitedTicks = agent.blocked && !agent.parking ? agent.waitedTicks + 1 : 0;
+        if (agent.waitedTicks == config_.jamTicks) {
+            record(EventType::RobotJammed, &agent, agent.orderId, agent.current);
+        }
     }
 }
 

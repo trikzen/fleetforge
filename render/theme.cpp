@@ -28,6 +28,8 @@ constexpr Theme kLight = {
     .track = {218, 221, 226, 255},
     .accent = {22, 119, 240, 255},
     .accentText = {255, 255, 255, 255},
+    .chartLine = {37, 125, 224, 255},
+    .chartGrid = {228, 231, 235, 255},
 };
 
 constexpr Theme kDark = {
@@ -51,6 +53,8 @@ constexpr Theme kDark = {
     .track = {21, 23, 26, 255},
     .accent = {22, 119, 240, 255},
     .accentText = {255, 255, 255, 255},
+    .chartLine = {51, 140, 237, 255},
+    .chartGrid = {51, 54, 61, 255},
 };
 
 }  // namespace

@@ -33,6 +33,10 @@ struct Theme {
     Color track;       // empty part of a slider, a switch that is off
     Color accent;      // chosen button, switch on, filled part of a slider
     Color accentText;  // text on the accent colour
+
+    // Charts on the Analytics tab
+    Color chartLine;   // the first (or only) line of a chart
+    Color chartGrid;
 };
 
 const Theme& themeFor(ThemeKind kind);

@@ -6,8 +6,10 @@
 #include <optional>
 #include <vector>
 
+#include "apps/app/analytics_tab.hpp"
 #include "apps/app/control_panel.hpp"
 #include "engine/config.hpp"
+#include "engine/run_timeline.hpp"
 #include "engine/simulation.hpp"
 #include "engine/warehouse_scenario.hpp"
 #include "loaders/text_map_loader.hpp"
@@ -78,6 +80,7 @@ struct App {
           maps(std::move(loadedMaps)),
           settings(startSettings(config)),
           sim(makeSimulation(config, settings, maps)),
+          timeline(config),
           renderer(ff::makeRenderer(settings.theme)),
           panel(config) {}
 
@@ -85,6 +88,7 @@ struct App {
     std::vector<ff::Map> maps;  // same order as config.maps
     ff::Settings settings;
     ff::Simulation sim;
+    ff::RunTimeline timeline;  // the numbers behind the charts, for the run in sim
     std::unique_ptr<ff::Renderer> renderer;
     ff::ControlPanel panel;
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
@@ -158,6 +162,7 @@ void applySettings(App& app, ff::Settings wanted) {
     const ff::Settings old = app.settings;
     if (wanted.mapIndex != old.mapIndex) {
         app.sim = makeSimulation(app.config, wanted, app.maps);
+        app.timeline = ff::RunTimeline(app.config);  // a new run: start counting from zero
         app.unsimulatedSeconds = 0;
     } else {
         if (wanted.robotCount != old.robotCount) {
@@ -255,7 +260,8 @@ float runTicks(App& app) {
 
 // One frame: update once, draw once, return. In the browser, the browser calls this itself.
 void UpdateDrawFrame(App& app) {
-    // The top bar across the whole window; under it the map on the left, the cards on the right.
+    // The top bar across the whole window. Under it, on the Simulation tab, the map on the left
+    // and the cards on the right; on the Analytics tab one page over the full width.
     const float width = static_cast<float>(GetScreenWidth());
     const float height = static_cast<float>(GetScreenHeight());
     const float bar = static_cast<float>(app.config.topBarHeight);
@@ -263,18 +269,27 @@ void UpdateDrawFrame(App& app) {
     const Rectangle topBar{0, 0, width, bar};
     const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
     const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
+    const Rectangle page{0, bar, width, height - bar};
+    const bool onSimulation = app.settings.tab == ff::Tab::Simulation;
 
     // The stress test changes the robot count by itself; the slider follows.
     app.settings.robotCount = static_cast<int>(app.sim.agents().size());
     ff::Settings wanted = app.settings;
     handleKeys(app.config, wanted);
-    handleMapClick(app, mapArea);
-    const float alpha = runTicks(app);
+    if (onSimulation) {
+        handleMapClick(app, mapArea);  // on the other tab there are no robots to click
+    }
+    const float alpha = runTicks(app);  // on both tabs: the run goes on while you look at charts
+    app.timeline.update(app.sim.log(), app.sim.tick());
 
     BeginDrawing();
     const ff::Theme& theme = ff::themeFor(app.settings.theme);
     ClearBackground(theme.background);
-    app.renderer->draw(app.sim, alpha, mapArea);
+    if (onSimulation) {
+        app.renderer->draw(app.sim, alpha, mapArea);
+    } else {
+        ff::drawAnalyticsTab(page, theme, app.sim, app.timeline);
+    }
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
                        app.sim.stressTest());

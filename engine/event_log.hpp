@@ -14,6 +14,7 @@ enum class EventType {
     PickedUp,        // where = the robot's cell
     Delivered,       // where = the packing station
     RobotBlocked,    // a robot with a job started waiting to let others pass
+    RobotJammed,     // it has now waited `Config::jamTicks` ticks in a row; once per wait
     RobotReplanned,  // yield rule only: a waiting robot found a route round the others
     RobotYielded,    // a robot made way: an idle one moved, or a busy one backed up
     StrategyChanged, // the assignment strategy was switched during the run

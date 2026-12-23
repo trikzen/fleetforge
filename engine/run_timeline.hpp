@@ -1,0 +1,77 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+#include <unordered_map>
+#include <vector>
+
+#include "engine/config.hpp"
+#include "engine/event_log.hpp"
+
+namespace ff {
+
+// One point on the charts. Every number is about the last minute before it (or the run so far,
+// if that is shorter).
+struct TimelinePoint {
+    double minute = 0;              // simulated minutes since the start of the run
+    double deliveredPerMinute = 0;
+    double ordersPerMinute = 0;     // orders coming in; a rush hour's extra ones don't count
+    double waitSeconds = 0;         // order created to delivered, on average. NaN ("not a
+                                    // number") if nothing was delivered: the line has a gap
+    int jams = 0;
+};
+
+// Follows a run for the charts. The event log only grows, and at max speed by a lot, so instead
+// of reading all of it for every frame this keeps running totals: update() reads only the events
+// that are new since last time. Knows nothing about drawing.
+class RunTimeline {
+public:
+    explicit RunTimeline(const Config& config);
+
+    // Call after stepping the simulation. tick: how far the run is.
+    void update(const EventLog& log, std::uint64_t tick);
+
+    // Oldest first, one every Config::timelineStepSeconds.
+    const std::vector<TimelinePoint>& points() const { return points_; }
+    // When the rush hours were, in minutes.
+    const std::vector<double>& rushHours() const { return rushHours_; }
+
+    // Over the whole run
+    double longestWaitSeconds() const { return longestWaitTicks_ / ticksPerSecond_; }
+    int jams() const { return jams_; }
+    int mostWaiting() const { return mostWaiting_; }  // orders without a robot, at one time
+
+private:
+    // What happened in one step of the timeline (10 seconds).
+    struct Step {
+        int created = 0;
+        int delivered = 0;
+        std::uint64_t waitTicks = 0;  // all delivered orders together
+        int jams = 0;
+    };
+    void finishTicksBefore(std::uint64_t tick);
+    void finishStep();
+    void count(const Event& event);
+
+    double ticksPerSecond_;
+    std::uint64_t stepTicks_;
+    std::size_t stepsPerWindow_;
+
+    std::size_t nextEvent_ = 0;    // index in the log of the first event not read yet
+    std::uint64_t stepEnd_;        // last tick of the current step
+    Step current_;
+    std::deque<Step> window_;      // the finished steps of the last minute
+    std::vector<TimelinePoint> points_;
+    std::vector<double> rushHours_;
+
+    std::unordered_map<int, std::uint64_t> openSince_;  // order id → tick it was created
+    int rushOrdersToCome_ = 0;     // the next so many OrderCreated events belong to a rush hour
+    std::uint64_t countedTick_ = 0;
+    int waiting_ = 0;
+    int mostWaiting_ = 0;
+    std::uint64_t longestWaitTicks_ = 0;
+    int jams_ = 0;
+};
+
+}  // namespace ff

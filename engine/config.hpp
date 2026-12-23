@@ -79,6 +79,9 @@ struct Config {
 
     // Stats and batch mode
     double batchMinutes = 20;      // simulated minutes per batch run, unless --minutes says
+    int jamTicks = 3;              // a robot that waits this many ticks in a row counts as a jam
+    double timelineStepSeconds = 10;    // the charts get a new point this often (simulated time)
+    double timelineWindowSeconds = 60;  // and each point covers this long: the last minute
     double frozenAfterSeconds = 300;  // no delivery this long at the end, orders waiting: frozen
 
     // App: what the control panel offers

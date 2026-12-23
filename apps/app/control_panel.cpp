@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -20,7 +21,12 @@ constexpr float kCardPad = 16;     // inside a card
 constexpr float kRowGap = 12;      // between the rows of a card
 constexpr float kLabelGap = 8;     // between a label and its control
 constexpr float kIndent = 12;      // sub-settings, under the switch they belong to
-constexpr float kSpeedSlider = 130;
+constexpr float kSpeedSlider = 110;
+
+// Names for the settings, in the order of their enums: used by the cards and the top bar.
+const std::vector<std::string> kTabNames = {"Simulation", "Analytics"};
+const std::vector<std::string> kStrategyNames = {"Nearest", "Auction", "Global"};
+const std::vector<std::string> kPathfindingNames = {"Plain A*", "Cooperative"};
 
 // Ids that tell the sliders apart while one is dragged.
 enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kOften, kRepair, kSlowSteps };
@@ -242,9 +248,15 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
     // While the map list is open it lies over other controls, so those must ignore the mouse.
     widgets_.begin(theme, mapListOpen_);
 
+    // Remembered first: a click on a tab changes settings.tab, but this frame finishes the page
+    // it started. The new one is drawn from the next frame on.
+    const Tab tab = settings.tab;
+    drawTopBar(topBar, settings, counters);
+    if (tab != Tab::Simulation) {
+        return clicks;  // the other page fills the space under the bar itself
+    }
     DrawRectangleRec(cards, theme.panel);
     DrawRectangleRec({cards.x, cards.y, 1, cards.height}, theme.line);
-    drawTopBar(topBar, settings, counters);
 
     const float columnWidth = (cards.width - 2 * kPanelPad - kCardGap) / 2;
     const float left = cards.x + kPanelPad;
@@ -259,9 +271,9 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
                                        settings.robotCount, 1, config_.maxRobots);
         settings.robotCount = static_cast<int>(std::lround(robots));
         settings.strategy = static_cast<StrategyKind>(c.choice(
-            "Strategy", "S", {"Nearest", "Auction", "Global"}, static_cast<int>(settings.strategy)));
+            "Strategy", "S", kStrategyNames, static_cast<int>(settings.strategy)));
         settings.pathfinding = static_cast<PathfindingKind>(c.choice(
-            "Pathfinding", "P", {"Plain A*", "Cooperative"}, static_cast<int>(settings.pathfinding)));
+            "Pathfinding", "P", kPathfindingNames, static_cast<int>(settings.pathfinding)));
         settings.forecasting = c.toggle("Forecasting", "F", settings.forecasting);
     });
     y = card(widgets_, {left, y}, columnWidth, [&](Card& c) {
@@ -344,7 +356,19 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     float x = area.x + kTopBarPad;
 
     drawMiddle("FleetForge", x, middle, TextStyle::Title, t.text);
-    x += measureText("FleetForge", TextStyle::Title).x + 20;
+    x += measureText("FleetForge", TextStyle::Title).x + 16;
+
+    const Tab openTab = settings.tab;  // a click below changes settings.tab; see draw()
+    for (std::size_t i = 0; i < kTabNames.size(); ++i) {
+        const Tab tab = static_cast<Tab>(i);
+        const Rectangle box{x, area.y, measureText(kTabNames[i], TextStyle::Body).x + 32,
+                            area.height};
+        if (widgets_.tab(box, kTabNames[i], tab == openTab)) {
+            settings.tab = tab;
+        }
+        x += box.width;
+    }
+    x += 16;
 
     const Rectangle pause{x, top, 110, kButtonHeight};
     if (widgets_.button(pause, settings.paused ? "   Play" : "   Pause")) {
@@ -377,9 +401,20 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     if (widgets_.button({x, top, 56, kButtonHeight}, "Max", atMax)) {
         settings.speed = atMax ? config_.maxSliderSpeed : Config::kMaxSpeed;
     }
-    x += 56 + 24;
+    x += 56 + 16;
 
-    // Live counters, each in a rounded box: the name in grey, the number in bold.
+    if (openTab == Tab::Simulation) {
+        drawCounters(area, x, counters);
+    } else {
+        drawRunSetup(area, settings);
+    }
+}
+
+// Live counters, from x to the right, each in a rounded box: the name in grey, the number in bold.
+void ControlPanel::drawCounters(Rectangle area, float x, const Counters& counters) {
+    const Theme& t = widgets_.theme();
+    const float middle = area.y + area.height / 2;
+    const float top = middle - kButtonHeight / 2;
     const std::pair<const char*, std::string> shown[] = {
         {"Delivered", std::to_string(counters.delivered)},
         {"Waiting", std::to_string(counters.waiting)},
@@ -388,11 +423,38 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     };
     for (const auto& [name, value] : shown) {  // structured binding: the pair's two halves
         const float nameWidth = measureText(name, TextStyle::Body).x;
-        const float width = nameWidth + 10 + measureText(value, TextStyle::Strong).x + 28;
+        const float width = nameWidth + 10 + measureText(value, TextStyle::Strong).x + 24;
         DrawRectangleRounded({x, top, width, kButtonHeight}, 1.0f, 8, t.control);
-        drawMiddle(name, x + 14, middle, TextStyle::Body, t.textMuted);
-        drawMiddle(value, x + 14 + nameWidth + 10, middle, TextStyle::Strong, t.text);
-        x += width + 8;
+        drawMiddle(name, x + 12, middle, TextStyle::Body, t.textMuted);
+        drawMiddle(value, x + 12 + nameWidth + 10, middle, TextStyle::Strong, t.text);
+        x += width + 6;
+    }
+}
+
+// What is running, at the right end of the bar: map, robots, strategy, pathfinding and seed, with
+// dots between them. The cards that show this are on the other tab.
+void ControlPanel::drawRunSetup(Rectangle area, const Settings& settings) {
+    const Theme& t = widgets_.theme();
+    const float middle = area.y + area.height / 2;
+    const std::string parts[] = {
+        config_.maps[static_cast<std::size_t>(settings.mapIndex)].name,
+        std::to_string(settings.robotCount) + (settings.robotCount == 1 ? " robot" : " robots"),
+        kStrategyNames[static_cast<std::size_t>(settings.strategy)],
+        kPathfindingNames[static_cast<std::size_t>(settings.pathfinding)],
+        "seed " + std::to_string(config_.seed),
+    };
+    constexpr float kDotGap = 20;  // from one part to the next, with the dot halfway
+    // From right to left, because the right end is what is fixed. std::rbegin and std::rend
+    // walk an array backwards.
+    float right = area.x + area.width - kTopBarPad;
+    for (auto part = std::rbegin(parts); part != std::rend(parts); ++part) {
+        const float left = right - measureText(*part, TextStyle::Small).x;
+        drawMiddle(*part, left, middle, TextStyle::Small, t.textMuted);
+        right = left - kDotGap;
+        if (std::next(part) != std::rend(parts)) {
+            // A square: a circle this small comes out as a triangle.
+            DrawRectangleRec({std::round(left - kDotGap / 2) - 1, middle - 1, 3, 3}, t.textMuted);
+        }
     }
 }
 

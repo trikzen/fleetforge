@@ -43,6 +43,17 @@ bool Widgets::button(Rectangle box, const std::string& text, bool chosen) {
     return clicked(box);
 }
 
+bool Widgets::tab(Rectangle box, const std::string& text, bool open) {
+    constexpr float kUnderline = 3;
+    drawCentred(text, box, TextStyle::Body,
+                open || hovered(box) ? theme_->text : theme_->textMuted);
+    if (open) {
+        DrawRectangleRec({box.x, box.y + box.height - kUnderline, box.width, kUnderline},
+                         theme_->accent);
+    }
+    return clicked(box);
+}
+
 int Widgets::choice(Rectangle box, const std::vector<std::string>& names, int current) {
     constexpr float kGap = 4;
     const float count = static_cast<float>(names.size());

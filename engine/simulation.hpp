@@ -160,6 +160,7 @@ private:
     static bool hasRightOfWay(const Agent& a, const Agent& b);
     Agent* agentAt(GridPos cell);
 
+    void recordJams();
     void handleArrival(Agent& agent);
     void planOwnRoute(Agent& agent);
     bool isGoingSomewhere(const Agent& agent) const;
