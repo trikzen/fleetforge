@@ -64,4 +64,13 @@ Vector2 measureText(const std::string& text, TextStyle style) {
     return MeasureTextEx(fontOf(s), text.c_str(), static_cast<float>(s.size), 0);
 }
 
+std::string shortenText(const std::string& text, TextStyle style, float width) {
+    std::string shown = text;
+    std::size_t letters = text.size();
+    while (letters > 0 && measureText(shown, style).x > width) {
+        shown = text.substr(0, --letters) + "..";
+    }
+    return shown;
+}
+
 }  // namespace ff

@@ -9,9 +9,13 @@
 
 namespace ff {
 
+// The two pages of the app, in the order of the tabs in the top bar.
+enum class Tab { Simulation, Analytics };
+
 // Everything the user can set. The keyboard and the panel both edit a copy of this; the app
 // then compares it with the old one and applies what changed.
 struct Settings {
+    Tab tab = Tab::Simulation;  // which page is on screen; the simulation runs on both
     bool paused = false;
     int speed = 1;       // 1x, 5x, 20x... or Config::kMaxSpeed
     int robotCount = 0;
@@ -37,10 +41,11 @@ struct PanelClicks {
     bool rushHour = false;
     bool breakRobot = false;
     bool stressTest = false;  // start it, or stop it if it is running
+    bool reset = false;       // a fresh run: tick 0, every simulation setting back to default
 };
 
-// The top bar (pause, speed, live counters) and the cards on the right (fleet, orders, map,
-// things that go wrong, appearance, experiments). It never touches the simulation: it only edits
+// The top bar (tabs, pause, speed, and what is running) and, on the Simulation tab, the cards on
+// the right (fleet, orders, map, things that go wrong, appearance, experiments). It never touches the simulation: it only edits
 // the settings and reports clicks. The counters and the stress test are handed to it to show.
 class ControlPanel {
 public:
@@ -53,7 +58,10 @@ public:
     bool isMapListOpen() const { return mapListOpen_; }
 
 private:
-    void drawTopBar(Rectangle area, Settings& settings, const Counters& counters);
+    void drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
+                    PanelClicks& clicks);
+    void drawCounters(Rectangle area, float x, const Counters& counters);  // Simulation tab
+    void drawRunSetup(Rectangle area, const Settings& settings);           // Analytics tab
     void drawMapList(Settings& settings);
 
     const Config& config_;

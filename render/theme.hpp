@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include "engine/config.hpp"
 #include "raylib.h"
 
@@ -33,6 +35,12 @@ struct Theme {
     Color track;       // empty part of a slider, a switch that is off
     Color accent;      // chosen button, switch on, filled part of a slider
     Color accentText;  // text on the accent colour
+
+    // Charts on the Analytics tab
+    std::array<Color, 3> chartLines;  // one per compared run; a chart with one line uses the first
+    Color chartGrid;
+    Color chartRest;   // the part of a filled area that isn't the point, e.g. robots not busy
+    std::array<Color, 6> shelfScale;  // shelf popularity, from few orders to many
 };
 
 const Theme& themeFor(ThemeKind kind);

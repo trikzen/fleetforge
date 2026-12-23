@@ -42,6 +42,8 @@ add_library(engine STATIC
   engine/pathfinding.cpp
   engine/popular_shelves.cpp
   engine/run_stats.cpp
+  engine/run_summary.cpp
+  engine/run_timeline.cpp
   engine/simulation.cpp
   engine/stress_test.cpp
   engine/strategies/auction.cpp
@@ -81,6 +83,9 @@ if(FLEETFORGE_BUILD_TESTS)
 
   enable_testing()
   add_executable(tests
+    apps/app/axis.cpp
+    apps/app/saved_runs.cpp
+    tests/axis_test.cpp
     tests/battery_test.cpp
     tests/breakdowns_test.cpp
     tests/fleet_planner_test.cpp
@@ -90,6 +95,9 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/pathfinding_test.cpp
     tests/popular_shelves_test.cpp
     tests/run_stats_test.cpp
+    tests/run_summary_test.cpp
+    tests/run_timeline_test.cpp
+    tests/saved_runs_test.cpp
     tests/simulation_test.cpp
     tests/stress_test_test.cpp
     tests/event_log_test.cpp
@@ -113,8 +121,14 @@ if(FLEETFORGE_BUILD_APP)
   FetchContent_MakeAvailable(raylib)
 
   add_executable(app
+    apps/app/analytics_tab.cpp
+    apps/app/axis.cpp
+    apps/app/cards.cpp
+    apps/app/charts.cpp
+    apps/app/compare_page.cpp
     apps/app/control_panel.cpp
     apps/app/main.cpp
+    apps/app/saved_runs.cpp
     apps/app/widgets.cpp
     render/renderer.cpp
     render/renderer2d.cpp

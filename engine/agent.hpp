@@ -29,6 +29,7 @@ struct Agent {
     bool parking = false;      // forecasting: idle, on its way to wait next to parkShelf
     GridPos parkShelf;
     bool blocked = false;      // has somewhere to go but had to wait this tick, to let others pass
+    int waitedTicks = 0;       // how many ticks in a row `blocked` has been true; for the stats
     int blockedTicks = 0;      // yield rule only: how many ticks in a row it has been blocked
 
     GridPos previous;  // where it was at the start of this tick (for smooth drawing)

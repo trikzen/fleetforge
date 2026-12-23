@@ -22,5 +22,7 @@ void unloadFonts();
 
 void drawText(const std::string& text, Vector2 at, TextStyle style, Color colour);
 Vector2 measureText(const std::string& text, TextStyle style);
+// The text itself if it fits in `width`, or else its beginning and "..".
+std::string shortenText(const std::string& text, TextStyle style, float width);
 
 }  // namespace ff
