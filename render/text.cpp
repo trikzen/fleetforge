@@ -1,6 +1,7 @@
 #include "render/text.hpp"
 
 #include <array>
+#include <cmath>
 
 namespace ff {
 
@@ -8,7 +9,7 @@ namespace {
 
 struct LoadedStyle {
     const char* file;
-    int size;  // pixels from the top of the tallest letter to the bottom of the lowest, plus the
+    int size;  // layout pixels from the top of the tallest letter to the bottom of the lowest, plus the
                // font's own spacing; the letters themselves come out about 0.6 of this tall
     Font font;
     bool loaded;
@@ -22,6 +23,8 @@ std::array<LoadedStyle, 4> styles = {{
     {"assets/fonts/JetBrainsMono-SemiBold.ttf", 28, {}, false},
 }};
 
+float textScale = 1;  // real pixels per layout pixel
+
 const LoadedStyle& styleOf(TextStyle style) {
     return styles[static_cast<std::size_t>(style)];
 }
@@ -30,13 +33,23 @@ Font fontOf(const LoadedStyle& s) {
     return s.loaded ? s.font : GetFontDefault();
 }
 
+// The size to ask raylib for, in layout pixels. Fonts are loaded at a whole number of real
+// pixels; asking for exactly that size means no letter is stretched, not even by half a pixel.
+float drawnSize(const LoadedStyle& s) {
+    return s.loaded ? static_cast<float>(s.font.baseSize) / textScale
+                    : static_cast<float>(s.size);
+}
+
+// The nearest place that is a whole real pixel: text between two pixels comes out blurred.
+float onPixel(float at) { return std::round(at * textScale) / textScale; }
+
 }  // namespace
 
 void loadFonts() {
     for (LoadedStyle& s : styles) {
         if (FileExists(s.file)) {
             // nullptr, 0: the usual 95 letters, digits and signs (ASCII 32 to 126).
-            s.font = LoadFontEx(s.file, s.size, nullptr, 0);
+            s.font = LoadFontEx(s.file, static_cast<int>(std::lround(s.size * textScale)), nullptr, 0);
             s.loaded = s.font.texture.id != 0;
         }
     }
@@ -51,17 +64,20 @@ void unloadFonts() {
     }
 }
 
+void setTextScale(float scale) {
+    unloadFonts();
+    textScale = scale;
+    loadFonts();
+}
+
 void drawText(const std::string& text, Vector2 at, TextStyle style, Color colour) {
     const LoadedStyle& s = styleOf(style);
-    // Whole pixels: text between two pixels comes out blurred.
-    DrawTextEx(fontOf(s), text.c_str(), {static_cast<float>(static_cast<int>(at.x)),
-                                         static_cast<float>(static_cast<int>(at.y))},
-               static_cast<float>(s.size), 0, colour);
+    DrawTextEx(fontOf(s), text.c_str(), {onPixel(at.x), onPixel(at.y)}, drawnSize(s), 0, colour);
 }
 
 Vector2 measureText(const std::string& text, TextStyle style) {
     const LoadedStyle& s = styleOf(style);
-    return MeasureTextEx(fontOf(s), text.c_str(), static_cast<float>(s.size), 0);
+    return MeasureTextEx(fontOf(s), text.c_str(), drawnSize(s), 0);
 }
 
 std::string shortenText(const std::string& text, TextStyle style, float width) {

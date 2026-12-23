@@ -7,7 +7,8 @@
 namespace ff {
 
 // The text styles of the app, all in JetBrains Mono (assets/fonts, SIL Open Font License).
-// Each style is loaded at exactly its own size, so letters stay sharp instead of being scaled.
+// Each style is loaded at exactly the size it gets on the screen, so letters stay sharp instead
+// of being stretched.
 enum class TextStyle {
     Body,    // labels and buttons
     Small,   // card titles, key badges, hints, the legend
@@ -19,6 +20,8 @@ enum class TextStyle {
 // files (run from the wrong folder) the text falls back to raylib's own font.
 void loadFonts();
 void unloadFonts();
+// Real pixels per layout pixel (see screen_scale.hpp). Reloads the fonts at the new size.
+void setTextScale(float scale);
 
 void drawText(const std::string& text, Vector2 at, TextStyle style, Color colour);
 Vector2 measureText(const std::string& text, TextStyle style);
