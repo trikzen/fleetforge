@@ -123,7 +123,7 @@ struct App {
 // Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
 // K random breakdowns, H popular shelves, V variable travel times, F forecasting, T goes to the
 // next theme. R (reset) is a click, not a setting: see UpdateDrawFrame. On the Map editor tab only
-// the theme key works: 1 to 5 pick a paint there, and nobody sees what the others do to the run.
+// the theme key works: 1 to 6 pick a paint there, and nobody sees what the others do to the run.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
     if (IsKeyPressed(KEY_T)) {
         const int next = (static_cast<int>(settings.theme) + 1) %

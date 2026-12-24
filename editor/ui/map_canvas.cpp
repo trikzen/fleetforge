@@ -21,6 +21,7 @@ Color colourOf(Cell cell, const Theme& theme) {
         case Cell::Shelf:   return theme.shelf;
         case Cell::DropOff: return theme.dropOff;
         case Cell::Charger: return theme.charger;
+        case Cell::NoAccess: return kNoAccessBase;  // under its stripes
     }
     return MAGENTA;  // can't happen; bright, so a forgotten cell type stands out
 }
@@ -65,6 +66,9 @@ void drawMap(const Map& map, const MapLayout& at, const Theme& theme,
             const float top = static_cast<float>(at.top + y * at.cellSize);
             const Rectangle box{left, top, size - gap, size - gap};
             DrawRectangleRec(box, colourOf(map.at(x, y), theme));
+            if (map.at(x, y) == Cell::NoAccess) {
+                drawNoAccess(map, {x, y}, at);
+            }
             if (map.at(x, y) == Cell::Charger && at.cellSize > 6) {
                 drawBolt(at.centre(static_cast<float>(x), static_cast<float>(y)), size);
             }

@@ -36,4 +36,8 @@ constexpr Color kBatteryCase = Color{20, 20, 24, 255};  // the empty part, and i
 
 constexpr Color kChargerBolt = YELLOW;     // the lightning bolt on a charging station
 
+// No access zones: hazard tape, the same in every theme.
+constexpr Color kNoAccessBase = {58, 52, 46, 255};
+constexpr Color kNoAccessStripe = {226, 148, 38, 255};
+
 }  // namespace ff

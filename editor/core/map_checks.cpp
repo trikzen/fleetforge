@@ -1,8 +1,9 @@
 #include "editor/core/map_checks.hpp"
 
 #include <algorithm>
+#include <set>
 
-#include "engine/fleet_planner.hpp"
+#include "engine/areas.hpp"
 #include "engine/simulation.hpp"
 
 namespace ff::editor {
@@ -63,41 +64,38 @@ MapChecks checkMap(const Map& map, const Scenario& scenario, int robots) {
         return result;  // nowhere to measure from
     }
 
-    // The search robots use to find their way to packing. It goes into a charging station but
-    // never through one, so floor behind a charger counts as sealed off, as it is for them.
-    const StepsToGoal toPacking(map, scenario, packing, {});
-    const auto reached = [&](GridPos p) {
-        return map.contains(p.x, p.y) && toPacking.from(p) != StepsToGoal::kUnreachable;
-    };
+    // The simulation goes by the same areas when it decides which shelves get orders.
+    const Areas areas(map, scenario);
+    std::set<int> workAreas;  // areas with a shelf and a packing station
     int lostShelves = 0;
     int sealedFloor = 0;
     for (const GridPos p : cells) {
         bool cutOff = false;
         if (map.at(p.x, p.y) == Cell::Shelf) {
-            // In this world a robot picks up from a cell one move away.
-            const std::vector<GridPos>& moves = scenario.moves();
-            cutOff = std::none_of(moves.begin(), moves.end(), [&](GridPos d) {
-                const GridPos spot{p.x + d.x, p.y + d.y};
-                return reached(spot) && scenario.isPickupSpot(map, p, spot);
-            });
+            const std::vector<int> reachedFrom = areas.ofShelf(map, scenario, p);
+            workAreas.insert(reachedFrom.begin(), reachedFrom.end());
+            cutOff = reachedFrom.empty();
             lostShelves += cutOff ? 1 : 0;
-        } else if (scenario.canEnter(map, p) && !scenario.isChargingSpot(map, p)) {
-            cutOff = !reached(p);
+        } else if (areas.at(p) != Areas::kNone) {
+            cutOff = !areas.canDeliver(areas.at(p));
             sealedFloor += cutOff ? 1 : 0;
         }
         result.cutOff[static_cast<std::size_t>(p.y * map.width() + p.x)] = cutOff;
     }
-    if (lostShelves > 0) {
-        // Strategies only see the oldest waiting orders (Config::ordersOffered). Once those are all
-        // for shelves like these, nobody gets work any more.
-        add(Check::Level::Warning, count(lostShelves, "shelf", "shelves") +
-                                       " robots can't reach. Orders for them pile up and can stop"
-                                       " the fleet");
+    if (lostShelves > 0 && lostShelves == shelves) {
+        add(Check::Level::Error, "Robots can't reach any shelf");
+    } else if (lostShelves > 0) {
+        add(Check::Level::Warning,
+            count(lostShelves, "shelf", "shelves") + " out of reach: no orders");
+    }
+    if (workAreas.size() > 1) {
+        add(Check::Level::Warning, std::to_string(workAreas.size()) +
+                                       " separate areas. One without robots gets no orders");
     }
     if (sealedFloor > 0) {
         add(Check::Level::Warning, count(sealedFloor, "floor cell", "floor cells") + " sealed off");
     }
-    if (lostShelves == 0 && sealedFloor == 0) {
+    if (lostShelves == 0 && sealedFloor == 0 && workAreas.size() <= 1) {
         add(Check::Level::Ok, "Robots can reach everything");
     }
     return result;

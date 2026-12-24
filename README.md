@@ -62,7 +62,8 @@ reasons, and the times a result turned out to be something else.
     right-of-way rules decide who steps aside. Just as good with room to spare, but crowded
     fleets can freeze ([GIFs of both](DEVLOG.md#4-planning-together-replaces-the-yield-rule)).
 - **Maps** are text files (`#` wall, `S` shelf, `.` floor, `P` packing station,
-  `C` charging station).
+  `C` charging station, `X` no access zone: machinery, stacked boxes, any place robots may never go).
+  Shelves that robots can't reach get no orders.
 - **Auction-based task allocation:** every free robot bids its cost for an order (the real route
   length plus a penalty for robots in the way), and the lowest bid wins. Nearest-robot is the baseline.
 - **Global auction:** the same bids, but for all waiting orders at once, matched for the lowest
@@ -114,14 +115,14 @@ The **Analytics** tab has charts of the run you are watching, and a page to comp
 *Run 10 seeds* play 20 simulated minutes of the current settings in the background, and *Export CSV* does
 30 seeds and saves them as the same CSV as batch mode (in `results/`, or as a download in the browser).
 
-The **Map editor** tab lets you draw your own warehouse: paint walls, shelves, packing stations and chargers with
+The **Map editor** tab lets you draw your own warehouse: paint walls, shelves, packing stations, chargers and no access zones with
 a brush, lines, boxes or fill, with undo. It checks the map while you draw (can robots reach every shelf?), and
 *Run this map* starts a run on it. Maps are plain text files: *Save* puts them in `maps/saved/`, or downloads them in the browser.
 
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 
-Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). On the Map editor tab <kbd>1</kbd> to <kbd>5</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room.
+Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). On the Map editor tab <kbd>1</kbd> to <kbd>6</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 

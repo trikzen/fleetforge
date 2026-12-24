@@ -34,11 +34,12 @@ struct Paint {
     Cell cell;
     const char* name;
 };
-constexpr std::array<Paint, 5> kPaints = {{{Cell::Floor, "Floor"},
+constexpr std::array<Paint, 6> kPaints = {{{Cell::Floor, "Floor"},
                                            {Cell::Wall, "Wall"},
                                            {Cell::Shelf, "Shelf"},
                                            {Cell::DropOff, "Packing"},
-                                           {Cell::Charger, "Charger"}}};
+                                           {Cell::Charger, "Charger"},
+                                           {Cell::NoAccess, "No access"}}};
 const std::vector<std::string> kToolNames = {"Brush", "Line", "Box", "Fill"};  // as in enum Tool
 
 void drawMiddle(const std::string& text, float x, float middle, TextStyle style, Color colour) {
@@ -124,7 +125,7 @@ std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const The
     return run;
 }
 
-// 1 to 5 pick what to paint, Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z do it again.
+// 1 to 6 pick what to paint, Ctrl+Z undoes, Ctrl+Y and Ctrl+Shift+Z do it again.
 void MapEditor::handleKeys() {
     const auto pressed = [](int key) { return IsKeyPressed(key) || IsKeyPressedRepeat(key); };
     // Super is the Command key on a Mac.

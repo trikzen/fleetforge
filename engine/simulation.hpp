@@ -6,6 +6,7 @@
 #include <random>
 #include <vector>
 
+#include "engine/areas.hpp"
 #include "engine/agent.hpp"
 #include "engine/config.hpp"
 #include "engine/event_log.hpp"
@@ -24,8 +25,8 @@ namespace ff {
 class Simulation {
 public:
     // The simulation owns the scenario (std::unique_ptr: exactly one owner, deleted with it).
-    // Throws std::runtime_error if the map has no shelves, no drop-off cells,
-    // or too few cells for the robots to start on.
+    // Throws std::runtime_error if the map has no shelves, no drop-off cells, no shelf that
+    // robots can reach, or too few cells for the robots to start on.
     Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config& config);
 
     // How many robots fit on this map: the cells a robot may start on. The constructor throws
@@ -79,6 +80,7 @@ public:
     void setShelfSkew(double skew);
     double shelfSkew() const { return config_.shelfSkew; }
     // For drawing: 1 for the most popular shelf, 2 for the next one... (always set, on or off).
+    // 0 for a shelf that gets no orders, because no robot can reach it.
     int popularityRank(GridPos shelf) const;
 
     // Variable travel times: each step has a `percent` chance of holding the robot up for a
@@ -118,6 +120,8 @@ public:
 private:
     void spawnOrders();
     GridPos randomShelf();
+    void updateShelvesInUse();
+    bool canDeliver(const Agent& agent) const;
     void rankShelves();
     void updateShelfWeights();
     GridPos popularShelf(std::uint32_t draw) const;
@@ -189,7 +193,10 @@ private:
     Config config_;  // kept so a strategy switched in mid-run gets the same settings
     EventLog log_;
     double ordersPerTick_;
-    std::vector<GridPos> shelves_;
+    Areas areas_;
+    std::vector<GridPos> shelves_;  // the ones robots can reach; the others get no orders
+    std::vector<std::vector<int>> shelfAreas_;  // index = cell; empty = not one of shelves_
+    std::vector<GridPos> shelvesInUse_;  // the part of shelves_ that gets orders now
     std::vector<GridPos> shelvesByPopularity_;  // most popular first
     std::vector<double> shelfWeightsUpTo_;  // running total of the weights, in that order
     std::vector<GridPos> chargers_;

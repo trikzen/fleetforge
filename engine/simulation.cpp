@@ -28,15 +28,23 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
       strategy_(makeStrategy(config.strategy, config)),
       config_(config),
       ordersPerTick_(config.ordersPerMinute / 60.0 / config.ticksPerSecond),
+      areas_(map_, *scenario_),
       planner_(config.planWindowTicks, config.planAttempts),
       rng_(config.seed),
       orderRng_(orderGenerator(config.seed)) {
+    bool hasShelf = false;
     bool hasDropOff = false;
+    shelfAreas_.resize(static_cast<std::size_t>(map_.width() * map_.height()));
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
             const GridPos cell{x, y};
             if (map_.at(x, y) == Cell::Shelf) {
-                shelves_.push_back(cell);
+                hasShelf = true;
+                std::vector<int> areas = areas_.ofShelf(map_, *scenario_, cell);
+                if (!areas.empty()) {
+                    shelves_.push_back(cell);
+                    shelfAreas_[static_cast<std::size_t>(y * map_.width() + x)] = std::move(areas);
+                }
             }
             if (scenario_->isDropOffSpot(map_, cell)) {
                 hasDropOff = true;
@@ -46,9 +54,13 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
             }
         }
     }
-    if (shelves_.empty() || !hasDropOff) {
+    if (!hasShelf || !hasDropOff) {
         throw std::runtime_error("the map needs at least one shelf (S) and one packing station (P)");
     }
+    if (shelves_.empty()) {
+        throw std::runtime_error("robots can't reach any shelf (S) from a packing station (P)");
+    }
+    shelvesInUse_ = shelves_;
     rankShelves();
     startForecast();
     std::vector<GridPos> freeCells = startCells();
@@ -59,6 +71,7 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
     for (int i = 0; i < config.robotCount; ++i) {
         addRobot(freeCells);
     }
+    updateShelvesInUse();
     forgetDistances();
 }
 
@@ -111,6 +124,9 @@ void Simulation::addRobot(std::vector<GridPos>& freeCells) {
 
 void Simulation::step() {
     ++tick_;
+    if (areas_.count() > 1) {
+        updateShelvesInUse();  // a robot can change areas through a charging station between them
+    }
     spawnOrders();
     updateForecast();
     sendToChargers();
@@ -139,7 +155,42 @@ void Simulation::spawnOrders() {
     }
 }
 
-// Any shelf, even one that already has an open order: looking at which shelves are busy would
+// On a map in several separate areas, only the shelves in areas with a robot get orders. Otherwise
+// orders nobody can fetch would pile up. With no robot in any useful area nothing gets delivered
+// whatever we do; then all shelves count, so there is always one to pick.
+void Simulation::updateShelvesInUse() {
+    std::vector<bool> hasRobot(static_cast<std::size_t>(areas_.count()), false);
+    for (const Agent& agent : agents_) {
+        for (const int area : areas_.ofRobot(*scenario_, agent.current)) {
+            hasRobot[static_cast<std::size_t>(area)] = true;
+        }
+    }
+    std::vector<GridPos> inUse;
+    for (const GridPos shelf : shelves_) {
+        const auto& areas = shelfAreas_[static_cast<std::size_t>(shelf.y * map_.width() + shelf.x)];
+        if (std::any_of(areas.begin(), areas.end(),
+                        [&](int area) { return hasRobot[static_cast<std::size_t>(area)]; })) {
+            inUse.push_back(shelf);
+        }
+    }
+    if (inUse.empty()) {
+        inUse = shelves_;
+    }
+    if (inUse != shelvesInUse_) {
+        shelvesInUse_ = std::move(inUse);
+        updateShelfWeights();
+    }
+}
+
+// A robot shut in without a packing station could pick up from a shelf in the wall round it, but
+// never deliver, so it gets no orders.
+bool Simulation::canDeliver(const Agent& agent) const {
+    const std::vector<int> areas = areas_.ofRobot(*scenario_, agent.current);
+    return std::any_of(areas.begin(), areas.end(),
+                       [&](int area) { return areas_.canDeliver(area); });
+}
+
+// Any shelf in use, even one that already has an open order: looking at which shelves are busy would
 // make the orders depend on how fast the fleet works, and then two strategies on the same seed
 // would get different orders. Only the order generator is used, never the fleet's, for the
 // same reason. Exactly one number per order, with popular shelves on or off.
@@ -148,7 +199,7 @@ GridPos Simulation::randomShelf() {
     if (config_.popularShelves) {
         return popularShelf(draw);
     }
-    return shelves_[static_cast<std::size_t>(draw % shelves_.size())];
+    return shelvesInUse_[static_cast<std::size_t>(draw % shelvesInUse_.size())];
 }
 
 void Simulation::createOrder(GridPos shelf) {
@@ -189,6 +240,7 @@ void Simulation::setRobotCount(int count) {
             record(EventType::RobotAdded, &agents_.back(), -1, agents_.back().current);
         }
     }
+    updateShelvesInUse();
     forgetDistances();  // a removed robot may have been a broken one, in the way
 }
 
@@ -249,18 +301,30 @@ void Simulation::releaseOrder(Agent& agent) {
 // Only the oldest `ordersOffered`: when more orders come in than the fleet can handle, they
 // pile up (none are dropped, see spawnOrders), and the global auction's work grows with every
 // order it is shown. With a cap, a tick stays quick however long the queue gets.
+// The cap is per area (see Areas): a long queue in one can't hide the orders in another.
 void Simulation::assignOrders() {
     const auto cap = static_cast<std::size_t>(std::max(1, config_.ordersOffered));
     while (true) {
         std::vector<const Order*> waiting;  // oldest first, like orders_
+        std::vector<std::size_t> offered(static_cast<std::size_t>(areas_.count()), 0);
         for (const Order& order : orders_) {
-            if (order.status == OrderStatus::Waiting && waiting.size() < cap) {
+            if (order.status != OrderStatus::Waiting) {
+                continue;
+            }
+            const auto& areas =
+                shelfAreas_[static_cast<std::size_t>(order.shelf.y * map_.width() + order.shelf.x)];
+            if (std::any_of(areas.begin(), areas.end(), [&](int area) {
+                    return offered[static_cast<std::size_t>(area)] < cap;
+                })) {
                 waiting.push_back(&order);
+                for (const int area : areas) {
+                    ++offered[static_cast<std::size_t>(area)];
+                }
             }
         }
         std::vector<const Agent*> freeRobots;
         for (const Agent& agent : agents_) {
-            if (agent.state == AgentState::Idle && !batteryLow(agent)) {
+            if (agent.state == AgentState::Idle && !batteryLow(agent) && canDeliver(agent)) {
                 freeRobots.push_back(&agent);
             }
         }

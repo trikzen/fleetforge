@@ -837,3 +837,88 @@ Read R at the start of the frame with the other keys, and still do the reset at 
 |---|---|---|
 | R in the browser (Edge) | nothing | fresh run on the Big warehouse |
 | Reset button | works | works |
+
+---
+
+## 15. A few shelves out of reach stop the whole fleet
+
+**Seen in:** v1.5, on maps drawn in the map editor. **Fixed.**
+
+| Before | After |
+|---|---|
+| ![All robots parked while 173 orders wait](docs/devlog/unreachable-shelves-before.gif) | ![The same map and seed, robots working](docs/devlog/unreachable-shelves-after.gif) |
+
+*30×20 map, 10 robots, seed 42, 50 orders/min, auction, from minute 5. The two blocks are 4 shelves deep, so
+robots can't get to the 16 shelves in the middle.*
+
+### Why
+
+Every shelf got orders, also the ones no robot can get to. Nobody ever takes those orders, so they stay in the
+queue. The strategies only look at the oldest 60 waiting orders, to keep a tick quick. After a few minutes all
+60 were for shelves out of reach. New orders for good shelves came in behind them, and no robot ever saw them.
+That is why a few bad shelves stopped every robot, and not only their own orders.
+
+The runs were very slow too: every tick, all robots worked out bids for 60 orders they couldn't take.
+
+### What I tried
+
+- Only a warning in the editor. That was the first version. The fleet still stops, and a map from a file or in
+  batch mode gets no warning at all.
+- Not letting such a map run. Too strict: the rest of the map works fine, and you may want to try a map that is
+  only half drawn.
+- Leaving those orders out of the 60. The fleet would keep going, but the queue would still grow for ever, and
+  every number about waiting would be wrong.
+- What I did: no orders for shelves robots can't reach. The other shelves get those orders instead, so the order
+  rate stays the same. The editor still warns, and only blocks Run if no shelf at all can be reached.
+
+It is a safety net. A real warehouse wouldn't normally have a shelf that nobody can get to, so it is nearly always a
+mistake made while drawing the map. A mistake like that shouldn't stop all the robots.
+
+### How it works
+
+When a run starts, the engine splits the map into areas that robots can drive between. A shelf can get orders if a
+robot can pick up from it in an area with a packing station. The editor's warning uses the same code
+(`engine/areas.cpp`), so the two always agree.
+
+- **There is no "unreachable shelf" cell type.** Whether robots can reach a shelf depends on the walls and zones
+  around it. A mark saved on the shelf would be wrong as soon as you move a wall, so it is worked out from the map.
+- **Robots that break down don't change it.** Only the map counts. A broken robot can be in the way for a while, but
+  it can be repaired; the shelf behind it is not out of reach for good.
+- **Maps split into separate rooms** needed more. Only rooms with a robot in them get orders, and that is checked
+  again during the run, because robots can be added or removed. A long queue in one room could also fill the 60 and
+  stop the other room, so the limit is now per area. And a robot in a room without packing could pick up from a
+  shelf in the wall and then hold the order for ever, so it gets none.
+
+### Is an unreachable shelf the same as a no access zone?
+
+For the simulation, yes. Robots can't enter either one, and neither gets orders. I replaced every unreachable shelf
+with a no access zone on two maps (16 of 51 shelves, and 7 of 23) and ran both versions on the same seeds, with all
+strategies, both ways to plan routes, and popular shelves on and off: the event logs were exactly the same in all
+480 pairs of runs. An unreachable shelf doesn't take a place in the popularity ranking either.
+
+The difference is what you see: it is drawn as a shelf, and the editor counts it as one and marks it as a problem.
+So to block a place on purpose, use a no access zone.
+
+### Left out for now
+
+- No number for how many shelves are skipped. The editor's check already says it.
+- Skipped shelves look like any other shelf on the Simulation tab. A special look comes later.
+
+### Before and after
+
+Deliveries in each of the first 10 minutes, nearest-robot strategy:
+
+| Seed | Before | After |
+|---|---|---|
+| 42 | 27, 27, 31, 0, 0, 0, 0, 0, 0, 0 | 45, 50, 49, 51, 51, 50, 47, 52, 50, 50 |
+| 43 | 35, 32, 30, 21, 0, 0, 0, 0, 0, 0 | 45, 50, 49, 52, 49, 50, 48, 50, 52, 50 |
+| 44 | 26, 32, 36, 23, 0, 0, 0, 0, 0, 0 | 46, 49, 50, 49, 51, 49, 50, 50, 51, 50 |
+
+| Seed 42, after 10 minutes | Before | After |
+|---|---|---|
+| Delivered | 85 | 495 |
+| Orders waiting | 415 | 0 |
+| Time to compute | 48 s | 0.2 s |
+
+On maps where robots can reach every shelf nothing changed: 432 runs on the three built-in maps have exactly the
+same event log as before.

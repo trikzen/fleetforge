@@ -35,6 +35,7 @@ TEST_F(MapFiles, SavingAndLoadingGivesTheSameMap) {
     map.set(2, 2, Cell::Shelf);
     map.set(3, 5, Cell::DropOff);
     map.set(0, 3, Cell::Charger);
+    map.set(5, 4, Cell::NoAccess);
     const std::string path = folder_ + "/new/folder/my_map.txt";
     EXPECT_EQ(saveMap(path, map), "");
     EXPECT_EQ(loadTextMap(path), map);
@@ -56,7 +57,7 @@ TEST_F(MapFiles, SavingWhereItCannotSaysSo) {
 
 TEST_F(MapFiles, BadFilesGiveAMessageWithRowAndColumn) {
     const auto errorOf = [&](const std::string& text) { return openMap(write("m.txt", text)).error; };
-    EXPECT_EQ(errorOf("######\n#..X.#\n"), "Row 2, column 4: unknown character 'X'");
+    EXPECT_EQ(errorOf("######\n#..Q.#\n"), "Row 2, column 4: unknown character 'Q'");
     EXPECT_EQ(errorOf("######\n#...#\n"), "Row 2 has 5 cells, but row 1 has 6");
     EXPECT_NE(errorOf(""), "");
     EXPECT_NE(errorOf("\n\n"), "");

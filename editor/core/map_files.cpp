@@ -26,6 +26,7 @@ char charFor(Cell cell) {
         case Cell::Floor:   return '.';
         case Cell::DropOff: return 'P';
         case Cell::Charger: return 'C';
+        case Cell::NoAccess: return 'X';
     }
     return '.';  // can't happen; keeps the compiler happy
 }

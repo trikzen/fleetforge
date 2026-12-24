@@ -21,7 +21,7 @@ bool says(const MapChecks& checks, Check::Level level, const std::string& text) 
                        [&](const Check& c) { return c.level == level && c.text == text; });
 }
 
-const std::string kPileUp = " robots can't reach. Orders for them pile up and can stop the fleet";
+const std::string kOneLost = "1 shelf out of reach: no orders";
 
 int cutOffCells(const MapChecks& checks) {
     return static_cast<int>(std::count(checks.cutOff.begin(), checks.cutOff.end(), true));
@@ -78,7 +78,7 @@ TEST(MapChecks, SealedOffShelvesAndFloorAreWarningsAndMarked) {
                              "########"});
     const MapChecks checks = check(map, 2);
     EXPECT_TRUE(checks.canRun());
-    EXPECT_TRUE(says(checks, Check::Level::Warning, "1 shelf" + kPileUp));
+    EXPECT_TRUE(says(checks, Check::Level::Warning, kOneLost));
     EXPECT_TRUE(says(checks, Check::Level::Warning, "3 floor cells sealed off"));
     EXPECT_EQ(cutOffCells(checks), 4);
     EXPECT_TRUE(checks.cutOff[1 * 8 + 6]);
@@ -88,16 +88,52 @@ TEST(MapChecks, SealedOffShelvesAndFloorAreWarningsAndMarked) {
 TEST(MapChecks, AShelfInTheMiddleOfABlockCannotBeReached) {
     const MapChecks checks = check(makeMap({"#######", "#.....#", "#.SSS.#", "#.SSS.#", "#.SSS.#",
                                             "#..P..#", "#######"}));
-    EXPECT_TRUE(says(checks, Check::Level::Warning, "1 shelf" + kPileUp));
+    EXPECT_TRUE(says(checks, Check::Level::Warning, kOneLost));
     EXPECT_TRUE(checks.cutOff[3 * 7 + 3]);
 }
 
 // Robots drive into a charging station to charge, and never through one.
 TEST(MapChecks, AChargerIsNotAWayThrough) {
-    const MapChecks checks = check(makeMap({"#######", "#P..C.#", "#...#S#", "#######"}));
-    EXPECT_TRUE(says(checks, Check::Level::Warning, "1 shelf" + kPileUp));
+    const MapChecks checks = check(makeMap({"#######", "#P..C.#", "#S..#S#", "#######"}));
+    EXPECT_TRUE(says(checks, Check::Level::Warning, kOneLost));
     EXPECT_TRUE(says(checks, Check::Level::Warning, "1 floor cell sealed off"));
     EXPECT_FALSE(checks.cutOff[1 * 7 + 4]);  // the charger itself is fine
+}
+
+TEST(MapChecks, ANoAccessZoneIsNotSealedOffFloor) {
+    Map map = test::smallShop();
+    const int room = Simulation::roomForRobots(map, WarehouseScenario());
+    map.set(1, 1, Cell::NoAccess);
+    map.set(4, 3, Cell::NoAccess);
+    const MapChecks checks = check(map, room - 2);
+    EXPECT_TRUE(says(checks, Check::Level::Ok, "Robots can reach everything"));
+    EXPECT_EQ(cutOffCells(checks), 0);
+    EXPECT_FALSE(check(map, room - 1).canRun());  // two places fewer to start on
+}
+
+TEST(MapChecks, WhatANoAccessZoneCutsOffIsMarked) {
+    const Map map = makeMap({"########", "#S.X..S#", "#..X...#", "#PPX...#", "########"});
+    const MapChecks checks = check(map, 2);
+    EXPECT_TRUE(checks.canRun());
+    EXPECT_TRUE(says(checks, Check::Level::Warning, kOneLost));
+    EXPECT_TRUE(says(checks, Check::Level::Warning, "8 floor cells sealed off"));
+    EXPECT_FALSE(checks.cutOff[1 * 8 + 3]);  // the zone itself is fine
+}
+
+TEST(MapChecks, NoShelfInReachBlocksRun) {
+    const Map map = makeMap({"######", "#S.X.#", "#..XP#", "######"});
+    EXPECT_FALSE(check(map).canRun());
+    EXPECT_TRUE(says(check(map), Check::Level::Error, "Robots can't reach any shelf"));
+    expectSameAsSimulation(map, 1);
+}
+
+TEST(MapChecks, SeparateAreasThatBothWorkAreAWarning) {
+    const Map map = makeMap({"#######", "#S.X.S#", "#P.X.P#", "#######"});
+    const MapChecks checks = check(map, 2);
+    EXPECT_TRUE(checks.canRun());
+    EXPECT_TRUE(says(checks, Check::Level::Warning,
+                     "2 separate areas. One without robots gets no orders"));
+    EXPECT_EQ(cutOffCells(checks), 0);
 }
 
 // Amber means "it runs", so it must: also for robots that start in the sealed room.
