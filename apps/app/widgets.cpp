@@ -118,6 +118,12 @@ double Widgets::slider(int id, Rectangle box, double value, double min, double m
 
 bool Widgets::numberBox(int id, Rectangle box, const std::string& label, std::string& text,
                         int maxDigits) {
+    // A lambda without captures turns into a plain function pointer, as in C.
+    return textBox(id, box, label, text, maxDigits, [](char c) { return c >= '0' && c <= '9'; });
+}
+
+bool Widgets::textBox(int id, Rectangle box, const std::string& label, std::string& text,
+                      int maxLength, bool (*allowed)(char c)) {
     bool done = false;
     if (typing_ != id) {
         if (clicked(box)) {
@@ -125,17 +131,17 @@ bool Widgets::numberBox(int id, Rectangle box, const std::string& label, std::st
             replaceText_ = true;
         }
     } else {
-        // GetCharPressed hands out the characters typed this frame one by one, then 0. Letters
-        // and spaces are skipped, so the box only ever holds a number.
+        // GetCharPressed hands out the characters typed this frame one by one, then 0. What
+        // isn't allowed is skipped, so a number box only ever holds a number.
         for (int c = GetCharPressed(); c != 0; c = GetCharPressed()) {
-            if (c < '0' || c > '9') {
+            if (c > 126 || !allowed(static_cast<char>(c))) {  // the font has no letters past 126
                 continue;
             }
             if (replaceText_) {
                 text.clear();
                 replaceText_ = false;
             }
-            if (static_cast<int>(text.size()) < maxDigits) {
+            if (static_cast<int>(text.size()) < maxLength) {
                 text += static_cast<char>(c);
             }
         }
@@ -166,7 +172,7 @@ bool Widgets::numberBox(int id, Rectangle box, const std::string& label, std::st
     const float textX = x + labelSize.x + 10;
     const Vector2 size = measureText(text, TextStyle::Strong);
     if (active && replaceText_ && !text.empty()) {
-        // Marked, like selected text: the next digit replaces all of it.
+        // Marked, like selected text: the next key replaces all of it.
         DrawRectangleRec({textX - 2, middle - size.y / 2 - 1, size.x + 4, size.y + 2},
                          Fade(theme_->accent, 0.35f));
     }

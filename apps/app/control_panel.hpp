@@ -12,13 +12,13 @@
 
 namespace ff {
 
-// The two pages of the app, in the order of the tabs in the top bar.
-enum class Tab { Simulation, Analytics };
+// The pages of the app, in the order of the tabs in the top bar.
+enum class Tab { Simulation, Analytics, MapEditor };
 
 // Everything the user can set. The keyboard and the panel both edit a copy of this; the app
 // then compares it with the old one and applies what changed.
 struct Settings {
-    Tab tab = Tab::Simulation;  // which page is on screen; the simulation runs on both
+    Tab tab = Tab::Simulation;  // which page is on screen; the simulation runs on all of them
     bool paused = false;
     int speed = 1;       // 1x, 5x, 20x... or Config::kMaxSpeed
     int robotCount = 0;
@@ -59,6 +59,9 @@ public:
     PanelClicks draw(Rectangle topBar, Rectangle cards, const Theme& theme, Settings& settings,
                      const Counters& counters, const StressTest& stress);
 
+    // The part of the top bar that was left empty: on the Map editor tab there is no run to
+    // control, so that page puts its own buttons there.
+    Rectangle freeBar() const { return freeBar_; }
     // True while the map list is open; clicks belong to the list then.
     bool isMapListOpen() const { return mapListOpen_; }
     // True while a number is being typed in the seed box; the keys are not shortcuts then.
@@ -69,14 +72,16 @@ private:
                     PanelClicks& clicks);
     // Both end at `right`, before the full-screen button.
     void drawCounters(Rectangle area, float right, const Counters& counters);  // Simulation tab
-    void drawRunSetup(Rectangle area, float right, const Settings& settings);  // Analytics tab
-    void drawMapList(Settings& settings);
+    void drawRunSetup(Rectangle area, float leftEnd, float right,
+                      const Settings& settings);  // Analytics tab
+    void drawMapList(Settings& settings, float bottom);  // the list stays above `bottom`
     void drawSeedRow(Settings& settings);
 
     const Config& config_;
     Widgets widgets_;
     bool mapListOpen_ = false;
-    Rectangle mapBox_{};  // where the map picker was drawn, for the list that opens under it
+    Rectangle freeBar_{};
+    Rectangle mapBox_{};  // where the map picker was drawn, for the list that opens at it
     Rectangle seedRow_{};  // where the seed box and its Random button go
     std::string seedText_;  // what is in the seed box while you type
 };

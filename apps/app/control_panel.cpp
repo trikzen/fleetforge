@@ -27,9 +27,11 @@ constexpr float kLabelGap = 8;     // between a label and its control
 constexpr float kIndent = 12;      // sub-settings, under the switch they belong to
 constexpr float kSpeedSlider = 100;    // at the smallest layout; in a wider window it is longer
 constexpr float kMaxSpeedSlider = 220;
+constexpr float kRoomForWords = 160;   // Pause and Reset get their words in a window this much wider
+constexpr float kIconButton = 44;
 
 // In the order of the Tab enum.
-const std::vector<std::string> kTabNames = {"Simulation", "Analytics"};
+const std::vector<std::string> kTabNames = {"Simulation", "Analytics", "Map editor"};
 
 // Ids that tell the sliders apart while one is dragged.
 enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kOften, kRepair, kSlowSteps };
@@ -374,7 +376,7 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
     });
 
     drawSeedRow(settings);
-    drawMapList(settings);  // last, so when it is open it covers what is below it
+    drawMapList(settings, cards.y + cards.height);  // last, so when it is open it covers what is below it
     return clicks;
 }
 
@@ -397,7 +399,7 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     const Tab openTab = settings.tab;  // a click below changes settings.tab; see draw()
     for (std::size_t i = 0; i < kTabNames.size(); ++i) {
         const Tab tab = static_cast<Tab>(i);
-        const Rectangle box{x, area.y, measureText(kTabNames[i], TextStyle::Body).x + 32,
+        const Rectangle box{x, area.y, measureText(kTabNames[i], TextStyle::Body).x + 28,
                             area.height};
         if (widgets_.tab(box, kTabNames[i], tab == openTab)) {
             settings.tab = tab;
@@ -406,17 +408,30 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     }
     x += 16 + spread;
 
-    const Rectangle pause{x, top, 100, kButtonHeight};
-    if (widgets_.button(pause, settings.paused ? "   Play" : "   Pause")) {
+    const Rectangle fullScreen{area.x + area.width - kTopBarPad - kButtonHeight, top, kButtonHeight,
+                               kButtonHeight};
+    clicks.fullScreen = widgets_.button(fullScreen, "");
+    fullScreenIcon({fullScreen.x + kButtonHeight / 2, middle}, t.text);
+    const float right = fullScreen.x - 14;
+    freeBar_ = {x, area.y, right - x, area.height};
+    if (openTab == Tab::MapEditor) {
+        return;
+    }
+
+    // Without room for the words, only the icons: three tabs and the counters fill a narrow bar.
+    const bool words = extra >= kRoomForWords;
+    const Rectangle pause{x, top, words ? 100 : kIconButton, kButtonHeight};
+    if (widgets_.button(pause, !words ? "" : settings.paused ? "   Play" : "   Pause")) {
         settings.paused = !settings.paused;
     }
-    (settings.paused ? playIcon : pauseIcon)({pause.x + 24, middle}, t.text);
+    (settings.paused ? playIcon : pauseIcon)({pause.x + (words ? 24 : kIconButton / 2), middle},
+                                             t.text);
     x += pause.width + 8;
 
     // Next to pause: start the run again from tick 0 with the default settings (R).
-    const Rectangle reset{x, top, 92, kButtonHeight};
-    clicks.reset = widgets_.button(reset, "   Reset");
-    resetIcon({reset.x + 20, middle}, t.text);
+    const Rectangle reset{x, top, words ? 92 : kIconButton, kButtonHeight};
+    clicks.reset = widgets_.button(reset, words ? "   Reset" : "");
+    resetIcon({reset.x + (words ? 20 : kIconButton / 2), middle}, t.text);
     x += reset.width + 20 + spread;
 
     // The slider covers 1x to maxSliderSpeed; the Max button next to it is the special speed.
@@ -436,17 +451,12 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     if (widgets_.button({x, top, 56, kButtonHeight}, "Max", atMax)) {
         settings.speed = atMax ? config_.maxSliderSpeed : Config::kMaxSpeed;
     }
+    x += 56 + 14;
 
-    // At the right end, from the edge inwards.
-    const Rectangle fullScreen{area.x + area.width - kTopBarPad - kButtonHeight, top, kButtonHeight,
-                               kButtonHeight};
-    clicks.fullScreen = widgets_.button(fullScreen, "");
-    fullScreenIcon({fullScreen.x + kButtonHeight / 2, middle}, t.text);
-    const float right = fullScreen.x - 14;
     if (openTab == Tab::Simulation) {
         drawCounters(area, right, counters);
     } else {
-        drawRunSetup(area, right, settings);
+        drawRunSetup(area, x, right, settings);
     }
 }
 
@@ -483,12 +493,13 @@ void ControlPanel::drawCounters(Rectangle area, float right, const Counters& cou
     }
 }
 
-// What is running, ending at `right`: map, robots, strategy, pathfinding and seed, with
-// dots between them. The cards that show this are on the other tab.
-void ControlPanel::drawRunSetup(Rectangle area, float right, const Settings& settings) {
+// What is running, between `leftEnd` and `right` and ending there: map, robots, strategy,
+// pathfinding and seed, with dots between them. The cards that show this are on the other tab.
+void ControlPanel::drawRunSetup(Rectangle area, float leftEnd, float right,
+                                const Settings& settings) {
     const Theme& t = widgets_.theme();
     const float middle = area.y + area.height / 2;
-    const std::string parts[] = {
+    std::string parts[] = {
         config_.maps[static_cast<std::size_t>(settings.mapIndex)].name,
         std::to_string(settings.robotCount) + (settings.robotCount == 1 ? " robot" : " robots"),
         kStrategyNames[static_cast<std::size_t>(settings.strategy)],
@@ -496,6 +507,12 @@ void ControlPanel::drawRunSetup(Rectangle area, float right, const Settings& set
         "seed " + std::to_string(settings.seed),
     };
     constexpr float kDotGap = 20;  // from one part to the next, with the dot halfway
+    // The map's name comes first and can be long, so that one is cut off if they don't all fit.
+    float room = right - leftEnd;
+    for (std::size_t i = 1; i < std::size(parts); ++i) {
+        room -= measureText(parts[i], TextStyle::Small).x + kDotGap;
+    }
+    parts[0] = shortenText(parts[0], TextStyle::Small, room);
     // From right to left, because the right end is what is fixed. std::rbegin and std::rend
     // walk an array backwards.
     for (auto part = std::rbegin(parts); part != std::rend(parts); ++part) {
@@ -509,7 +526,6 @@ void ControlPanel::drawRunSetup(Rectangle area, float right, const Settings& set
     }
 }
 
-// The map picker: a box with the map's name, and when it is open, the list of maps under it.
 // The seed box and the Random button next to it. Both only change settings.seed; the app then
 // starts a fresh run on it, as it does for a new map.
 void ControlPanel::drawSeedRow(Settings& settings) {
@@ -537,7 +553,8 @@ void ControlPanel::drawSeedRow(Settings& settings) {
     }
 }
 
-void ControlPanel::drawMapList(Settings& settings) {
+// The map picker: a box with the map's name, and when it is open, the list of maps under or over it.
+void ControlPanel::drawMapList(Settings& settings, float bottom) {
     const Theme& t = widgets_.theme();
     const Vector2 mouse = mousePosition();
     const bool clickedNow = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
@@ -557,8 +574,11 @@ void ControlPanel::drawMapList(Settings& settings) {
         return;
     }
     const float rowHeight = kButtonHeight;
-    const Rectangle list{mapBox_.x, mapBox_.y + mapBox_.height + 4, mapBox_.width,
-                         rowHeight * static_cast<float>(config_.maps.size())};
+    const float height = rowHeight * static_cast<float>(config_.maps.size());
+    const float below = mapBox_.y + mapBox_.height + 4;
+    // With maps added while the app runs it can get too long to go down from here: then it goes up.
+    const Rectangle list{mapBox_.x, below + height <= bottom ? below : mapBox_.y - 4 - height,
+                         mapBox_.width, height};
     DrawRectangleRounded(list, 0.1f, 6, t.card);
     DrawRectangleRoundedLinesEx(list, 0.1f, 6, 1, t.line);
     for (std::size_t i = 0; i < config_.maps.size(); ++i) {

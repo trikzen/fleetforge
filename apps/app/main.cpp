@@ -10,8 +10,10 @@
 
 #include "apps/app/analytics_tab.hpp"
 #include "apps/app/control_panel.hpp"
+#include "apps/app/map_list.hpp"
 #include "apps/app/save_csv.hpp"
 #include "apps/app/saved_runs.hpp"
+#include "editor/ui/map_editor.hpp"
 #include "engine/config.hpp"
 #include "engine/run_summary.hpp"
 #include "engine/run_timeline.hpp"
@@ -98,16 +100,18 @@ struct App {
           timeline(configFor(config, settings)),
           renderer(ff::makeRenderer(settings.theme)),
           panel(config),
+          editor("My warehouse", sim.map(), "maps"),
           saved(config.maxSavedRuns) {}
 
     ff::Config config;
-    std::vector<ff::Map> maps;  // same order as config.maps
+    std::vector<ff::Map> maps;  // same order as config.maps; addMap() adds to both
     ff::Settings settings;
     ff::Simulation sim;
     ff::RunTimeline timeline;  // the numbers behind the charts, for the run in sim
     std::unique_ptr<ff::Renderer> renderer;
     ff::ControlPanel panel;
     ff::AnalyticsTab analytics;
+    ff::editor::MapEditor editor;
     ff::SavedRuns saved;                      // the run cards; gone when the app closes
     std::optional<ff::HeadlessSeeds> headless;  // the run of a Run button or Export CSV, if any
     bool exporting = false;                   // it is for Export CSV
@@ -118,8 +122,17 @@ struct App {
 
 // Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
 // K random breakdowns, H popular shelves, V variable travel times, F forecasting, T goes to the
-// next theme. R (reset) is a click, not a setting: see UpdateDrawFrame.
+// next theme. R (reset) is a click, not a setting: see UpdateDrawFrame. On the Map editor tab only
+// the theme key works: 1 to 5 pick a paint there, and nobody sees what the others do to the run.
 void handleKeys(const ff::Config& config, ff::Settings& settings) {
+    if (IsKeyPressed(KEY_T)) {
+        const int next = (static_cast<int>(settings.theme) + 1) %
+                         static_cast<int>(ff::kAllThemes.size());
+        settings.theme = static_cast<ff::ThemeKind>(next);
+    }
+    if (settings.tab == ff::Tab::MapEditor) {
+        return;
+    }
     if (IsKeyPressed(KEY_SPACE)) {
         settings.paused = !settings.paused;
     }
@@ -147,11 +160,6 @@ void handleKeys(const ff::Config& config, ff::Settings& settings) {
     }
     if (IsKeyPressed(KEY_F)) {
         settings.forecasting = !settings.forecasting;
-    }
-    if (IsKeyPressed(KEY_T)) {
-        const int next = (static_cast<int>(settings.theme) + 1) %
-                         static_cast<int>(ff::kAllThemes.size());
-        settings.theme = static_cast<ff::ThemeKind>(next);
     }
     for (int i = 0; i < static_cast<int>(config.speeds.size()); ++i) {
         if (IsKeyPressed(KEY_ONE + i)) {
@@ -199,21 +207,37 @@ void handleMapClick(App& app, Rectangle mapArea) {
     }
 }
 
+// Starts a fresh run with these settings, on another map or seed.
+void startRun(App& app, ff::Settings wanted) {
+    // A stress test can leave more robots than a smaller map has room for, and the new
+    // simulation would throw (and close the app). So keep only as many as fit; the slider
+    // follows. Live, setRobotCount() already stops when the map is full.
+    const ff::WarehouseScenario rules;
+    const int room = ff::Simulation::roomForRobots(
+        app.maps[static_cast<std::size_t>(wanted.mapIndex)], rules);
+    wanted.robotCount = std::min(wanted.robotCount, room);
+    app.sim = makeSimulation(app.config, wanted, app.maps);
+    app.timeline = ff::RunTimeline(configFor(app.config, wanted));  // start counting from zero
+    app.unsimulatedSeconds = 0;
+    app.settings = wanted;
+}
+
+// Runs a map that has no file, with the current settings and seed, and shows it.
+void runMap(App& app, const std::string& name, const ff::Map& map) {
+    ff::Settings wanted = app.settings;
+    wanted.mapIndex = ff::addMap(app.config, app.maps, name, map);
+    wanted.tab = ff::Tab::Simulation;
+    wanted.paused = false;
+    startRun(app, wanted);
+}
+
 // Passes on what the user changed.
 void applySettings(App& app, ff::Settings wanted) {
     const ff::Settings old = app.settings;
     // A new map or a new seed can't be changed in a running simulation: start a new one.
     if (wanted.mapIndex != old.mapIndex || wanted.seed != old.seed) {
-        // A stress test can leave more robots than a smaller map has room for, and the new
-        // simulation would throw (and close the app). So keep only as many as fit; the slider
-        // follows. Live, setRobotCount() already stops when the map is full.
-        const ff::WarehouseScenario rules;
-        const int room = ff::Simulation::roomForRobots(
-            app.maps[static_cast<std::size_t>(wanted.mapIndex)], rules);
-        wanted.robotCount = std::min(wanted.robotCount, room);
-        app.sim = makeSimulation(app.config, wanted, app.maps);
-        app.timeline = ff::RunTimeline(configFor(app.config, wanted));  // a new run: start counting from zero
-        app.unsimulatedSeconds = 0;
+        startRun(app, wanted);
+        wanted.robotCount = app.settings.robotCount;  // fewer, if the map is small
     } else {
         if (wanted.robotCount != old.robotCount) {
             app.sim.stopStressTest();  // you took over the robot count
@@ -352,7 +376,7 @@ void runHeadlessTicks(App& app, double budgetSeconds) {
 // One frame: update once, draw once, return. In the browser, the browser calls this itself.
 void UpdateDrawFrame(App& app) {
     // The top bar across the whole window. Under it, on the Simulation tab, the map on the left
-    // and the cards on the right; on the Analytics tab one page over the full width.
+    // and the cards on the right; on the other tabs one page over the full width.
     // All of it in layout pixels; screen_scale turns those into the screen's real ones.
     // A bigger window has more of them: the map and the charts get the extra room.
     const Vector2 window = ff::updateScreenScale(app.config.windowWidth, app.config.windowHeight);
@@ -364,29 +388,32 @@ void UpdateDrawFrame(App& app) {
     const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
     const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
     const Rectangle page{0, bar, width, height - bar};
-    const bool onSimulation = app.settings.tab == ff::Tab::Simulation;
+    const ff::Tab tab = app.settings.tab;  // this frame's page; a click on a tab counts from the next
 
     // The stress test changes the robot count by itself; the slider follows.
     app.settings.robotCount = static_cast<int>(app.sim.agents().size());
     ff::Settings wanted = app.settings;
-    // While a seed is typed, 1 to 4 are digits and R is just a letter, not shortcuts.
-    const bool typing = app.panel.isTyping();
+    // While a seed or a name is typed, 1 to 4 are digits and R is just a letter, not shortcuts.
+    const bool typing = app.panel.isTyping() || app.editor.isTyping();
     if (!typing) {
         handleKeys(app.config, wanted);
     }
+    // Looked at here and used at the end of the frame. EndDrawing() ends raylib's view of this
+    // frame's keys, and in the browser a key pressed now is no longer "just pressed" after it.
+    const bool resetKey = !typing && tab != ff::Tab::MapEditor && IsKeyPressed(KEY_R);
 #if !defined(__EMSCRIPTEN__)  // in the browser, F11 and Escape are the browser's own keys
     if ((!typing && IsKeyPressed(KEY_F11)) || (IsKeyPressed(KEY_ESCAPE) && ff::isFullScreen())) {
         ff::toggleFullScreen();
     }
 #endif
-    if (onSimulation) {
-        handleMapClick(app, mapArea);  // on the other tab there are no robots to click
+    if (tab == ff::Tab::Simulation) {
+        handleMapClick(app, mapArea);  // on the other tabs there are no robots to click
     }
     // With a headless run going, the live one may use half of the time for ticks, and the headless
     // one all that is left. So together they don't slow the window down.
     const double budget = app.config.maxTickSecondsPerFrame;
     const double ticksStarted = GetTime();
-    const float alpha = runTicks(app, app.headless ? budget / 2 : budget);  // on both tabs: the run goes on while you look at charts
+    const float alpha = runTicks(app, app.headless ? budget / 2 : budget);  // on every tab: the run goes on while you look at charts
     app.timeline.update(app.sim.log(), app.sim.tick());
     runHeadlessTicks(app, budget - (GetTime() - ticksStarted));
 
@@ -395,9 +422,9 @@ void UpdateDrawFrame(App& app) {
     ClearBackground(theme.background);
     ff::beginScaledDrawing();
     ff::AnalyticsClicks analyticsClicks;
-    if (onSimulation) {
+    if (tab == ff::Tab::Simulation) {
         app.renderer->draw(app.sim, alpha, mapArea);
-    } else {
+    } else if (tab == ff::Tab::Analytics) {
         ff::HeadlessStatus headless;
         headless.running = app.headless.has_value();
         headless.progress = app.headless ? app.headless->progress() : 0;
@@ -415,6 +442,10 @@ void UpdateDrawFrame(App& app) {
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
                        app.sim.stressTest());
+    std::optional<ff::editor::MapToRun> painted;
+    if (tab == ff::Tab::MapEditor) {
+        painted = app.editor.draw(app.panel.freeBar(), page, theme, app.settings.robotCount);
+    }
     ff::endScaledDrawing();
     EndDrawing();
 
@@ -424,7 +455,11 @@ void UpdateDrawFrame(App& app) {
                                        app.timeline, app.sim.tick()));
     }
     applySettings(app, wanted);
-    if (clicks.reset || (!typing && IsKeyPressed(KEY_R))) {
+    if (painted) {
+        runMap(app, painted->name, painted->map);
+        return;
+    }
+    if (clicks.reset || resetKey) {
         resetRun(app);
         return;  // nothing else this frame belongs to the run that was just thrown away
     }

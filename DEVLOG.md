@@ -810,3 +810,30 @@ was wrong there, and that was the only scaling the clicks had been checked at.
 | Click Analytics at 125% | Pause | Analytics |
 | Setups where all three clicks worked (100% to 200%, narrow window, scrolled page) | 1 of 7 | 7 of 7 |
 | Scaling changes from 100% to 200% while the page is open | not checked | works |
+
+---
+
+## 14. In the browser, the R key doesn't reset
+
+**Seen in:** v1.4, in the browser build, while testing the map editor. **Fixed.** On the desktop it worked, and
+so did the Reset button in both.
+
+### Why
+
+raylib says a key is "just pressed" by comparing two lists: the keys down now, and the keys down in the
+last frame. `EndDrawing()` copies the first list over the second and then asks the window for new keys.
+All other shortcuts are read at the start of a frame, but R was read at the end, after `EndDrawing()`.
+
+On the desktop, new keys come in during that call, so a fresh R was still seen. In the browser they come in
+between frames, so after the copy both lists already had it: never "just pressed".
+
+### What I did
+
+Read R at the start of the frame with the other keys, and still do the reset at the end.
+
+### Before and after
+
+| | Before | After |
+|---|---|---|
+| R in the browser (Edge) | nothing | fresh run on the Big warehouse |
+| Reset button | works | works |

@@ -21,6 +21,9 @@ public:
     Cell at(int x, int y) const;
     void set(int x, int y, Cell cell);
 
+    // Same size and the same cells.
+    bool operator==(const Map&) const = default;
+
 private:
     std::size_t index(int x, int y) const;
 

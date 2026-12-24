@@ -64,6 +64,10 @@ add_library(loaders STATIC
   loaders/text_map_loader.cpp)
 target_link_libraries(loaders PUBLIC engine PRIVATE project_warnings)
 
+# --- Map editor, the part without a window: painting, undo, checks, files. The page itself is
+# added further down, with the app. ---
+add_subdirectory(editor/core)
+
 # --- Batch mode: many runs with no window, results to CSV. Desktop only. ---
 if(NOT EMSCRIPTEN)
   find_package(Threads REQUIRED)  # batch runs simulations side by side
@@ -85,13 +89,19 @@ if(FLEETFORGE_BUILD_TESTS)
   enable_testing()
   add_executable(tests
     apps/app/axis.cpp
+    apps/app/map_list.cpp
     apps/app/saved_runs.cpp
+    editor/tests/boundary_test.cpp
+    editor/tests/map_checks_test.cpp
+    editor/tests/map_document_test.cpp
+    editor/tests/map_files_test.cpp
     tests/axis_test.cpp
     tests/battery_test.cpp
     tests/breakdowns_test.cpp
     tests/fleet_planner_test.cpp
     tests/forecasting_test.cpp
     tests/global_auction_test.cpp
+    tests/map_list_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
     tests/popular_shelves_test.cpp
@@ -106,7 +116,7 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/strategy_test.cpp
     tests/traffic_test.cpp
     tests/travel_times_test.cpp)
-  target_link_libraries(tests PRIVATE engine loaders GTest::gtest_main project_warnings)
+  target_link_libraries(tests PRIVATE editor_core engine loaders GTest::gtest_main project_warnings)
   # So the tests find maps/ no matter where they are run from.
   target_compile_definitions(tests PRIVATE FLEETFORGE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
   include(GoogleTest)
@@ -142,28 +152,39 @@ if(FLEETFORGE_BUILD_APP)
   endif()
   FetchContent_MakeAvailable(raylib)
 
-  add_executable(app
-    apps/app/analytics_tab.cpp
-    apps/app/axis.cpp
-    apps/app/cards.cpp
-    apps/app/charts.cpp
-    apps/app/compare_page.cpp
-    apps/app/control_panel.cpp
-    apps/app/main.cpp
-    apps/app/save_csv.cpp
-    apps/app/saved_runs.cpp
-    apps/app/widgets.cpp
+  # Drawing: the renderers, themes, text and screen scaling.
+  add_library(render STATIC
     render/full_screen.cpp
     render/renderer.cpp
     render/renderer2d.cpp
     render/screen_scale.cpp
     render/text.cpp
     render/theme.cpp)
-  target_link_libraries(app PRIVATE engine loaders raylib project_warnings)
+  target_link_libraries(render PUBLIC engine raylib PRIVATE project_warnings)
   if(NOT EMSCRIPTEN)
     # GLFW, the window library inside raylib, for full screen (render/full_screen.cpp).
-    target_include_directories(app SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src/external/glfw/include)
+    target_include_directories(render SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src/external/glfw/include)
   endif()
+
+  # Buttons, sliders and cards, shared by every page of the app.
+  add_library(widgets STATIC
+    apps/app/cards.cpp
+    apps/app/widgets.cpp)
+  target_link_libraries(widgets PUBLIC render PRIVATE project_warnings)
+
+  add_subdirectory(editor/ui)
+
+  add_executable(app
+    apps/app/analytics_tab.cpp
+    apps/app/axis.cpp
+    apps/app/charts.cpp
+    apps/app/compare_page.cpp
+    apps/app/control_panel.cpp
+    apps/app/main.cpp
+    apps/app/map_list.cpp
+    apps/app/save_csv.cpp
+    apps/app/saved_runs.cpp)
+  target_link_libraries(app PRIVATE editor_ui widgets render engine loaders raylib project_warnings)
 
   if(EMSCRIPTEN)
     # index.html + index.js + index.wasm + index.data (maps and fonts, packed for the browser).
