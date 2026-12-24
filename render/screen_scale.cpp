@@ -33,8 +33,8 @@ struct Picture {
 
 #if defined(__EMSCRIPTEN__)
 // The page's CSS decides how big the canvas looks, in CSS pixels; the device pixel ratio is how
-// many real pixels go in one of those. raylib's high-DPI flag does nothing in the browser, so the
-// canvas gets that many pixels here.
+// many real pixels go in one of those. raylib's high-DPI flag does not do this in the browser (and
+// is left off there, see main.cpp), so the canvas gets that many pixels here.
 Picture currentPicture() {
     double cssWidth = 0;
     double cssHeight = 0;
