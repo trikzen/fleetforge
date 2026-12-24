@@ -12,7 +12,7 @@ with an engine built to compare strategies.
 
 ![Ten robots picking and delivering orders in the big warehouse](docs/demo.gif)
 
-**Live demo:** coming soon on GitHub Pages.
+**Live demo:** https://trikzen.github.io/fleetforge/
 
 ## Results so far
 
