@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+
 #include "loaders/text_map_loader.hpp"
 #include "test_helpers.hpp"
 
@@ -56,38 +58,91 @@ TEST(Breakdowns, TheNarrowAisleKeepsGoing) {
     }
 }
 
-// A robot you break by hand stays broken until you fix it, breakdowns on or not.
-TEST(Breakdowns, ARobotBrokenByHandWaitsForYou) {
-    Config config = breakdownConfig();
-    config.stepsBetweenBreakdowns = 1000000;  // practically never by itself
-    Simulation sim = test::makeWarehouseSim(test::smallShop(), config);
-    sim.breakRobot(3);
-    for (int i = 0; i < 500; ++i) {
+// Steps until the robot works again, and returns how many ticks that took (at most `limit`).
+int ticksUntilRepaired(Simulation& sim, int id, int limit) {
+    int ticks = 0;
+    while (sim.agents()[static_cast<std::size_t>(id)].state == AgentState::Broken && ticks < limit) {
         sim.step();
+        ++ticks;
     }
-    EXPECT_EQ(sim.agents()[3].state, AgentState::Broken);
-    sim.repairRobot(3);
-    EXPECT_NE(sim.agents()[3].state, AgentState::Broken);
+    return ticks;
 }
 
-// Switching breakdowns off repairs the robots that broke at random, and only those.
-TEST(Breakdowns, SwitchingOffRepairsRandomBreakdowns) {
+// A robot you break by hand is repaired like any other, random breakdowns on or off.
+TEST(Breakdowns, ARobotBrokenByHandIsRepairedOnTime) {
+    for (const bool random : {false, true}) {
+        Config config = breakdownConfig();
+        config.breakdowns = random;
+        config.stepsBetweenBreakdowns = 1000000;  // practically never by itself
+        Simulation sim = test::makeWarehouseSim(test::smallShop(), config);
+        for (int i = 0; i < 100; ++i) {
+            sim.step();
+        }
+        sim.breakRobot(3);
+        EXPECT_EQ(sim.log().events().back().value, 0);  // the log still knows it was you
+        EXPECT_EQ(ticksUntilRepaired(sim, 3, 500), 50);
+        sim.setRepairTicks(20);
+        sim.breakRobot(3);
+        sim.setRepairTicks(200);  // only for robots that break from now on
+        EXPECT_EQ(ticksUntilRepaired(sim, 3, 500), 20);
+    }
+}
+
+TEST(Breakdowns, ARobotCanBeFixedEarlyAndBreakAgain) {
+    Config config = breakdownConfig();
+    config.breakdowns = false;
+    Simulation sim = test::makeWarehouseSim(test::smallShop(), config);
+    sim.breakRobot(3);
+    for (int i = 0; i < 30; ++i) {
+        sim.step();
+    }
+    sim.repairRobot(3);
+    EXPECT_NE(sim.agents()[3].state, AgentState::Broken);
+    sim.breakRobot(3);  // a full repair again, not what was left of the first
+    EXPECT_EQ(ticksUntilRepaired(sim, 3, 500), 50);
+}
+
+// Whoever broke them.
+TEST(Breakdowns, SwitchingOffRepairsEveryRobot) {
     Config config = breakdownConfig();
     config.repairTicks = 100000;  // no repair by itself during the test
     Simulation sim = test::makeWarehouseSim(test::smallShop(), config);
+    const auto broken = [&] {
+        return std::count_if(sim.agents().begin(), sim.agents().end(),
+                             [](const Agent& a) { return a.state == AgentState::Broken; });
+    };
     sim.breakRobot(0);
-    int random = 0;
-    for (int i = 0; i < 3000 && random < 3; ++i) {
+    for (int i = 0; i < 3000 && broken() < 3; ++i) {
         sim.step();
-        random = 0;
-        for (const Agent& robot : sim.agents()) {
-            random += robot.state == AgentState::Broken && robot.id != 0 ? 1 : 0;
-        }
     }
-    ASSERT_GT(random, 0);
+    ASSERT_GE(broken(), 3);
     sim.setBreakdowns(false);
-    for (const Agent& robot : sim.agents()) {
-        EXPECT_EQ(robot.state == AgentState::Broken, robot.id == 0) << "robot " << robot.id;
+    EXPECT_EQ(broken(), 0);
+}
+
+// A robot broken by hand in the only way through used to stop the whole fleet for good.
+TEST(Breakdowns, ABreakByHandInTheNarrowAisleIsOnlyABlockForAWhile) {
+    const Map map = loadTextMap(std::string(FLEETFORGE_SOURCE_DIR) + "/maps/narrow_aisle.txt");
+    for (const PathfindingKind kind : {PathfindingKind::PlainAStar, PathfindingKind::Cooperative}) {
+        Config config = test::testConfig();
+        config.pathfinding = kind;
+        Simulation sim = test::makeWarehouseSim(map, config);
+        const auto inTheAisle = [](const Agent& a) { return a.current == GridPos{14, 11}; };
+        auto robot = sim.agents().end();
+        for (int i = 0; i < 3000 && robot == sim.agents().end(); ++i) {
+            sim.step();
+            robot = std::find_if(sim.agents().begin(), sim.agents().end(), inTheAisle);
+        }
+        ASSERT_NE(robot, sim.agents().end());
+        sim.breakRobot(robot->id);
+        for (int i = 0; i < 150; ++i) {
+            sim.step();
+        }
+        const int before = sim.ordersDelivered();
+        for (int i = 0; i < 1500; ++i) {  // 5 minutes at 20 orders a minute
+            sim.step();
+        }
+        EXPECT_GT(sim.ordersDelivered() - before, 80);
     }
 }
 

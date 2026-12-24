@@ -221,7 +221,9 @@ TEST(LiveControls, RushHourCreatesEveryOrderEvenOnASmallMap) {
 }
 
 TEST(LiveControls, BrokenRobotStopsAndItsOrderGoesToAnother) {
-    Simulation sim = test::makeWarehouseSim(kShop);
+    Config config = test::testConfig();
+    config.repairTicks = 100000;  // no repair by itself during the test
+    Simulation sim = test::makeWarehouseSim(kShop, config);
     int id = -1;
     for (int i = 0; i < 1000 && id == -1; ++i) {  // until a robot is carrying an order
         sim.step();

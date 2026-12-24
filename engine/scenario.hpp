@@ -26,7 +26,8 @@ public:
     // real number of steps, or A* stops finding the shortest path.
     virtual int estimateSteps(GridPos from, GridPos to) const = 0;
 
-    // Can an agent standing on `spot` pick up an order from `pickup` (a shelf or depot)?
+    // Can an agent standing on `spot` pick up an order from `pickup` (a shelf or depot)? Only true
+    // for `pickup` itself or a cell one move away from it.
     virtual bool isPickupSpot(const Map& map, GridPos pickup, GridPos spot) const = 0;
 
     // Can an agent standing on `spot` deliver its order there?

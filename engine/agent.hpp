@@ -23,7 +23,7 @@ struct Agent {
     AgentState state = AgentState::Idle;
     int orderId = -1;          // the order it is handling, or -1 for none
     int battery = 0;           // steps it can still drive; only counts with batteries on
-    std::uint64_t repairAt = 0;  // broke down at random: repaired at this tick. 0 = no repair due
+    std::uint64_t repairAt = 0;  // broken: repaired at this tick
     GridPos charger;           // ToCharger and Charging: the station it has claimed
     std::uint64_t slowUntil = 0;  // variable travel times: held up until this tick
     bool parking = false;      // forecasting: idle, on its way to wait next to parkShelf

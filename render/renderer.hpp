@@ -44,6 +44,10 @@ const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 
 // yellow unless another colour is given.
 void drawBolt(Vector2 middle, float size, Color colour = kChargerBolt);
 
+// A no access cell of `map`: bold stripes like hazard tape, and a border where the zone ends, so
+// cells next to each other look like one zone.
+void drawNoAccess(const Map& map, GridPos cell, const MapLayout& at);
+
 // Draws the simulation. The simulation is passed as const, so a renderer can look at it but
 // can't change it. A new look is a new class with its own draw(), plus a line in
 // makeRenderer(); nothing else has to change.

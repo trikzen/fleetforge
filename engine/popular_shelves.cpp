@@ -34,8 +34,17 @@ void Simulation::rankShelves() {
 
 void Simulation::updateShelfWeights() {
     shelfWeightsUpTo_.clear();
+    // Usually every shelf is in use. One that isn't gets weight 0, so it is never picked, and the
+    // ranking of the others stays the same.
+    const bool allInUse = shelvesInUse_.size() == shelves_.size();
     double total = 0;
     for (std::size_t rank = 1; rank <= shelvesByPopularity_.size(); ++rank) {
+        const GridPos shelf = shelvesByPopularity_[rank - 1];
+        if (!allInUse && std::find(shelvesInUse_.begin(), shelvesInUse_.end(), shelf) ==
+                             shelvesInUse_.end()) {
+            shelfWeightsUpTo_.push_back(total);
+            continue;
+        }
         total += 1.0 / std::pow(static_cast<double>(rank), config_.shelfSkew);
         shelfWeightsUpTo_.push_back(total);
     }
@@ -55,7 +64,9 @@ GridPos Simulation::popularShelf(std::uint32_t draw) const {
 
 int Simulation::popularityRank(GridPos shelf) const {
     const auto it = std::find(shelvesByPopularity_.begin(), shelvesByPopularity_.end(), shelf);
-    return it == shelvesByPopularity_.end()
+    const bool inUse =
+        std::find(shelvesInUse_.begin(), shelvesInUse_.end(), shelf) != shelvesInUse_.end();
+    return it == shelvesByPopularity_.end() || !inUse
                ? 0
                : static_cast<int>(it - shelvesByPopularity_.begin()) + 1;
 }

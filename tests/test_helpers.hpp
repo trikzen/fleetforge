@@ -13,7 +13,7 @@ namespace ff::test {
 
 // Builds a Map from rows of text, so a test can show its map right next to it.
 // Uses the same characters as the map files: # wall, S shelf, . floor, P packing,
-// C charging station.
+// C charging station, X no access.
 inline Map makeMap(const std::vector<std::string>& rows) {
     Map map(static_cast<int>(rows[0].size()), static_cast<int>(rows.size()));
     for (int y = 0; y < map.height(); ++y) {
@@ -23,6 +23,7 @@ inline Map makeMap(const std::vector<std::string>& rows) {
                 case 'S': map.set(x, y, Cell::Shelf); break;
                 case 'P': map.set(x, y, Cell::DropOff); break;
                 case 'C': map.set(x, y, Cell::Charger); break;
+                case 'X': map.set(x, y, Cell::NoAccess); break;
                 default: break;  // floor
             }
         }

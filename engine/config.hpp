@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ff {
 
@@ -71,10 +72,10 @@ struct Config {
     double stressMinGain = 0.01;       // a round must beat the best by 1% to count as better
     int stressMaxRobots = 60;          // stops here at the latest
     int stressOrdersPerRobot = 2;      // while it runs, at least this many orders wait per robot
-    // Random breakdowns
+    // Breakdowns
     bool breakdowns = false;       // robots break down at random while driving; K key switches
     int stepsBetweenBreakdowns = 2000;  // on average, per robot
-    int repairTicks = 150;         // how long a repair takes (30 s at 1x)
+    int repairTicks = 150;         // how long a repair takes (30 s at 1x), also for robots you break yourself
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
 
     // Stats and batch mode
@@ -90,9 +91,11 @@ struct Config {
     double frozenAfterSeconds = 300;  // no delivery this long at the end, orders waiting: frozen
 
     // App: what the control panel offers
-    std::array<MapPreset, 3> maps = {{{"Small shop", "maps/small_shop.txt"},
-                                      {"Big warehouse", "maps/big_warehouse.txt"},
-                                      {"Narrow aisle", "maps/narrow_aisle.txt"}}};
+    // A vector, because the app can add maps while it runs (apps/app/map_list).
+    std::vector<MapPreset> maps = {{"Small shop", "maps/small_shop.txt"},
+                                   {"Big warehouse", "maps/big_warehouse.txt"},
+                                   {"Narrow aisle", "maps/narrow_aisle.txt"}};
+    int maxAddedMaps = 5;          // of those, the newest this many are kept
     int startMap = 1;              // index in maps
     static constexpr int kMaxSpeed = 0;  // special speed: as many ticks as the computer manages
     std::array<int, 4> speeds = {1, 5, 20, kMaxSpeed};  // keys 1 to 4 pick one of these

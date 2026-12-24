@@ -21,11 +21,13 @@
 <main>
   <h1>FleetForge</h1>
   <p>Warehouse robots plan routes with A* and win orders in an auction. C++20 and raylib, compiled to WebAssembly.</p>
-  <p><kbd>Space</kbd> pause &nbsp; <kbd>1</kbd> to <kbd>4</kbd> speed 1×, 5×, 20×, max &nbsp; <kbd>S</kbd> switch strategy &nbsp; <kbd>P</kbd> switch pathfinding &nbsp; <kbd>B</kbd> batteries on or off &nbsp; <kbd>K</kbd> random breakdowns &nbsp; <kbd>T</kbd> switch theme. Click a robot to break it, click it again to fix it. The button at the top right is full screen.</p>
+  <p><kbd>Space</kbd> pause &nbsp; <kbd>1</kbd> to <kbd>4</kbd> speed 1×, 5×, 20×, max &nbsp; <kbd>S</kbd> switch strategy &nbsp; <kbd>P</kbd> switch pathfinding &nbsp; <kbd>B</kbd> batteries on or off &nbsp; <kbd>K</kbd> random breakdowns &nbsp; <kbd>T</kbd> switch theme. Draw your own warehouse on the Map editor tab. Click a robot to break it, click it again to fix it. The button at the top right is full screen.</p>
   <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
   <p id="status">Loading…</p>
 </main>
 <script>
+  // Space is a key of the app (pause, or a space in a map's name). Without this it also scrolls the page.
+  window.addEventListener('keypress', function (e) { if (e.key === ' ') e.preventDefault(); });
   var Module = {
     canvas: document.getElementById('canvas'),
     setStatus: function (text) { document.getElementById('status').textContent = text; },

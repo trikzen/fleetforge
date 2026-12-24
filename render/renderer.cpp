@@ -13,9 +13,22 @@ namespace ff {
 namespace {
 
 constexpr int kMargin = 24;        // empty space round the map, in pixels
-constexpr int kLegendHeight = 64;  // room under the map for two rows of the legend
 constexpr int kLegendRow = 26;
 constexpr int kLegendIcon = 16;
+
+bool hasNoAccess(const Map& map) {
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            if (map.at(x, y) == Cell::NoAccess) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Room under the map for the legend: two rows, and a third if the map has no access zones.
+int legendHeight(const Map& map) { return 12 + kLegendRow * (hasNoAccess(map) ? 3 : 2); }
 
 }  // namespace
 
@@ -45,7 +58,7 @@ const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 
 
 MapLayout Renderer::layout(const Map& map, Rectangle area) const {
     const int width = static_cast<int>(area.width) - 2 * kMargin;
-    const int height = static_cast<int>(area.height) - 2 * kMargin - kLegendHeight;
+    const int height = static_cast<int>(area.height) - 2 * kMargin - legendHeight(map);
     MapLayout result;
     result.cellSize = std::max(1, std::min(width / map.width(), height / map.height()));
     result.left = static_cast<int>(area.x) + kMargin + (width - result.cellSize * map.width()) / 2;
@@ -64,7 +77,7 @@ Counters countersOf(const Simulation& sim) {
     return counters;
 }
 
-// Two rows of four, under the map: an icon drawn the way the map draws it, and its name.
+// Rows of four, under the map: an icon drawn the way the map draws it, and its name.
 void Renderer::drawLegend(const Map& map, Rectangle area) const {
     const MapLayout at = layout(map, area);
     const float left = static_cast<float>(at.left);
@@ -73,8 +86,10 @@ void Renderer::drawLegend(const Map& map, Rectangle area) const {
     const float r = kLegendIcon / 2.0f;
 
     const char* names[] = {"Robot",         "Carrying",     "Blocked", "Broken",
-                           "Order waiting", "Robot coming", "Charger", "Low battery"};
-    for (int i = 0; i < 8; ++i) {
+                           "Order waiting", "Robot coming", "Charger", "Low battery",
+                           "No access"};
+    const int count = hasNoAccess(map) ? 9 : 8;
+    for (int i = 0; i < count; ++i) {
         const float x = left + column * static_cast<float>(i % 4);
         const float y = top + kLegendRow * static_cast<float>(i / 4);
         const Vector2 c{x + r + 2, y + r + 1};  // middle of the icon
@@ -92,6 +107,13 @@ void Renderer::drawLegend(const Map& map, Rectangle area) const {
                 DrawRectangleRounded({c.x - r, c.y - r, 2 * r, 2 * r}, 0.25f, 4, theme_.charger);
                 drawBolt(c, 2 * r);
                 break;
+            case 8: {
+                Map sample(1, 1);
+                sample.set(0, 0, Cell::NoAccess);
+                drawNoAccess(sample, {0, 0},
+                             {kLegendIcon, static_cast<int>(c.x - r), static_cast<int>(c.y - r)});
+                break;
+            }
             default:
                 DrawRectangleRec({c.x - r * 1.3f, c.y - r * 0.5f, r * 2.6f, r}, kBatteryCase);
                 DrawRectangleRec({c.x - r * 1.3f + 1, c.y - r * 0.5f + 1, r * 0.8f, r - 2},
@@ -109,6 +131,29 @@ void drawBolt(Vector2 middle, float size, Color colour) {
     };
     DrawTriangle(at(0.12f, -0.36f), at(-0.22f, 0.06f), at(0.06f, 0.06f), colour);
     DrawTriangle(at(-0.06f, -0.06f), at(-0.12f, 0.36f), at(0.22f, -0.06f), colour);
+}
+
+void drawNoAccess(const Map& map, GridPos cell, const MapLayout& at) {
+    const float s = static_cast<float>(at.cellSize);
+    const float left = static_cast<float>(at.left + cell.x * at.cellSize);
+    const float top = static_cast<float>(at.top + cell.y * at.cellSize);
+    const auto point = [&](float x, float y) { return Vector2{left + x * s, top + y * s}; };
+
+    // Stripes half a cell wide, from the top left to the bottom right: a wide one through the
+    // middle and a corner. The pattern repeats every cell, so it runs on into the next one.
+    DrawRectangleRec({left, top, s, s}, kNoAccessBase);
+    DrawTriangle(point(0, 0), point(1, 1), point(1, 0.5f), kNoAccessStripe);
+    DrawTriangle(point(0, 0), point(1, 0.5f), point(0.5f, 0), kNoAccessStripe);
+    DrawTriangle(point(0, 0.5f), point(0, 1), point(0.5f, 1), kNoAccessStripe);
+
+    const auto endsAt = [&](int x, int y) {
+        return !map.contains(x, y) || map.at(x, y) != Cell::NoAccess;
+    };
+    const float edge = std::max(1.0f, std::round(s * 0.09f));
+    if (endsAt(cell.x, cell.y - 1)) DrawRectangleRec({left, top, s, edge}, kNoAccessStripe);
+    if (endsAt(cell.x, cell.y + 1)) DrawRectangleRec({left, top + s - edge, s, edge}, kNoAccessStripe);
+    if (endsAt(cell.x - 1, cell.y)) DrawRectangleRec({left, top, edge, s}, kNoAccessStripe);
+    if (endsAt(cell.x + 1, cell.y)) DrawRectangleRec({left + s - edge, top, edge, s}, kNoAccessStripe);
 }
 
 std::unique_ptr<Renderer> makeRenderer(ThemeKind kind) {

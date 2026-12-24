@@ -17,6 +17,7 @@ Color Renderer2D::colourOf(Cell cell) const {
         case Cell::Shelf:   return theme_.shelf;
         case Cell::DropOff: return theme_.dropOff;
         case Cell::Charger: return theme_.charger;
+        case Cell::NoAccess: return kNoAccessBase;  // under its stripes
     }
     return MAGENTA;  // can't happen; bright, so a forgotten cell type stands out
 }
@@ -64,12 +65,15 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
             Color colour = colourOf(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y));
             // Popular shelves are darker, in proportion to their share of the orders: the top one
             // gets the most, and with skew 1 the second gets half as much (see popular_shelves.cpp).
-            if (map.at(x, y) == Cell::Shelf && sim.popularShelvesOn()) {
-                const int rank = sim.popularityRank({x, y});
+            const int rank = sim.popularShelvesOn() ? sim.popularityRank({x, y}) : 0;
+            if (rank > 0) {  // 0: not a shelf, or one that gets no orders
                 const double share = 1.0 / std::pow(static_cast<double>(rank), sim.shelfSkew());
                 colour = ColorBrightness(colour, static_cast<float>(-0.6 * share));
             }
             drawCell({x, y}, colour);
+            if (map.at(x, y) == Cell::NoAccess) {
+                drawNoAccess(map, {x, y}, at);
+            }
             if (charger && sim.batteryOn()) {
                 drawBolt(at.centre(static_cast<float>(x), static_cast<float>(y)), size);
             }

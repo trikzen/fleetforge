@@ -124,7 +124,7 @@ void Simulation::parkIdleRobots() {
             agent.parking = false;  // it got a job, broke, or went to charge
         }
         if (agent.state == AgentState::Idle && !agent.parking && !batteryLow(agent) &&
-            !isOnCharger(agent)) {
+            !isOnCharger(agent) && canDeliver(agent)) {
             free.push_back(&agent);
         }
     }
