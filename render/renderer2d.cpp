@@ -5,6 +5,7 @@
 #include <string>
 
 #include "render/status_colours.hpp"
+#include "render/screen_scale.hpp"
 #include "render/text.hpp"
 
 namespace ff {
@@ -99,7 +100,7 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
 
     // 4. Robots. Interpolation: prev + (curr - prev) * alpha.
     // The one under the mouse also shows its battery, so you can see it before it runs low.
-    const Agent* hovered = sim.batteryOn() ? robotUnder(sim, at, GetMousePosition()) : nullptr;
+    const Agent* hovered = sim.batteryOn() ? robotUnder(sim, at, mousePosition()) : nullptr;
     for (const Agent& agent : sim.agents()) {
         const Vector2 middle =
             at.centre(agent.previous.x + (agent.current.x - agent.previous.x) * alpha,

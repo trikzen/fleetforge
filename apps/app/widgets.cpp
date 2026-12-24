@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "render/screen_scale.hpp"
 #include "render/text.hpp"
 
 namespace ff {
@@ -29,7 +30,7 @@ void Widgets::begin(const Theme& theme, bool blocked) {
 }
 
 bool Widgets::hovered(Rectangle box) const {
-    return !blocked_ && dragging_ == -1 && CheckCollisionPointRec(GetMousePosition(), box);
+    return !blocked_ && dragging_ == -1 && CheckCollisionPointRec(mousePosition(), box);
 }
 
 bool Widgets::clicked(Rectangle box) const {
@@ -95,10 +96,13 @@ double Widgets::slider(int id, Rectangle box, double value, double min, double m
         dragging_ = id;
     }
     if (dragging_ == id && max > min) {
-        const float share = std::clamp((GetMousePosition().x - box.x) / box.width, 0.0f, 1.0f);
+        const float share = std::clamp((mousePosition().x - box.x) / box.width, 0.0f, 1.0f);
         value = min + share * (max - min);
     }
-    const float share = max > min ? static_cast<float>((value - min) / (max - min)) : 0;
+    // Clamped: the stress test can add more robots than the slider goes up to, and then the
+    // knob stays at the end instead of being drawn outside the card.
+    const float share =
+        max > min ? std::clamp(static_cast<float>((value - min) / (max - min)), 0.0f, 1.0f) : 0;
     const float middle = box.y + box.height / 2;
     constexpr float kTrack = 6;
     constexpr float kKnob = 8;
@@ -110,6 +114,68 @@ double Widgets::slider(int id, Rectangle box, double value, double min, double m
     DrawCircleV(knob, kKnob, theme_->accent);
     DrawCircleV(knob, kKnob - 2.5f, WHITE);
     return value;
+}
+
+bool Widgets::numberBox(int id, Rectangle box, const std::string& label, std::string& text,
+                        int maxDigits) {
+    bool done = false;
+    if (typing_ != id) {
+        if (clicked(box)) {
+            typing_ = id;
+            replaceText_ = true;
+        }
+    } else {
+        // GetCharPressed hands out the characters typed this frame one by one, then 0. Letters
+        // and spaces are skipped, so the box only ever holds a number.
+        for (int c = GetCharPressed(); c != 0; c = GetCharPressed()) {
+            if (c < '0' || c > '9') {
+                continue;
+            }
+            if (replaceText_) {
+                text.clear();
+                replaceText_ = false;
+            }
+            if (static_cast<int>(text.size()) < maxDigits) {
+                text += static_cast<char>(c);
+            }
+        }
+        // ...Repeat: held down, it keeps deleting, like in any text box.
+        if ((IsKeyPressed(KEY_BACKSPACE) || IsKeyPressedRepeat(KEY_BACKSPACE)) && !text.empty()) {
+            text.pop_back();
+            replaceText_ = false;
+        }
+        // Not Escape: raylib closes the window on it.
+        const bool clickedElsewhere = IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
+                                      !CheckCollisionPointRec(mousePosition(), box);
+        if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || clickedElsewhere) {
+            typing_ = -1;
+            done = true;
+        }
+    }
+
+    const bool active = typing_ == id;
+    DrawRectangleRounded(box, kRoundness, kSegments,
+                         active || hovered(box) ? theme_->controlHover : theme_->control);
+    if (active) {
+        DrawRectangleRoundedLinesEx(box, kRoundness, kSegments, 2, theme_->accent);
+    }
+    const float x = box.x + 12;
+    const float middle = box.y + box.height / 2;
+    const Vector2 labelSize = measureText(label, TextStyle::Body);
+    drawText(label, {x, middle - labelSize.y / 2}, TextStyle::Body, theme_->textMuted);
+    const float textX = x + labelSize.x + 10;
+    const Vector2 size = measureText(text, TextStyle::Strong);
+    if (active && replaceText_ && !text.empty()) {
+        // Marked, like selected text: the next digit replaces all of it.
+        DrawRectangleRec({textX - 2, middle - size.y / 2 - 1, size.x + 4, size.y + 2},
+                         Fade(theme_->accent, 0.35f));
+    }
+    drawText(text, {textX, middle - size.y / 2}, TextStyle::Strong, theme_->text);
+    // A blinking text cursor: on for half a second, off for half a second.
+    if (active && static_cast<int>(GetTime() * 2) % 2 == 0) {
+        DrawRectangleRec({textX + size.x + 2, middle - 8, 2, 16}, theme_->text);
+    }
+    return done;
 }
 
 void Widgets::keyBadge(Vector2 topRight, const std::string& key) {

@@ -1,5 +1,8 @@
 #pragma once
 
+#include <cstdint>
+#include <string>
+
 #include "apps/app/widgets.hpp"
 #include "engine/config.hpp"
 #include "engine/stress_test.hpp"
@@ -33,6 +36,7 @@ struct Settings {
     bool forecasting = false;
     BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
+    std::uint32_t seed = 0;  // changing it, like the map, starts a fresh run
     ThemeKind theme = ThemeKind::Light;
 };
 
@@ -41,6 +45,7 @@ struct PanelClicks {
     bool rushHour = false;
     bool breakRobot = false;
     bool stressTest = false;  // start it, or stop it if it is running
+    bool fullScreen = false;  // go full screen, or back
     bool reset = false;       // a fresh run: tick 0, every simulation setting back to default
 };
 
@@ -56,18 +61,24 @@ public:
 
     // True while the map list is open; clicks belong to the list then.
     bool isMapListOpen() const { return mapListOpen_; }
+    // True while a number is being typed in the seed box; the keys are not shortcuts then.
+    bool isTyping() const { return widgets_.typing(); }
 
 private:
     void drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
                     PanelClicks& clicks);
-    void drawCounters(Rectangle area, float x, const Counters& counters);  // Simulation tab
-    void drawRunSetup(Rectangle area, const Settings& settings);           // Analytics tab
+    // Both end at `right`, before the full-screen button.
+    void drawCounters(Rectangle area, float right, const Counters& counters);  // Simulation tab
+    void drawRunSetup(Rectangle area, float right, const Settings& settings);  // Analytics tab
     void drawMapList(Settings& settings);
+    void drawSeedRow(Settings& settings);
 
     const Config& config_;
     Widgets widgets_;
     bool mapListOpen_ = false;
     Rectangle mapBox_{};  // where the map picker was drawn, for the list that opens under it
+    Rectangle seedRow_{};  // where the seed box and its Random button go
+    std::string seedText_;  // what is in the seed box while you type
 };
 
 }  // namespace ff

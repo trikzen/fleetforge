@@ -146,6 +146,20 @@ TEST(Simulation, RejectsMapsItCannotRun) {
     EXPECT_THROW(test::makeWarehouseSim(kShop, tooMany), std::runtime_error);  // not enough floor
 }
 
+// The app lowers the robot count to this before switching maps, so it must be exactly where
+// the constructor stops: that many robots fit, one more throws.
+TEST(Simulation, RoomForRobotsIsWhereTheConstructorStops) {
+    const WarehouseScenario warehouse;
+    const int room = Simulation::roomForRobots(kShop, warehouse);
+    EXPECT_GT(room, 0);
+    Config fits = test::testConfig();
+    fits.robotCount = room;
+    EXPECT_EQ(test::makeWarehouseSim(kShop, fits).agents().size(), static_cast<std::size_t>(room));
+    Config oneMore = fits;
+    oneMore.robotCount = room + 1;
+    EXPECT_THROW(test::makeWarehouseSim(kShop, oneMore), std::runtime_error);
+}
+
 // --- Live controls (v1.1) ---
 
 int countEvents(const Simulation& sim, EventType type) {

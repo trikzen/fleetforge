@@ -9,6 +9,7 @@
 #include "apps/app/cards.hpp"
 #include "apps/app/charts.hpp"
 #include "render/renderer.hpp"
+#include "render/screen_scale.hpp"
 #include "render/text.hpp"
 
 namespace ff {
@@ -19,9 +20,8 @@ constexpr float kPagePad = 16;  // round the page
 constexpr float kHeaderTop = 14;
 constexpr float kButtonHeight = 34;
 constexpr float kTileHeight = 98;
-constexpr float kChartHeight = 282;
-constexpr float kWideChart = 806;
-constexpr float kNarrowChart = 397;
+constexpr float kChartHeight = 0.453f;  // the upper charts, as a share of the height under the tiles
+constexpr float kWideChart = 0.607f;    // the widest chart, as a share of the page
 constexpr int kMaxRows = 4;     // grid lines above 0
 constexpr double kLowestTop = 10;  // a chart's axis goes at least this high
 constexpr int kMaxBars = 30;
@@ -236,7 +236,7 @@ void drawShelvesCard(Rectangle box, const Theme& theme, const Map& map, const Sh
         return Rectangle{area.x + static_cast<float>(x) * cell, area.y + static_cast<float>(y) * cell,
                          cell - gap, cell - gap};
     };
-    const Vector2 mouse = GetMousePosition();
+    const Vector2 mouse = mousePosition();
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
             Color colour = theme.floor;
@@ -360,15 +360,19 @@ void AnalyticsTab::drawThisRun(Rectangle area, const Config& config, const Simul
     drawTiles({area.x, y, area.width, kTileHeight}, theme, sim, timeline);
     y += kTileHeight + kCardGap;
 
-    const float second = area.x + kWideChart + kCardGap;
+    // Shares of the page, so the charts grow with the window.
+    const float wide = std::round(area.width * kWideChart);
+    const float narrow = std::round((wide - kCardGap) / 2);
+    const float upper = std::round((area.y + area.height - y - kCardGap) * kChartHeight);
+    const float second = area.x + wide + kCardGap;
     const float right = area.x + area.width;
-    drawDeliveriesChart({area.x, y, kWideChart, kChartHeight}, theme, timeline, window);
-    drawWaitChart({second, y, right - second, kChartHeight}, theme, timeline, window);
-    y += kChartHeight + kCardGap;
+    drawDeliveriesChart({area.x, y, wide, upper}, theme, timeline, window);
+    drawWaitChart({second, y, right - second, upper}, theme, timeline, window);
+    y += upper + kCardGap;
 
     const float height = area.y + area.height - y;
-    drawBusyChart({area.x, y, kNarrowChart, height}, theme, timeline, window);
-    drawJamsChart({area.x + kNarrowChart + kCardGap, y, kNarrowChart, height}, theme, config,
+    drawBusyChart({area.x, y, narrow, height}, theme, timeline, window);
+    drawJamsChart({area.x + narrow + kCardGap, y, wide - narrow - kCardGap, height}, theme, config,
                   timeline, window);
     drawShelvesCard({second, y, right - second, height}, theme, sim.map(),
                     range_ == Range::Recent ? timeline.recentShelfOrders() : timeline.shelfOrders());

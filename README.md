@@ -104,7 +104,7 @@ ctest --test-dir build       # tests
 
 The top bar has pause, a Reset button, the speed (with a Max button) and live counters. The map is on the left with a
 legend under it, and the settings are on cards on the right: **Fleet** (robots, strategy, pathfinding),
-**Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map**,
+**Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
 **Things that go wrong** (batteries, random breakdowns with how often and how long a repair takes,
 variable travel times, break a robot), **Appearance** (light or dark, battery bars) and
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
@@ -117,7 +117,7 @@ The **Analytics** tab has charts of the run you are watching, and a page to comp
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 
-Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme.
+Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). A bigger window gives the map and the charts more room.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 
