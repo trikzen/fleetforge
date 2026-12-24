@@ -244,31 +244,6 @@ void Simulation::setRobotCount(int count) {
     forgetDistances();  // a removed robot may have been a broken one, in the way
 }
 
-void Simulation::breakRobot(int id) {
-    Agent& agent = agents_.at(static_cast<std::size_t>(id));  // .at() throws on a bad id
-    if (agent.state == AgentState::Broken) {
-        return;
-    }
-    releaseOrder(agent);
-    agent.state = AgentState::Broken;
-    agent.blocked = false;
-    agent.blockedTicks = 0;
-    const bool random = agent.repairAt != 0;  // set by updateBreakdowns just before
-    record(EventType::RobotBroken, &agent, -1, agent.current, random ? 1 : 0);
-    forgetDistances();
-}
-
-void Simulation::repairRobot(int id) {
-    Agent& agent = agents_.at(static_cast<std::size_t>(id));
-    agent.repairAt = 0;
-    if (agent.state == AgentState::Broken) {
-        agent.state = AgentState::Idle;
-        agent.battery = config_.batterySteps;
-        record(EventType::RobotRepaired, &agent, -1, agent.current);
-        forgetDistances();
-    }
-}
-
 void Simulation::breakRandomRobot() {
     std::vector<int> working;
     for (const Agent& agent : agents_) {

@@ -335,18 +335,6 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
     y = card(widgets_, {right, y}, columnWidth, [&](Card& c) {
         c.title("THINGS THAT GO WRONG");
         settings.battery = c.toggle("Battery", "B", settings.battery);
-        settings.breakdowns = c.toggle("Breakdowns", "K", settings.breakdowns);
-        const double often =
-            c.subSlider("Often", std::to_string(settings.breakdownsPerHour) + "/h", kOften,
-                        settings.breakdownsPerHour, 1, config_.maxBreakdownsPerHour,
-                        settings.breakdowns);
-        settings.breakdownsPerHour = static_cast<int>(std::lround(often));
-        const double repair =
-            c.subSlider("Repair", std::to_string(settings.repairSeconds) + " s", kRepair,
-                        settings.repairSeconds, config_.repairSecondsStep,
-                        config_.maxRepairSeconds, settings.breakdowns);
-        settings.repairSeconds = static_cast<int>(std::lround(repair / config_.repairSecondsStep)) *
-                                 config_.repairSecondsStep;
         settings.variableTravel = c.toggle("Variable travel times", "V", settings.variableTravel);
         const double slow =
             c.subSlider("Slow", std::to_string(settings.slowStepPercent) + "%", kSlowSteps,
@@ -355,8 +343,21 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
         settings.slowStepPercent =
             static_cast<int>(std::lround(slow / config_.slowStepPercentStep)) *
             config_.slowStepPercentStep;
+        settings.breakdowns = c.toggle("Breakdowns", "K", settings.breakdowns);
+        const double often =
+            c.subSlider("Often", std::to_string(settings.breakdownsPerHour) + "/h", kOften,
+                        settings.breakdownsPerHour, 1, config_.maxBreakdownsPerHour,
+                        settings.breakdowns);
+        settings.breakdownsPerHour = static_cast<int>(std::lround(often));
+        // Not under the switch: robots you break yourself take as long to repair.
+        const double repair = c.slider("Repair time", std::to_string(settings.repairSeconds) + " s",
+                                       kRepair, settings.repairSeconds, config_.repairSecondsStep,
+                                       config_.maxRepairSeconds);
+        settings.repairSeconds = static_cast<int>(std::lround(repair / config_.repairSecondsStep)) *
+                                 config_.repairSecondsStep;
         clicks.breakRobot = c.button("Break a robot", targetIcon);
-        c.hint("or click a robot to break / fix it");
+        c.hint("or click a robot to break it");
+        c.hint("click it again to fix it now");
     });
     y = card(widgets_, {right, y}, columnWidth, [&](Card& c) {
         c.title("APPEARANCE");

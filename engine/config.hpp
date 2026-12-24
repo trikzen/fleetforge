@@ -72,10 +72,10 @@ struct Config {
     double stressMinGain = 0.01;       // a round must beat the best by 1% to count as better
     int stressMaxRobots = 60;          // stops here at the latest
     int stressOrdersPerRobot = 2;      // while it runs, at least this many orders wait per robot
-    // Random breakdowns
+    // Breakdowns
     bool breakdowns = false;       // robots break down at random while driving; K key switches
     int stepsBetweenBreakdowns = 2000;  // on average, per robot
-    int repairTicks = 150;         // how long a repair takes (30 s at 1x)
+    int repairTicks = 150;         // how long a repair takes (30 s at 1x), also for robots you break yourself
     double ticksPerSecond = 5;     // simulation speed at 1x, independent of frame rate
 
     // Stats and batch mode

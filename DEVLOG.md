@@ -922,3 +922,39 @@ Deliveries in each of the first 10 minutes, nearest-robot strategy:
 
 On maps where robots can reach every shelf nothing changed: 432 runs on the three built-in maps have exactly the
 same event log as before.
+
+---
+
+## 16. One click can stop the whole fleet
+
+**Seen in:** v1.5, while listing edge cases. **Fixed.**
+
+| Before | After |
+|---|---|
+| ![A broken robot in the aisle, everything stands still](docs/devlog/manual-break-before.gif) | ![The same break, repaired after 30 seconds](docs/devlog/manual-break-after.gif) |
+
+*Narrow aisle, 10 robots, seed 42, 50 orders/min. After 2 minutes I break the robot in the aisle.*
+
+### Why
+
+Clicking a robot breaks it. A robot that broke down at random was repaired after 30 seconds, but one you broke
+yourself waited for another click. If it stood in the only way through, nobody could pass until then. In a demo, one
+click in the wrong place was enough, and nothing on the screen said what to do.
+
+### What I did
+
+Both kinds of breakdown now use the same code, so a robot you break is repaired after the same time. The *Repair
+time* slider works for both, also with random breakdowns off. Clicking a broken robot still fixes it at once.
+
+### Before and after
+
+Deliveries per minute on the Narrow aisle, with the break after minute 2:
+
+| Seed | Before | After, repair time 30 s | After, repair time 120 s |
+|---|---|---|---|
+| 42 | 40, 47, 0, 0, 0, 0, 0, 0, 0, 0 | 40, 47, 28, 60, 50, 58, 53, 57, 49, 48 | 40, 47, 0, 0, 55, 61, 54, 52, 55, 58 |
+| 43 | 43, 49, 0, 0, 0, 0, 0, 0, 0, 0 | 43, 49, 29, 56, 59, 52, 54, 51, 49, 52 | 43, 49, 0, 0, 57, 57, 56, 62, 58, 62 |
+| 44 | 43, 47, 0, 0, 0, 0, 0, 0, 0, 0 | 43, 47, 33, 57, 62, 50, 49, 50, 53, 49 | 43, 47, 0, 0, 60, 61, 61, 57, 61, 57 |
+
+A long repair still holds everybody up while it lasts. Runs where nobody breaks a robot by hand didn't change: 432
+runs have exactly the same event log as before.

@@ -48,10 +48,10 @@ public:
     // stations this does nothing.
     void setBattery(bool on);
     bool batteryOn() const;
-    // Random breakdowns on or off. Switching them off repairs the robots that broke at random.
+    // Random breakdowns on or off. Switching them off repairs every broken robot.
     void setBreakdowns(bool on);
     bool breakdownsOn() const { return config_.breakdowns; }
-    // How long a repair takes, for breakdowns from now on.
+    // How long a repair takes, for robots that break from now on, at random or by breakRobot().
     void setRepairTicks(int ticks);
     int repairTicks() const { return config_.repairTicks; }
     // How often: one breakdown in this many steps driven, on average.
@@ -104,7 +104,8 @@ public:
     const StressTest& stressTest() const { return stress_; }
 
     // A broken robot stops dead and blocks its cell. Its order goes back to waiting at its
-    // shelf. Repairing makes it idle again, with a full battery.
+    // shelf. After repairTicks() it is repaired by itself, or at once by repairRobot(). That makes
+    // it idle again, with a full battery.
     void breakRobot(int id);
     void repairRobot(int id);
     void breakRandomRobot();  // does nothing if every robot is already broken
@@ -133,6 +134,7 @@ private:
 
     // Random breakdowns (engine/breakdowns.cpp)
     void updateBreakdowns();
+    void breakDown(Agent& agent, bool random);
 
     // Variable travel times (engine/travel_times.cpp)
     void updateTravelTimes();

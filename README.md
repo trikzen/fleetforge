@@ -75,7 +75,8 @@ reasons, and the times a result turned out to be something else.
   in the big warehouse, the global auction still delivers 74 a minute, and the other two 60.
 - **Random breakdowns**, if you switch them on: a robot can break down while driving. It blocks its
   cell, its order goes to another robot, and it is repaired after 30 seconds
-  (the *Often* and *Repair* sliders set how often and how long).
+  (the *Often* and *Repair time* sliders set how often and how long). A robot you break yourself is
+  repaired after the same time.
 - **Variable travel times**, if you switch them on: some steps take longer (10% of steps by
   default, the *Slow* slider), so a trip's time is no longer certain. In the big warehouse at 90
   orders a minute this takes the fleet from 89 to 82 deliveries a minute; cooperative A\* still
@@ -106,10 +107,10 @@ ctest --test-dir build       # tests
 The top bar has pause, a Reset button, the speed (with a Max button) and live counters. The map is on the left with a
 legend under it, and the settings are on cards on the right: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
-**Things that go wrong** (batteries, random breakdowns with how often and how long a repair takes,
-variable travel times, break a robot), **Appearance** (light or dark, battery bars) and
+**Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
+break a robot), **Appearance** (light or dark, battery bars) and
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
-Clicking a robot breaks it, and clicking it again fixes it. Each switch shows its key.
+Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Each switch shows its key.
 
 The **Analytics** tab has charts of the run you are watching, and a page to compare saved runs. *Run* and
 *Run 10 seeds* play 20 simulated minutes of the current settings in the background, and *Export CSV* does
