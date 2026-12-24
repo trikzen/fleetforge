@@ -774,3 +774,39 @@ stops when the map is full. And a new seed keeps the map, so the robots always f
 | 60 robots, big warehouse → small shop | app closes | small shop, 40 robots |
 | 60 robots → narrow aisle, → big warehouse | fine | fine |
 | Tests | 119 | 120 (room for robots is exactly where the constructor stops) |
+
+---
+
+## 13. In the browser, clicking Play presses Reset
+
+**Seen in:** v1.4, in the live demo, on a screen with scaling above 100%. **Fixed.**
+
+![Top: Play was clicked and the run was reset. Bottom: Play was clicked and the run is paused](docs/devlog/browser-clicks-before-after.png)
+
+*Screen scaling 125%. The red ring is where the mouse clicked, on Pause/Play. Top: before, it
+pressed Reset (lit up) and the run went on. Bottom: after, it paused the run.*
+
+### Why
+
+The app turns the mouse position into its own layout units by comparing two sizes from raylib: the
+real pixels it draws, and the "screen size" the mouse is counted in. The app asked raylib for a
+high-DPI window everywhere. In the browser that flag doesn't add any pixels, but it does make
+raylib divide its screen size by the screen's scaling. The mouse was still counted in real pixels,
+so every position came out 1.25 times too far from the top left corner at 125%, and 2 times at
+200%. The mouse on Play (480) counted as 600, which is Reset. At 100% the factor is 1, so nothing
+was wrong there, and that was the only scaling the clicks had been checked at.
+
+### What I tried
+
+- Clicking Play, Analytics and Light in headless Edge at five scalings, to see it happen first.
+- What I did: ask for the high-DPI window only on the desktop. In the browser the app already
+  sizes the canvas to the real pixels itself (see #11), so the picture stays just as sharp.
+
+### Before and after
+
+| | Before | After |
+|---|---|---|
+| Click Play at 125% | Reset | Pause |
+| Click Analytics at 125% | Pause | Analytics |
+| Setups where all three clicks worked (100% to 200%, narrow window, scrolled page) | 1 of 7 | 7 of 7 |
+| Scaling changes from 100% to 200% while the page is open | not checked | works |

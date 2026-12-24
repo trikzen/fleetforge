@@ -470,8 +470,14 @@ int main() {
         }
 
         // Smooth edges on the rounded corners and circles, where the graphics card can.
+        unsigned int flags = FLAG_MSAA_4X_HINT | FLAG_WINDOW_RESIZABLE;
+#if !defined(__EMSCRIPTEN__)
         // High DPI: a window with all of the screen's real pixels, not a stretched one.
-        SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_WINDOW_HIGHDPI | FLAG_WINDOW_RESIZABLE);
+        // Not in the browser, where screen_scale sizes the canvas itself. There this flag only
+        // makes raylib report a smaller screen than the mouse moves on, so clicks land wrong.
+        flags |= FLAG_WINDOW_HIGHDPI;
+#endif
+        SetConfigFlags(flags);
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
         SetWindowMinSize(config.minWindowWidth, config.minWindowHeight);
         // raylib closes the window on Escape. Here Escape leaves full screen, and pressing it
