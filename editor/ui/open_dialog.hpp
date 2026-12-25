@@ -38,6 +38,7 @@ private:
     std::vector<Entry> entries_;
     std::size_t chosen_ = 0;
     int firstRow_ = 0;  // of the tiles, for scrolling
+    int rows_ = 3;      // of tiles, on screen at once
     bool open_ = false;
 };
 

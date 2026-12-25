@@ -24,6 +24,9 @@ struct MapLayout {
     std::optional<GridPos> cellAt(Vector2 point, const Map& map) const;
 };
 
+// Room under a map for the legend, if the map has no access zones or not. For the app's layout.
+constexpr float kLegendRoom = 64;
+
 // Which robots show a battery bar (with batteries on). The one under the mouse always does.
 enum class BatteryBars { Off, LowOrCharging, All };
 

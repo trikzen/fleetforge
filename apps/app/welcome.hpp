@@ -5,6 +5,9 @@
 
 namespace ff {
 
+// The smallest window it fits in, in layout pixels.
+constexpr Vector2 kWelcomeSize = {1280, 690};
+
 struct WelcomeClicks {
     bool warehouse = false;    // the Warehouse card was clicked
     bool overButton = false;   // the mouse is on something you can click

@@ -93,6 +93,7 @@ if(FLEETFORGE_BUILD_TESTS)
     apps/app/map_list.cpp
     apps/app/saved_runs.cpp
     apps/app/shortcuts.cpp
+    apps/app/ui_layout.cpp
     editor/tests/boundary_test.cpp
     editor/tests/map_checks_test.cpp
     editor/tests/map_document_test.cpp
@@ -120,7 +121,8 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/event_log_test.cpp
     tests/strategy_test.cpp
     tests/traffic_test.cpp
-    tests/travel_times_test.cpp)
+    tests/travel_times_test.cpp
+    tests/ui_layout_test.cpp)
   target_link_libraries(tests PRIVATE editor_core engine loaders GTest::gtest_main project_warnings)
   # So the tests find maps/ no matter where they are run from.
   target_compile_definitions(tests PRIVATE FLEETFORGE_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
@@ -175,6 +177,7 @@ if(FLEETFORGE_BUILD_APP)
   # Buttons, sliders and cards, shared by every page of the app.
   add_library(widgets STATIC
     apps/app/cards.cpp
+    apps/app/scroll_area.cpp
     apps/app/widgets.cpp)
   target_link_libraries(widgets PUBLIC render PRIVATE project_warnings)
 
@@ -193,6 +196,7 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/saved_runs.cpp
     apps/app/scenario_pictures.cpp
     apps/app/shortcuts.cpp
+    apps/app/ui_layout.cpp
     apps/app/welcome.cpp)
   target_link_libraries(app PRIVATE editor_ui widgets render engine loaders raylib project_warnings)
 

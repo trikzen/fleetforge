@@ -27,6 +27,9 @@
   // Space is a key of the app (pause, or a space in a map's name). Without this the browser may
   // also use it, to scroll.
   window.addEventListener('keypress', function (e) { if (e.key === ' ') e.preventDefault(); });
+  // The app takes the mouse wheel for itself. With Ctrl it is the browser's, for zooming.
+  window.addEventListener('wheel', function (e) { if (e.ctrlKey) e.stopPropagation(); }, true);
+  window.addEventListener('mousewheel', function (e) { if (e.ctrlKey) e.stopPropagation(); }, true);
   // Shows a text in the middle of the page; an empty one takes the loading screen away. Emscripten
   // calls this while it downloads, and if the app stops with an error.
   function showStatus(text) {

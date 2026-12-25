@@ -21,9 +21,11 @@ constexpr float kKeyRow = 26;
 constexpr float kKeyColumn = 82;  // room for the widest key badge, "1 to 4"
 constexpr float kSectionGap = 14;
 
-// Draws what is on the card, from the top down, and returns where it ends. With `measuring` it only
-// adds up the heights: the background has to be drawn first, and needs to know how high it is.
-float contents(Widgets& widgets, float x, float y, bool measuring) {
+// Draws what is on the card, from the top down, and returns where it ends. `wide`: what comes after
+// the shortcuts goes to the right of them. With `measuring` it only adds up the heights: the
+// background has to be drawn first, and needs to know how high it is.
+float contents(Widgets& widgets, float x, float y, bool wide, bool measuring) {
+    const float top = y;
     const Theme& t = widgets.theme();
     const auto line = [&](const std::string& text, TextStyle style, Color colour) {
         if (!measuring) {
@@ -56,6 +58,11 @@ float contents(Widgets& widgets, float x, float y, bool measuring) {
     for (const Shortcut& shortcut : appShortcuts()) {
         keyRow(shortcut.badge, shortcut.text);
     }
+    const float shortcutsEnd = y;
+    if (wide) {
+        x += kWidth - kPad;
+        y = top + measureLogo(TextStyle::Logo).y + 8 + 2 * kLine;  // next to the first title
+    }
     title("IN THE MAP EDITOR");
     for (const KeyHelp& key : editorKeys()) {
         keyRow(key.badge, key.text);
@@ -66,18 +73,24 @@ float contents(Widgets& widgets, float x, float y, bool measuring) {
 
     y += kSectionGap;
     line("C++20 and raylib", TextStyle::Small, t.textMuted);
-    return y;
+    return std::max(y, shortcutsEnd);
 }
 
 }  // namespace
 
-bool drawHelpCard(Rectangle button, const Theme& theme) {
+bool HelpCard::draw(Rectangle button, Vector2 window, const Theme& theme) {
     Widgets widgets;
     widgets.begin(theme, false);
-    const float left = button.x + button.width - kWidth;  // its right edge is the button's
     const float top = button.y + button.height + 20;  // just under the top bar
-    const float bottom = contents(widgets, left + kPad, top + kPad, true);
-    const Rectangle card{left, top, kWidth, bottom + kPad - 6 - top};
+    const float room = window.y - top - 16;
+    const auto heightOf = [&](bool wide) {
+        return contents(widgets, 0, 0, wide, true) + 2 * kPad - 6;
+    };
+    const bool wide = heightOf(false) > room;
+    const float width = wide ? 2 * kWidth - kPad : kWidth;
+    const float height = heightOf(wide);
+    // Its right edge is the button's.
+    const Rectangle card{button.x + button.width - width, top, width, std::min(height, room)};
 
     // A soft shadow, so it doesn't look like one of the cards of the page under it.
     for (int i = 1; i <= 4; ++i) {
@@ -86,7 +99,9 @@ bool drawHelpCard(Rectangle button, const Theme& theme) {
                               card.height + 2 * grow}, 0.05f, 6, Fade(BLACK, 0.025f));
     }
     drawCard(card, theme);
-    contents(widgets, left + kPad, top + kPad, false);
+    const float up = scroll_.begin(card, height);
+    contents(widgets, card.x + kPad, top + kPad - up, wide, false);
+    scroll_.end(theme);
 
     return IsMouseButtonPressed(MOUSE_BUTTON_LEFT) &&
            !CheckCollisionPointRec(mousePosition(), card);

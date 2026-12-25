@@ -16,6 +16,7 @@
 #include "apps/app/saved_runs.hpp"
 #include "apps/app/screens.hpp"
 #include "apps/app/shortcuts.hpp"
+#include "apps/app/ui_layout.hpp"
 #include "apps/app/welcome.hpp"
 #include "editor/ui/map_editor.hpp"
 #include "engine/config.hpp"
@@ -35,6 +36,9 @@
 #endif
 
 namespace {
+
+// The Analytics and Map editor tabs with their top bar, in layout pixels.
+constexpr Vector2 kSmallestPage = {1360, 560};
 
 // The slider's breakdowns per hour of driving, as the simulation's steps between breakdowns.
 int stepsBetweenBreakdowns(const ff::Config& config, int perHour) {
@@ -110,6 +114,8 @@ struct App {
     ff::Config config;
     std::vector<ff::Map> maps;  // same order as config.maps; addMap() adds to both
     ff::Screens screens;       // welcome screen or warehouse, and the help card
+    int columns = 2;           // of cards in the panel; see chooseLayout()
+    ff::HelpCard help;
     bool handShown = false;    // the mouse is a pointing hand now
     ff::Settings settings;
     ff::Simulation sim;
@@ -409,6 +415,31 @@ void runHeadlessTicks(App& app, double budgetSeconds) {
     }
 }
 
+// Chooses how big everything is and in how many columns the cards go. Returns the window's size in
+// layout pixels. All tabs get the same scale, so the top bar doesn't change when you click one, except
+// when the browser is zoomed in so far that a tab without a map would not fit any more.
+Vector2 layOut(App& app) {
+    const ff::Picture picture = ff::currentPicture();
+    if (picture.width <= 0 || picture.height <= 0) {
+        return ff::updateScreenScale(picture, 1);
+    }
+    const ff::StressTest& stress = app.sim.stressTest();
+    const ff::WindowSize size{picture.width, picture.height, picture.pixelRatio,
+                              picture.usualPixelRatio};
+    const ff::UiNeeds needs{static_cast<float>(app.config.topBarHeight), ff::kLegendRoom,
+                            app.panel.size(2, app.settings, stress),
+                            app.panel.size(3, app.settings, stress)};
+    const ff::UiLayout layout = ff::chooseLayout(size, needs, app.columns);
+    app.columns = layout.columns;
+    float scale = layout.scale;
+    if (app.screens.onWelcome()) {
+        scale = ff::scaleToFit(scale, size, ff::kWelcomeSize.x, ff::kWelcomeSize.y);
+    } else if (app.settings.tab != ff::Tab::Simulation) {
+        scale = ff::scaleToFit(scale, size, kSmallestPage.x, kSmallestPage.y);
+    }
+    return ff::updateScreenScale(picture, scale);
+}
+
 // A frame of the welcome screen. The app behind it stands still: no ticks, for the live run or for a
 // Run button's, and nothing of it is changed except the theme.
 void updateDrawWelcome(App& app, Vector2 window) {
@@ -438,7 +469,7 @@ void UpdateDrawFrame(App& app) {
     // and the cards on the right; on the other tabs one page over the full width.
     // All of it in layout pixels; screen_scale turns those into the screen's real ones.
     // A bigger window has more of them: the map and the charts get the extra room.
-    const Vector2 window = ff::updateScreenScale(app.config.windowWidth, app.config.windowHeight);
+    const Vector2 window = layOut(app);
     if (app.screens.onWelcome()) {
         updateDrawWelcome(app, window);
         return;
@@ -446,7 +477,7 @@ void UpdateDrawFrame(App& app) {
     const float width = window.x;
     const float height = window.y;
     const float bar = static_cast<float>(app.config.topBarHeight);
-    const float panelWidth = static_cast<float>(app.config.panelWidth);
+    const float panelWidth = app.panel.size(app.columns, app.settings, app.sim.stressTest()).width;
     const Rectangle topBar{0, 0, width, bar};
     const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
     const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
@@ -497,14 +528,14 @@ void UpdateDrawFrame(App& app) {
     }
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
-                       app.sim.stressTest(), app.screens.helpOpen());
+                       app.sim.stressTest(), app.screens.helpOpen(), app.columns);
     std::optional<ff::editor::MapToRun> painted;
     if (tab == ff::Tab::MapEditor) {
         painted = app.editor.draw(app.panel.freeBar(), page, theme, app.settings.robotCount,
                                   underCard);
     }
     ff::hideMouse(false);
-    if (app.screens.helpOpen() && ff::drawHelpCard(app.panel.helpButton(), theme)) {
+    if (app.screens.helpOpen() && app.help.draw(app.panel.helpButton(), window, theme)) {
         app.screens.closeHelp();
     }
     ff::endScaledDrawing();

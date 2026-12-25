@@ -1,6 +1,7 @@
 #pragma once
 
 #include "apps/app/saved_runs.hpp"
+#include "apps/app/scroll_area.hpp"
 #include "apps/app/widgets.hpp"
 #include "engine/run_timeline.hpp"
 #include "engine/simulation.hpp"
@@ -48,12 +49,18 @@ private:
     void drawThisRun(Rectangle area, const Config& config, const Simulation& sim,
                      const RunTimeline& timeline);
 
+    AnalyticsClicks drawPage(Rectangle area, const Theme& theme, const Config& config,
+                             const Simulation& sim, const RunTimeline& timeline, SavedRuns& saved,
+                             const HeadlessStatus& headless);
+
     Widgets widgets_;
+    ScrollArea scroll_;
     Page page_ = Page::ThisRun;
     Range range_ = Range::WholeRun;
 };
 
-// The Compare runs page (compare_page.cpp).
+// The Compare runs page (compare_page.cpp), and the height its list needs.
+float comparePageHeight(const SavedRuns& saved);
 void drawComparePage(Rectangle area, Widgets& widgets, SavedRuns& saved,
                      const HeadlessStatus& headless, AnalyticsClicks& clicks);
 

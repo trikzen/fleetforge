@@ -1,8 +1,12 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 
+#include "apps/app/scroll_area.hpp"
+#include "apps/app/ui_layout.hpp"
 #include "apps/app/widgets.hpp"
 #include "engine/config.hpp"
 #include "engine/stress_test.hpp"
@@ -52,6 +56,8 @@ struct PanelClicks {
     bool reset = false;       // a fresh run: tick 0, every simulation setting back to default
 };
 
+class Card;  // the inside of one card, see control_panel.cpp
+
 // The top bar (tabs, pause, speed, and what is running) and, on the Simulation tab, the cards on
 // the right (fleet, orders, map, things that go wrong, appearance, experiments). It never touches the simulation: it only edits
 // the settings and reports clicks. The counters and the stress test are handed to it to show.
@@ -59,8 +65,12 @@ class ControlPanel {
 public:
     explicit ControlPanel(const Config& config);
 
+    // How big the panel is with its cards in two and in three columns, worked out from what is on them.
+    PanelSize size(int columns, const Settings& settings, const StressTest& stress);
+
+    // `columns`: how many to put the cards in, 2 or 3.
     PanelClicks draw(Rectangle topBar, Rectangle cards, const Theme& theme, Settings& settings,
-                     const Counters& counters, const StressTest& stress, bool helpOpen);
+                     const Counters& counters, const StressTest& stress, bool helpOpen, int columns);
 
     // The part of the top bar that was left empty: on the Map editor tab there is no run to
     // control, so that page puts its own buttons there.
@@ -73,6 +83,17 @@ public:
     bool isTyping() const { return widgets_.typing(); }
 
 private:
+    // One card: in which column it goes, counted from 0, and what is on it. Cards in the same column
+    // go under each other in the order of the list.
+    struct PanelCard {
+        int columnOfTwo;
+        int columnOfThree;
+        // std::function: holds any lambda, and what it captured. C's function pointer can't do that.
+        std::function<void(Card&)> contents;
+    };
+    // All cards of the panel. A new one is one more entry here, and a new setting one more line in
+    // an entry: heights, columns and the scale follow from that.
+    std::vector<PanelCard> cards(Settings& settings, PanelClicks& clicks, const StressTest& stress);
     void drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
                     bool helpOpen, PanelClicks& clicks);
     // Both go between `leftEnd` and `right`, and end at `right`, before the "?" button.
@@ -80,12 +101,13 @@ private:
                       const Counters& counters);  // Simulation tab
     void drawRunSetup(Rectangle area, float leftEnd, float right,
                       const Settings& settings);  // Analytics tab
-    void drawMapList(Settings& settings, float bottom);  // the list stays above `bottom`
+    void drawMapList(Settings& settings, Rectangle area);  // the list stays inside `area`
     void drawSeedRow(Settings& settings);
 
     const Config& config_;
     Widgets widgets_;
     bool mapListOpen_ = false;
+    ScrollArea scroll_;  // for when the cards are higher than the window
     Rectangle freeBar_{};
     Rectangle helpButton_{};
     Rectangle mapBox_{};  // where the map picker was drawn, for the list that opens at it

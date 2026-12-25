@@ -110,7 +110,7 @@ and goes on where it was. The **?** at the top right shows what the app is and a
 version is the same app, filling the page.
 
 The top bar has pause, a Reset button, the speed (with a Max button) and live counters. The map is on the left with a
-legend under it, and the settings are on cards on the right: **Fleet** (robots, strategy, pathfinding),
+legend under it, and the settings are on cards on the right, in two columns, or three where the window is wide and low: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
 **Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
 break a robot), **Appearance** (light or dark, battery bars) and
@@ -128,7 +128,7 @@ a brush, lines, boxes or fill, with undo. It checks the map while you draw (can 
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 
-Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). <kbd>Esc</kbd> also closes the **?** card. On the welcome screen only the theme and full screen keys work. On the Map editor tab <kbd>1</kbd> to <kbd>6</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room.
+Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). <kbd>Esc</kbd> also closes the **?** card. On the welcome screen only the theme and full screen keys work. On the Map editor tab <kbd>1</kbd> to <kbd>6</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room, and with space to spare the text grows a little too. In the browser, zoom (<kbd>Ctrl</kbd> with <kbd>+</kbd>, <kbd>-</kbd> or the mouse wheel) makes everything bigger or smaller; cards that no longer fit can be scrolled.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 

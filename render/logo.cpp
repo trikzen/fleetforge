@@ -63,8 +63,17 @@ void drawLogo(Vector2 at, TextStyle style, const Theme& theme) {
     const float line = std::floor(kBaseline * size / realPixel()) * realPixel();
     const Vector2 middle{start.x + before + letter / 2, start.y + line - kMiddle * size};
     drawSmoothCircle(middle, kRadius * size, kCircle);
-    const float side = kSide * size;
-    DrawRectangleRounded({middle.x - side / 2, middle.y - side / 2, side, side}, 0.23f, 6, kSquare);
+    // On whole real pixels, so that all four sides are sharp. In the top bar the corners would be
+    // rounded by less than a pixel, which only looks like a dent: there it is a plain square.
+    const float side = std::round(kSide * size / realPixel()) * realPixel();
+    const Vector2 corner = onPixel({middle.x - side / 2, middle.y - side / 2});
+    const Rectangle square{corner.x, corner.y, side, side};
+    constexpr float kRoundness = 0.23f;  // the corners' radius, as a share of half a side
+    if (kRoundness * side / 2 < 1.5f * realPixel()) {
+        DrawRectangleRec(square, kSquare);
+    } else {
+        DrawRectangleRounded(square, kRoundness, 6, kSquare);
+    }
 }
 
 Vector2 measureLogo(TextStyle style) { return measureText("FleetForge", style); }

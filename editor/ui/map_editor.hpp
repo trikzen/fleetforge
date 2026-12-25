@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 
+#include "apps/app/scroll_area.hpp"
 #include "apps/app/widgets.hpp"
 #include "editor/core/map_checks.hpp"
 #include "editor/core/map_document.hpp"
@@ -53,6 +54,8 @@ private:
     MapDocument document_;
     std::string mapFolder_;
     Widgets widgets_;
+    float checksHeight_ = 0;  // of the list of checks, the last time it was drawn
+    ScrollArea scroll_;  // the cards on the right, in a low window
     OpenDialog dialog_;
     Cell paint_ = Cell::Shelf;
     Tool tool_ = Tool::Brush;

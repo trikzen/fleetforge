@@ -292,6 +292,23 @@ void drawShelvesCard(Rectangle box, const Theme& theme, const Map& map, const Sh
 AnalyticsClicks AnalyticsTab::draw(Rectangle area, const Theme& theme, const Config& config,
                                    const Simulation& sim, const RunTimeline& timeline,
                                    SavedRuns& saved, const HeadlessStatus& headless) {
+    // In a low window the charts get lower, down to this; from there on the page scrolls.
+    constexpr float kLowestThisRun = 540;
+    const float needed = page_ == Page::ThisRun
+                             ? kLowestThisRun
+                             : kHeaderTop + kButtonHeight + kCardGap + comparePageHeight(saved) + kPagePad;
+    DrawRectangleRec(area, theme.background);
+    const float height = std::max(area.height, needed);
+    const float up = scroll_.begin(area, height);
+    const AnalyticsClicks clicks = drawPage({area.x, area.y - up, area.width, height}, theme, config,
+                                            sim, timeline, saved, headless);
+    scroll_.end(theme);
+    return clicks;
+}
+
+AnalyticsClicks AnalyticsTab::drawPage(Rectangle area, const Theme& theme, const Config& config,
+                                   const Simulation& sim, const RunTimeline& timeline,
+                                   SavedRuns& saved, const HeadlessStatus& headless) {
     AnalyticsClicks clicks;
     widgets_.begin(theme, false);
     DrawRectangleRec(area, theme.background);
