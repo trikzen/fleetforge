@@ -4,34 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FleetForge: warehouse robots bidding for orders</title>
+  <meta name="description" content="Warehouse robots plan routes with A* and win orders in an auction. C++20 and raylib, compiled to WebAssembly.">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <style>
-    body { margin: 0; background: #111; color: #ddd; font: 16px/1.5 system-ui, sans-serif; }
-    main { padding: 16px; }
-    h1 { font-size: 22px; margin: 0 0 4px; }
-    p { margin: 4px 0 12px; color: #aaa; }
-    /* As wide as the page. As high as the 1360x880 layout needs, or more if the window has room
-       under the text above it. The app fits itself to whatever size this gives. */
-    canvas { display: block; width: 100%; background: #000; outline: none;
-             height: max(calc(min(100vw - 32px, 1360px) * 880 / 1360), calc(100vh - 160px)); }
-    kbd { background: #333; border-radius: 4px; padding: 1px 6px; color: #fff; }
-    #status { color: #888; }
+    /* The app is the whole page, like the desktop window. These are the dark theme's colours
+       (render/theme.cpp), the one the app starts in: background, and textMuted for the text. */
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #1b1c20; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 20px;
+               align-items: center; justify-content: center; pointer-events: none;
+               color: #9aa0a9; font: 15px/1.5 "JetBrains Mono", ui-monospace, Consolas, Menlo, monospace; }
+    #loading[hidden] { display: none; }
   </style>
 </head>
 <body>
-<main>
-  <h1>FleetForge</h1>
-  <p>Warehouse robots plan routes with A* and win orders in an auction. C++20 and raylib, compiled to WebAssembly.</p>
-  <p><kbd>Space</kbd> pause &nbsp; <kbd>1</kbd> to <kbd>4</kbd> speed 1×, 5×, 20×, max &nbsp; <kbd>S</kbd> switch strategy &nbsp; <kbd>P</kbd> switch pathfinding &nbsp; <kbd>B</kbd> batteries on or off &nbsp; <kbd>K</kbd> random breakdowns &nbsp; <kbd>T</kbd> switch theme. Draw your own warehouse on the Map editor tab. Click a robot to break it, click it again to fix it. The button at the top right is full screen.</p>
-  <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
-  <p id="status">Loading…</p>
-</main>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="loading">
+  <img src="favicon.svg" width="56" height="56" alt="">
+  <span id="status">Loading…</span>
+</div>
 <script>
-  // Space is a key of the app (pause, or a space in a map's name). Without this it also scrolls the page.
+  // Space is a key of the app (pause, or a space in a map's name). Without this the browser may
+  // also use it, to scroll.
   window.addEventListener('keypress', function (e) { if (e.key === ' ') e.preventDefault(); });
+  // Shows a text in the middle of the page; an empty one takes the loading screen away. Emscripten
+  // calls this while it downloads, and if the app stops with an error.
+  function showStatus(text) {
+    document.getElementById('status').textContent = text;
+    document.getElementById('loading').hidden = !text;
+  }
   var Module = {
     canvas: document.getElementById('canvas'),
-    setStatus: function (text) { document.getElementById('status').textContent = text; },
-    onRuntimeInitialized: function () { document.getElementById('status').textContent = ''; },
+    setStatus: function (text) { if (text) showStatus(text); },
+    onRuntimeInitialized: function () { showStatus(''); },
   };
 </script>
 {{{ SCRIPT }}}

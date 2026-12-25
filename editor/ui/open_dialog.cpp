@@ -51,7 +51,8 @@ void OpenDialog::addFile(const std::string& path) {
     firstRow_ = std::max(0, rowsOf(entries_.size()) - kRows);
 }
 
-std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& theme, int robots) {
+std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& theme, int robots,
+                                                  bool underCard) {
     widgets_.begin(theme, false);
     DrawRectangleRec(page, Fade(theme.background, 0.8f));
     const float height = std::min(kHeight, page.height - 24);
@@ -99,12 +100,13 @@ std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& t
     const float buttons = bottom - kButton;
     const Rectangle openBox{right + width - 170, buttons, 170, kButton};
     const Rectangle cancel{openBox.x - 108, buttons, 100, kButton};
-    const bool pressed = widgets_.button(openBox, "Open in editor", ok) || IsKeyPressed(KEY_ENTER);
+    const bool pressed = widgets_.button(openBox, "Open in editor", ok) ||
+                         (!underCard && IsKeyPressed(KEY_ENTER));
     if (pressed && ok) {
         open_ = false;
         return entry;  // a copy; the list stays as it is
     }
-    if (widgets_.button(cancel, "Cancel") || IsKeyPressed(KEY_ESCAPE)) {
+    if (widgets_.button(cancel, "Cancel") || (!underCard && IsKeyPressed(KEY_ESCAPE))) {
         open_ = false;
     }
     return std::nullopt;

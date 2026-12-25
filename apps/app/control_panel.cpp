@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "apps/app/saved_runs.hpp"
+#include "render/logo.hpp"
 #include "render/screen_scale.hpp"
 #include "render/text.hpp"
 
@@ -274,7 +275,7 @@ ControlPanel::ControlPanel(const Config& config) : config_(config) {}
 
 PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& theme,
                                Settings& settings, const Counters& counters,
-                               const StressTest& stress) {
+                               const StressTest& stress, bool helpOpen) {
     PanelClicks clicks;
     // While the map list is open it lies over other controls, so those must ignore the mouse.
     widgets_.begin(theme, mapListOpen_);
@@ -282,7 +283,7 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
     // Remembered first: a click on a tab changes settings.tab, but this frame finishes the page
     // it started. The new one is drawn from the next frame on.
     const Tab tab = settings.tab;
-    drawTopBar(topBar, settings, counters, clicks);
+    drawTopBar(topBar, settings, counters, helpOpen, clicks);
     if (tab != Tab::Simulation) {
         return clicks;  // the other page fills the space under the bar itself
     }
@@ -382,7 +383,7 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
 }
 
 void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
-                              PanelClicks& clicks) {
+                              bool helpOpen, PanelClicks& clicks) {
     const Theme& t = widgets_.theme();
     DrawRectangleRec(area, t.topBar);
     DrawRectangleRec({area.x, area.y + area.height - 1, area.width, 1}, t.line);
@@ -394,8 +395,13 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     const float spread = std::clamp(extra / 12, 0.0f, 24.0f);
     const float sliderWidth = std::clamp(kSpeedSlider + extra / 4, kSpeedSlider, kMaxSpeedSlider);
 
-    drawMiddle("FleetForge", x, middle, TextStyle::Title, t.text);
-    x += measureText("FleetForge", TextStyle::Title).x + 16 + spread;
+    // The name is the way back to the welcome screen. As high as the bar, so it is easy to hit.
+    const Vector2 logo = measureLogo(TextStyle::Logo);
+    drawLogo({x, middle - logo.y / 2}, TextStyle::Logo, t);
+    const Rectangle home{x, area.y, logo.x, area.height};
+    clicks.overHome = widgets_.hovered(home);
+    clicks.home = widgets_.clicked(home);
+    x += logo.x + 16 + spread;
 
     const Tab openTab = settings.tab;  // a click below changes settings.tab; see draw()
     for (std::size_t i = 0; i < kTabNames.size(); ++i) {
@@ -413,7 +419,9 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
                                kButtonHeight};
     clicks.fullScreen = widgets_.button(fullScreen, "");
     fullScreenIcon({fullScreen.x + kButtonHeight / 2, middle}, t.text);
-    const float right = fullScreen.x - 14;
+    helpButton_ = {fullScreen.x - 8 - kButtonHeight, top, kButtonHeight, kButtonHeight};
+    clicks.help = widgets_.button(helpButton_, "?", helpOpen);
+    const float right = helpButton_.x - 14;
     freeBar_ = {x, area.y, right - x, area.height};
     if (openTab == Tab::MapEditor) {
         return;
@@ -455,15 +463,17 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     x += 56 + 14;
 
     if (openTab == Tab::Simulation) {
-        drawCounters(area, right, counters);
+        drawCounters(area, x, right, counters);
     } else {
         drawRunSetup(area, x, right, settings);
     }
 }
 
 // Live counters, each in a rounded box: the name in grey, the number in bold. They end at `right`,
-// so longer numbers grow into the empty part of the bar and not off its end.
-void ControlPanel::drawCounters(Rectangle area, float right, const Counters& counters) {
+// so longer numbers grow into the empty part of the bar and not off its end. When that is full, in
+// a narrow window, the boxes get tighter, and if that isn't enough the last ones are left out.
+void ControlPanel::drawCounters(Rectangle area, float leftEnd, float right,
+                                const Counters& counters) {
     const Theme& t = widgets_.theme();
     const float middle = area.y + area.height / 2;
     const float top = middle - kButtonHeight / 2;
@@ -473,24 +483,38 @@ void ControlPanel::drawCounters(Rectangle area, float right, const Counters& cou
         {"Busy", std::to_string(counters.busy)},
         {"Tick", std::to_string(counters.tick)},
     };
-    constexpr float kGap = 6;
-    const auto widthOf = [](const auto& counter) {
-        return measureText(counter.first, TextStyle::Body).x + 10 +
-               measureText(counter.second, TextStyle::Strong).x + 24;
+    float gap = 6;       // between the boxes
+    float pad = 12;      // inside a box, left and right
+    float nameGap = 10;  // between the name and the number
+    const auto widthOf = [&](const auto& counter) {
+        return measureText(counter.first, TextStyle::Body).x + nameGap +
+               measureText(counter.second, TextStyle::Strong).x + 2 * pad;
     };
-    float x = right + kGap;
-    for (const auto& counter : shown) {
-        x -= widthOf(counter) + kGap;
+    std::size_t count = std::size(shown);
+    const auto leftOf = [&] {  // where the row starts, if it ends at `right`
+        float x = right + gap;
+        for (std::size_t i = 0; i < count; ++i) {
+            x -= widthOf(shown[i]) + gap;
+        }
+        return std::round(x);
+    };
+    if (leftOf() < leftEnd) {
+        gap = 4;
+        pad = 8;
+        nameGap = 6;
     }
-    x = std::round(x);
-    for (const auto& counter : shown) {
-        const auto& [name, value] = counter;  // structured binding: the pair's two halves
+    while (count > 1 && leftOf() < leftEnd) {
+        --count;
+    }
+    float x = leftOf();
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& [name, value] = shown[i];  // structured binding: the pair's two halves
         const float nameWidth = measureText(name, TextStyle::Body).x;
-        const float width = widthOf(counter);
+        const float width = widthOf(shown[i]);
         DrawRectangleRounded({x, top, width, kButtonHeight}, 1.0f, 8, t.control);
-        drawMiddle(name, x + 12, middle, TextStyle::Body, t.textMuted);
-        drawMiddle(value, x + 12 + nameWidth + 10, middle, TextStyle::Strong, t.text);
-        x += width + kGap;
+        drawMiddle(name, x + pad, middle, TextStyle::Body, t.textMuted);
+        drawMiddle(value, x + pad + nameWidth + nameGap, middle, TextStyle::Strong, t.text);
+        x += width + gap;
     }
 }
 

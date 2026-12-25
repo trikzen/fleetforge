@@ -29,6 +29,7 @@ struct Theme {
     Color card;
     Color line;        // card borders, the edges of the top bar and the panel
     Color text;
+    Color logoText;    // the letters of the FleetForge name
     Color textMuted;   // card titles, labels of sub-settings, hints, the legend
     Color control;     // buttons, unchosen choices, counters in the top bar
     Color controlHover;

@@ -24,6 +24,7 @@ constexpr int kSteadyFrames = 10;
 float fontScale = 1;
 int steadyFrames = 0;
 bool firstFrame = true;
+bool mouseHidden = false;
 
 struct Picture {
     float width = 0;  // in real pixels
@@ -89,7 +90,12 @@ void beginScaledDrawing() {
 
 void endScaledDrawing() { EndMode2D(); }
 
+void hideMouse(bool hidden) { mouseHidden = hidden; }
+
 Vector2 mousePosition() {
+    if (mouseHidden) {
+        return {-10000, -10000};
+    }
     // raylib counts the mouse in the same units as its screen size. Those are real pixels on some
     // systems and not on others, so go by the share of the window.
     const Vector2 mouse = GetMousePosition();

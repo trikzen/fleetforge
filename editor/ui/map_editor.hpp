@@ -29,7 +29,9 @@ public:
 
     // One frame: takes the mouse and the keys, and draws. `bar` is the free part of the top bar,
     // `page` everything under it. `robots` is how many the simulation will start with.
-    std::optional<MapToRun> draw(Rectangle bar, Rectangle page, const Theme& theme, int robots);
+    // `underCard`: a card of the app lies over the page, and Escape and Enter are for that one.
+    std::optional<MapToRun> draw(Rectangle bar, Rectangle page, const Theme& theme, int robots,
+                                 bool underCard);
 
     // True while a name is typed; the app's keys are not shortcuts then.
     bool isTyping() const { return widgets_.typing(); }

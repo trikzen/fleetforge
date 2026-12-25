@@ -40,6 +40,12 @@ Counters countersOf(const Simulation& sim);
 // count; the one that is on the cell now goes before one that just left it.
 const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 point);
 
+// What a cell, a planned route and a robot look like in the flat themes. Also used by the picture
+// on the welcome screen, so that looks like the app.
+Color cellColour(Cell cell, const Theme& theme);
+void drawRouteDot(Vector2 middle, float cellSize, const Theme& theme);
+void drawRobot(Vector2 middle, float cellSize, const Agent& agent, const Theme& theme);
+
 // A lightning bolt in a box of `size` pixels round `middle`: the charging station's mark,
 // yellow unless another colour is given.
 void drawBolt(Vector2 middle, float size, Color colour = kChargerBolt);

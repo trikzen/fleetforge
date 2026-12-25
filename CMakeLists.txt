@@ -92,6 +92,7 @@ if(FLEETFORGE_BUILD_TESTS)
     apps/app/axis.cpp
     apps/app/map_list.cpp
     apps/app/saved_runs.cpp
+    apps/app/shortcuts.cpp
     editor/tests/boundary_test.cpp
     editor/tests/map_checks_test.cpp
     editor/tests/map_document_test.cpp
@@ -112,6 +113,8 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/run_summary_test.cpp
     tests/run_timeline_test.cpp
     tests/saved_runs_test.cpp
+    tests/screens_test.cpp
+    tests/shortcuts_test.cpp
     tests/simulation_test.cpp
     tests/stress_test_test.cpp
     tests/event_log_test.cpp
@@ -157,6 +160,7 @@ if(FLEETFORGE_BUILD_APP)
   # Drawing: the renderers, themes, text and screen scaling.
   add_library(render STATIC
     render/full_screen.cpp
+    render/logo.cpp
     render/renderer.cpp
     render/renderer2d.cpp
     render/screen_scale.cpp
@@ -182,10 +186,14 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/charts.cpp
     apps/app/compare_page.cpp
     apps/app/control_panel.cpp
+    apps/app/help_card.cpp
     apps/app/main.cpp
     apps/app/map_list.cpp
     apps/app/save_csv.cpp
-    apps/app/saved_runs.cpp)
+    apps/app/saved_runs.cpp
+    apps/app/scenario_pictures.cpp
+    apps/app/shortcuts.cpp
+    apps/app/welcome.cpp)
   target_link_libraries(app PRIVATE editor_ui widgets render engine loaders raylib project_warnings)
 
   if(EMSCRIPTEN)
@@ -196,6 +204,11 @@ if(FLEETFORGE_BUILD_APP)
       "--preload-file=${PROJECT_SOURCE_DIR}/assets@/assets"
       "--shell-file=${PROJECT_SOURCE_DIR}/web/shell.html"
       "-sALLOW_MEMORY_GROWTH=1")
-    set_property(TARGET app APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html")
+    set_property(TARGET app APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html"
+      "${PROJECT_SOURCE_DIR}/web/favicon.svg")
+    # The page's icon goes next to it.
+    add_custom_command(TARGET app POST_BUILD
+      COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        "${PROJECT_SOURCE_DIR}/web/favicon.svg" "$<TARGET_FILE_DIR:app>/favicon.svg")
   endif()
 endif()

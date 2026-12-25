@@ -12,7 +12,6 @@ public:
     void draw(const Simulation& sim, float alpha, Rectangle area) const override;
 
 private:
-    Color colourOf(Cell cell) const;
     static void drawBattery(Vector2 middle, float size, float level, bool low);
     void drawPercentage(Vector2 middle, float size, double level) const;
 };

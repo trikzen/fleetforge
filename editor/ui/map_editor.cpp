@@ -76,7 +76,7 @@ MapEditor::MapEditor(std::string name, Map map, std::string mapFolder)
     : document_(std::move(name), std::move(map)), mapFolder_(std::move(mapFolder)) {}
 
 std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const Theme& theme,
-                                        int robots) {
+                                        int robots, bool underCard) {
     // Also when it wasn't open yet: dropping a file on the map is a fine way to open one.
     if (const std::optional<std::string> file = takeFile()) {
         document_.endStroke();
@@ -98,6 +98,9 @@ std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const The
                                  canvas.height - 2 * kMapMargin - kUnderMap});
     const std::optional<GridPos> hovered =
         covered ? std::nullopt : layout.cellAt(mousePosition(), document_.map());
+    if (underCard) {
+        document_.endStroke();  // or it would go on to wherever the mouse is once the card is gone
+    }
     if (!covered) {
         paint(layout, hovered);
     }
@@ -118,7 +121,7 @@ std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const The
         }
     }
     if (dialog_.isOpen()) {
-        if (const auto entry = dialog_.draw(page, theme, robots)) {
+        if (const auto entry = dialog_.draw(page, theme, robots, underCard)) {
             openFrom(*entry);
         }
     }

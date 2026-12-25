@@ -124,6 +124,39 @@ void Renderer::drawLegend(const Map& map, Rectangle area) const {
     }
 }
 
+Color cellColour(Cell cell, const Theme& theme) {
+    switch (cell) {
+        case Cell::Floor:   return theme.floor;
+        case Cell::Wall:    return theme.wall;
+        case Cell::Shelf:   return theme.shelf;
+        case Cell::DropOff: return theme.dropOff;
+        case Cell::Charger: return theme.charger;
+        case Cell::NoAccess: return kNoAccessBase;  // under its stripes
+    }
+    return MAGENTA;  // can't happen; bright, so a forgotten cell type stands out
+}
+
+void drawRouteDot(Vector2 middle, float cellSize, const Theme& theme) {
+    DrawCircleV(middle, std::max(2.0f, cellSize * 0.06f), theme.route);  // smaller is hard to see
+}
+
+void drawRobot(Vector2 middle, float cellSize, const Agent& agent, const Theme& theme) {
+    DrawCircleV(middle, cellSize * 0.44f, theme.robotRing);
+    DrawCircleV(middle, cellSize * 0.38f, robotColour(agent));
+    if (agent.isCarrying()) {
+        const float box = cellSize * 0.3f;
+        DrawRectangleV({middle.x - box / 2, middle.y - box / 2}, {box, box}, kCargoColour);
+    }
+    if (agent.state == AgentState::Broken) {
+        const float arm = cellSize * 0.2f;
+        const float thickness = cellSize * 0.16f;
+        DrawLineEx({middle.x - arm, middle.y - arm}, {middle.x + arm, middle.y + arm}, thickness,
+                   kBrokenMarkColour);
+        DrawLineEx({middle.x - arm, middle.y + arm}, {middle.x + arm, middle.y - arm}, thickness,
+                   kBrokenMarkColour);
+    }
+}
+
 // A lightning bolt, as two triangles. raylib wants the corners counterclockwise.
 void drawBolt(Vector2 middle, float size, Color colour) {
     const auto at = [&](float x, float y) {

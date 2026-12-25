@@ -46,6 +46,9 @@ struct PanelClicks {
     bool breakRobot = false;
     bool stressTest = false;  // start it, or stop it if it is running
     bool fullScreen = false;  // go full screen, or back
+    bool help = false;        // the "?" button
+    bool home = false;        // the name at the top left: back to the welcome screen
+    bool overHome = false;    // the mouse is on it, so it gets the pointing hand
     bool reset = false;       // a fresh run: tick 0, every simulation setting back to default
 };
 
@@ -57,11 +60,13 @@ public:
     explicit ControlPanel(const Config& config);
 
     PanelClicks draw(Rectangle topBar, Rectangle cards, const Theme& theme, Settings& settings,
-                     const Counters& counters, const StressTest& stress);
+                     const Counters& counters, const StressTest& stress, bool helpOpen);
 
     // The part of the top bar that was left empty: on the Map editor tab there is no run to
     // control, so that page puts its own buttons there.
     Rectangle freeBar() const { return freeBar_; }
+    // Where the "?" button is: its card opens under it.
+    Rectangle helpButton() const { return helpButton_; }
     // True while the map list is open; clicks belong to the list then.
     bool isMapListOpen() const { return mapListOpen_; }
     // True while a number is being typed in the seed box; the keys are not shortcuts then.
@@ -69,9 +74,10 @@ public:
 
 private:
     void drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
-                    PanelClicks& clicks);
-    // Both end at `right`, before the full-screen button.
-    void drawCounters(Rectangle area, float right, const Counters& counters);  // Simulation tab
+                    bool helpOpen, PanelClicks& clicks);
+    // Both go between `leftEnd` and `right`, and end at `right`, before the "?" button.
+    void drawCounters(Rectangle area, float leftEnd, float right,
+                      const Counters& counters);  // Simulation tab
     void drawRunSetup(Rectangle area, float leftEnd, float right,
                       const Settings& settings);  // Analytics tab
     void drawMapList(Settings& settings, float bottom);  // the list stays above `bottom`
@@ -81,6 +87,7 @@ private:
     Widgets widgets_;
     bool mapListOpen_ = false;
     Rectangle freeBar_{};
+    Rectangle helpButton_{};
     Rectangle mapBox_{};  // where the map picker was drawn, for the list that opens at it
     Rectangle seedRow_{};  // where the seed box and its Random button go
     std::string seedText_;  // what is in the seed box while you type

@@ -10,18 +10,6 @@
 
 namespace ff {
 
-Color Renderer2D::colourOf(Cell cell) const {
-    switch (cell) {
-        case Cell::Floor:   return theme_.floor;
-        case Cell::Wall:    return theme_.wall;
-        case Cell::Shelf:   return theme_.shelf;
-        case Cell::DropOff: return theme_.dropOff;
-        case Cell::Charger: return theme_.charger;
-        case Cell::NoAccess: return kNoAccessBase;  // under its stripes
-    }
-    return MAGENTA;  // can't happen; bright, so a forgotten cell type stands out
-}
-
 // A small bar across the top of a robot: red when it is low, green otherwise.
 void Renderer2D::drawBattery(Vector2 middle, float size, float level, bool low) {
     const float width = size * 0.8f;
@@ -62,7 +50,7 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
         for (int x = 0; x < map.width(); ++x) {
             // Without batteries there are no charging stations: just the wall they are set in.
             const bool charger = map.at(x, y) == Cell::Charger;
-            Color colour = colourOf(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y));
+            Color colour = cellColour(charger && !sim.batteryOn() ? Cell::Wall : map.at(x, y), theme_);
             // Popular shelves are darker, in proportion to their share of the orders: the top one
             // gets the most, and with skew 1 the second gets half as much (see popular_shelves.cpp).
             const int rank = sim.popularShelvesOn() ? sim.popularityRank({x, y}) : 0;
@@ -94,11 +82,10 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
     }
 
     // 3. Planned routes as small dots, under all the robots.
-    const float dot = std::max(2.0f, size * 0.06f);  // smaller than 2 is hard to see
     for (const Agent& agent : sim.agents()) {
         for (std::size_t i = agent.nextStep; i < agent.path.size(); ++i) {
             const GridPos p = agent.path[i];
-            DrawCircleV(at.centre(static_cast<float>(p.x), static_cast<float>(p.y)), dot, theme_.route);
+            drawRouteDot(at.centre(static_cast<float>(p.x), static_cast<float>(p.y)), size, theme_);
         }
     }
 
@@ -109,20 +96,7 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
         const Vector2 middle =
             at.centre(agent.previous.x + (agent.current.x - agent.previous.x) * alpha,
                       agent.previous.y + (agent.current.y - agent.previous.y) * alpha);
-        DrawCircleV(middle, size * 0.44f, theme_.robotRing);
-        DrawCircleV(middle, size * 0.38f, robotColour(agent));
-        if (agent.isCarrying()) {
-            const float box = size * 0.3f;
-            DrawRectangleV({middle.x - box / 2, middle.y - box / 2}, {box, box}, kCargoColour);
-        }
-        if (agent.state == AgentState::Broken) {
-            const float arm = size * 0.2f;
-            const float thickness = size * 0.16f;
-            DrawLineEx({middle.x - arm, middle.y - arm}, {middle.x + arm, middle.y + arm},
-                       thickness, kBrokenMarkColour);
-            DrawLineEx({middle.x - arm, middle.y + arm}, {middle.x + arm, middle.y - arm},
-                       thickness, kBrokenMarkColour);
-        }
+        drawRobot(middle, size, agent, theme_);
         const bool charging = agent.state == AgentState::Charging;
         // By default only when it matters, to keep the map calm.
         const bool matters = charging || sim.batteryLow(agent);

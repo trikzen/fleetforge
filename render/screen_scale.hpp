@@ -22,4 +22,8 @@ void endScaledDrawing();
 // Where the mouse is, in layout pixels. Use this, not raylib's GetMousePosition().
 Vector2 mousePosition();
 
+// While true, mousePosition() is far outside the window, so nothing sees the mouse over it. For
+// drawing a page that something else lies over: then nothing there lights up or can be clicked.
+void hideMouse(bool hidden);
+
 }  // namespace ff
