@@ -25,10 +25,20 @@ constexpr float kInnerPad = 16;   // inside a card
 constexpr float kTitleRow = 28;
 constexpr float kButton = 34;     // height, as on the other pages
 constexpr float kMapMargin = 24;
+constexpr float kTitleAndPad = 24 + kTitleRow;  // what a card adds to the height of its contents
 constexpr float kUnderMap = 40;   // room for the line under the map
 constexpr double kMessageSeconds = 8;
 
 enum BoxId { kNameBox };
+
+// The heights of the cards' contents, except the checks: those take what is left.
+constexpr float kPaintRow = kButton + 6;
+constexpr float kPaintHeight = 6 * kPaintRow - 6;
+constexpr float kMapHeight = 3 * kButton + 2 * 8;
+constexpr float kLeastChecks = 120;  // about five checks
+// From this height on, all cards go under each other.
+constexpr float kOneColumn = 2 * kPanelPad + kPaintHeight + kButton + kMapHeight + kLeastChecks +
+                             4 * kTitleAndPad + 3 * kCardGap;
 
 struct Paint {
     Cell cell;
@@ -76,7 +86,7 @@ MapEditor::MapEditor(std::string name, Map map, std::string mapFolder)
     : document_(std::move(name), std::move(map)), mapFolder_(std::move(mapFolder)) {}
 
 std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const Theme& theme,
-                                        int robots) {
+                                        int robots, bool underCard) {
     // Also when it wasn't open yet: dropping a file on the map is a fine way to open one.
     if (const std::optional<std::string> file = takeFile()) {
         document_.endStroke();
@@ -91,13 +101,20 @@ std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const The
         handleKeys();
     }
 
-    const Rectangle canvas{page.x, page.y, page.width - kPanelWidth, page.height};
+    // In a low window the cards go in two columns, so the checks stay in sight. A map is about as
+    // wide as it is high, so there is room next to it then.
+    const float panelWidth =
+        page.height < kOneColumn ? 2 * kPanelWidth - 2 * kPanelPad + kCardGap : kPanelWidth;
+    const Rectangle canvas{page.x, page.y, page.width - panelWidth, page.height};
     const MapLayout layout =
         fitMap(document_.map(), {canvas.x + kMapMargin, canvas.y + kMapMargin,
                                  canvas.width - 2 * kMapMargin,
                                  canvas.height - 2 * kMapMargin - kUnderMap});
     const std::optional<GridPos> hovered =
         covered ? std::nullopt : layout.cellAt(mousePosition(), document_.map());
+    if (underCard) {
+        document_.endStroke();  // or it would go on to wherever the mouse is once the card is gone
+    }
     if (!covered) {
         paint(layout, hovered);
     }
@@ -105,7 +122,7 @@ std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const The
     // every frame is little work: it has 2400 cells at most.
     const MapChecks checks = checkMap(document_.map(), WarehouseScenario(), robots);
     drawCanvas(canvas, layout, hovered, checks);
-    drawPanel({canvas.x + canvas.width, page.y, kPanelWidth, page.height}, checks);
+    drawPanel({canvas.x + canvas.width, page.y, panelWidth, page.height}, checks);
 
     // After the panel: a click on Save or Run also ends typing in the name box, and must use the
     // new name.
@@ -118,7 +135,7 @@ std::optional<MapToRun> MapEditor::draw(Rectangle bar, Rectangle page, const The
         }
     }
     if (dialog_.isOpen()) {
-        if (const auto entry = dialog_.draw(page, theme, robots)) {
+        if (const auto entry = dialog_.draw(page, theme, robots, underCard)) {
             openFrom(*entry);
         }
     }
@@ -199,18 +216,27 @@ void MapEditor::drawPanel(Rectangle area, const MapChecks& checks) {
     const Theme& t = widgets_.theme();
     DrawRectangleRec(area, t.panel);
     DrawRectangleRec({area.x, area.y, 1, area.height}, t.line);
-    const float x = area.x + kPanelPad;
-    const float width = area.width - 2 * kPanelPad;
-    float y = area.y + kPanelPad;
+    const bool twoColumns = area.width > kPanelWidth;
+    const float width = kPanelWidth - 2 * kPanelPad;
+    // The checks get the rest of their column, but at least room for the list there is now. If that
+    // is more than there is, the panel scrolls.
+    const float first = kPaintHeight + kButton + 2 * (kTitleAndPad + kCardGap);
+    const float above = kMapHeight + kTitleAndPad + kCardGap + (twoColumns ? 0 : first);
+    const float checksHeight =
+        std::max(area.height - 2 * kPanelPad - above - kTitleAndPad, checksHeight_);
+    const float up = scroll_.begin(
+        area, 2 * kPanelPad + std::max(above + kTitleAndPad + checksHeight, first - kCardGap));
+    const float top = area.y + kPanelPad - up;
+    float x = area.x + kPanelPad;
+    float y = top;
     // The next card down, with this much room under its title.
     const auto card = [&](const std::string& title, float height) {
-        const Rectangle box{x, y, width, height + 24 + kTitleRow};
+        const Rectangle box{x, y, width, height + kTitleAndPad};
         y += box.height + kCardGap;
         return titledCard(box, t, title);
     };
 
-    constexpr float kPaintRow = kButton + 6;
-    const Rectangle paints = card("PAINT", kPaintRow * kPaints.size() - 6);
+    const Rectangle paints = card("PAINT", kPaintHeight);
     for (std::size_t i = 0; i < kPaints.size(); ++i) {
         const Rectangle row{paints.x, paints.y + kPaintRow * static_cast<float>(i), paints.width,
                             kButton};
@@ -237,11 +263,15 @@ void MapEditor::drawPanel(Rectangle area, const MapChecks& checks) {
     const Rectangle tools = card("TOOL", kButton);
     tool_ = static_cast<Tool>(widgets_.choice(tools, kToolNames, static_cast<int>(tool_)));
 
-    drawNameAndSize(card("MAP", 3 * kButton + 2 * 8));
+    if (twoColumns) {
+        x += width + kCardGap;
+        y = top;
+    }
+    drawNameAndSize(card("MAP", kMapHeight));
 
-    // As high as the list turns out, so it is drawn on a card that takes the rest of the panel.
-    drawChecks(checks.list, card("CHECKS", area.y + area.height - kPanelPad - y - 24 - kTitleRow),
-               t);
+    // How high the list is only turns out now; the next frame uses it.
+    checksHeight_ = drawChecks(checks.list, card("CHECKS", checksHeight), t);
+    scroll_.end(t);
 }
 
 void MapEditor::drawNameAndSize(Rectangle area) {

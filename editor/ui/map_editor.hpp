@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 
+#include "apps/app/scroll_area.hpp"
 #include "apps/app/widgets.hpp"
 #include "editor/core/map_checks.hpp"
 #include "editor/core/map_document.hpp"
@@ -29,7 +30,9 @@ public:
 
     // One frame: takes the mouse and the keys, and draws. `bar` is the free part of the top bar,
     // `page` everything under it. `robots` is how many the simulation will start with.
-    std::optional<MapToRun> draw(Rectangle bar, Rectangle page, const Theme& theme, int robots);
+    // `underCard`: a card of the app lies over the page, and Escape and Enter are for that one.
+    std::optional<MapToRun> draw(Rectangle bar, Rectangle page, const Theme& theme, int robots,
+                                 bool underCard);
 
     // True while a name is typed; the app's keys are not shortcuts then.
     bool isTyping() const { return widgets_.typing(); }
@@ -51,6 +54,8 @@ private:
     MapDocument document_;
     std::string mapFolder_;
     Widgets widgets_;
+    float checksHeight_ = 0;  // of the list of checks, the last time it was drawn
+    ScrollArea scroll_;  // the cards on the right, in a low window
     OpenDialog dialog_;
     Cell paint_ = Cell::Shelf;
     Tool tool_ = Tool::Brush;

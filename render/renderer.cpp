@@ -12,7 +12,7 @@ namespace ff {
 
 namespace {
 
-constexpr int kMargin = 24;        // empty space round the map, in pixels
+constexpr int kMargin = 14;        // empty space round the map, in pixels
 constexpr int kLegendRow = 26;
 constexpr int kLegendIcon = 16;
 
@@ -27,8 +27,45 @@ bool hasNoAccess(const Map& map) {
     return false;
 }
 
-// Room under the map for the legend: two rows, and a third if the map has no access zones.
-int legendHeight(const Map& map) { return 12 + kLegendRow * (hasNoAccess(map) ? 3 : 2); }
+constexpr const char* kLegendNames[] = {"Robot",         "Carrying",     "Blocked", "Broken",
+                                        "Order waiting", "Robot coming", "Charger", "Low battery",
+                                        "No access"};
+constexpr int kLegendColumns = 4;   // at most
+constexpr float kLegendGap = 14;    // between two columns, at least
+constexpr float kLegendText = kLegendIcon + 12;  // from the start of an icon to its name
+
+int legendCount(const Map& map) { return hasNoAccess(map) ? 9 : 8; }
+
+// How wide column `column` is if the legend has `columns` of them: its longest name decides.
+float legendColumnWidth(int count, int columns, int column) {
+    float width = 0;
+    for (int i = column; i < count; i += columns) {
+        width = std::max(width, kLegendText + measureText(kLegendNames[i], TextStyle::Body).x);
+    }
+    return width;
+}
+
+float legendWidth(int count, int columns) {
+    float width = kLegendGap * static_cast<float>(columns - 1);
+    for (int column = 0; column < columns; ++column) {
+        width += legendColumnWidth(count, columns, column);
+    }
+    return width;
+}
+
+// Four columns, or fewer in a narrow place (with the browser zoomed in, the panel takes much room).
+int legendColumns(int count, float room) {
+    int columns = kLegendColumns;
+    while (columns > 1 && legendWidth(count, columns) > room) {
+        --columns;
+    }
+    return columns;
+}
+
+int legendRows(const Map& map, float room) {
+    const int columns = legendColumns(legendCount(map), room);
+    return (legendCount(map) + columns - 1) / columns;  // rounded up
+}
 
 }  // namespace
 
@@ -58,7 +95,8 @@ const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 
 
 MapLayout Renderer::layout(const Map& map, Rectangle area) const {
     const int width = static_cast<int>(area.width) - 2 * kMargin;
-    const int height = static_cast<int>(area.height) - 2 * kMargin - legendHeight(map);
+    const int height = static_cast<int>(area.height) - 2 * kMargin - 12 -
+                       kLegendRow * legendRows(map, static_cast<float>(width));
     MapLayout result;
     result.cellSize = std::max(1, std::min(width / map.width(), height / map.height()));
     result.left = static_cast<int>(area.x) + kMargin + (width - result.cellSize * map.width()) / 2;
@@ -77,21 +115,32 @@ Counters countersOf(const Simulation& sim) {
     return counters;
 }
 
-// Rows of four, under the map: an icon drawn the way the map draws it, and its name.
+// Rows of four or less, under the map: an icon drawn the way the map draws it, and its name.
 void Renderer::drawLegend(const Map& map, Rectangle area) const {
     const MapLayout at = layout(map, area);
-    const float left = static_cast<float>(at.left);
+    const float mapWidth = static_cast<float>(at.cellSize * map.width());
     const float top = static_cast<float>(at.top + at.cellSize * map.height() + 14);
-    const float column = static_cast<float>(at.cellSize * map.width()) / 4;
     const float r = kLegendIcon / 2.0f;
+    const int count = legendCount(map);
+    const float room = area.width - 2 * kMargin;
+    const int columns = legendColumns(count, room);
 
-    const char* names[] = {"Robot",         "Carrying",     "Blocked", "Broken",
-                           "Order waiting", "Robot coming", "Charger", "Low battery",
-                           "No access"};
-    const int count = hasNoAccess(map) ? 9 : 8;
+    // Spread over the width of the map, or next to each other if the map is narrower than the
+    // words; then it may stick out on both sides, but stays inside the area.
+    const float needed = legendWidth(count, columns);
+    const float spread = std::max(0.0f, mapWidth - needed) / static_cast<float>(columns);
+    const float middle = static_cast<float>(at.left) + mapWidth / 2;
+    float left = needed < mapWidth ? static_cast<float>(at.left) : middle - needed / 2;
+    left = std::clamp(left, area.x + kMargin, area.x + kMargin + std::max(0.0f, room - needed));
+    float starts[kLegendColumns] = {};
+    for (int column = 0; column < columns; ++column) {
+        starts[column] = left;
+        left += legendColumnWidth(count, columns, column) + kLegendGap + spread;
+    }
+
     for (int i = 0; i < count; ++i) {
-        const float x = left + column * static_cast<float>(i % 4);
-        const float y = top + kLegendRow * static_cast<float>(i / 4);
+        const float x = starts[i % columns];
+        const float y = top + kLegendRow * static_cast<float>(i / columns);
         const Vector2 c{x + r + 2, y + r + 1};  // middle of the icon
         switch (i) {
             case 0: DrawCircleV(c, r, kRobotColour); break;
@@ -120,7 +169,40 @@ void Renderer::drawLegend(const Map& map, Rectangle area) const {
                                  kBatteryLow);
                 break;
         }
-        drawText(names[i], {x + 2 * r + 12, y - 1}, TextStyle::Body, theme_.textMuted);
+        drawText(kLegendNames[i], {x + kLegendText, y - 1}, TextStyle::Body, theme_.textMuted);
+    }
+}
+
+Color cellColour(Cell cell, const Theme& theme) {
+    switch (cell) {
+        case Cell::Floor:   return theme.floor;
+        case Cell::Wall:    return theme.wall;
+        case Cell::Shelf:   return theme.shelf;
+        case Cell::DropOff: return theme.dropOff;
+        case Cell::Charger: return theme.charger;
+        case Cell::NoAccess: return kNoAccessBase;  // under its stripes
+    }
+    return MAGENTA;  // can't happen; bright, so a forgotten cell type stands out
+}
+
+void drawRouteDot(Vector2 middle, float cellSize, const Theme& theme) {
+    DrawCircleV(middle, std::max(2.0f, cellSize * 0.06f), theme.route);  // smaller is hard to see
+}
+
+void drawRobot(Vector2 middle, float cellSize, const Agent& agent, const Theme& theme) {
+    DrawCircleV(middle, cellSize * 0.44f, theme.robotRing);
+    DrawCircleV(middle, cellSize * 0.38f, robotColour(agent));
+    if (agent.isCarrying()) {
+        const float box = cellSize * 0.3f;
+        DrawRectangleV({middle.x - box / 2, middle.y - box / 2}, {box, box}, kCargoColour);
+    }
+    if (agent.state == AgentState::Broken) {
+        const float arm = cellSize * 0.2f;
+        const float thickness = cellSize * 0.16f;
+        DrawLineEx({middle.x - arm, middle.y - arm}, {middle.x + arm, middle.y + arm}, thickness,
+                   kBrokenMarkColour);
+        DrawLineEx({middle.x - arm, middle.y + arm}, {middle.x + arm, middle.y - arm}, thickness,
+                   kBrokenMarkColour);
     }
 }
 

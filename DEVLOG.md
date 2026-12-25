@@ -958,3 +958,40 @@ Deliveries per minute on the Narrow aisle, with the break after minute 2:
 
 A long repair still holds everybody up while it lasts. Runs where nobody breaks a robot by hand didn't change: 432
 runs have exactly the same event log as before.
+
+---
+
+## 17. The full-page app made the text smaller, and zoom did nothing
+
+**Seen in:** v1.5, right after the welcome screen. **Fixed:** v1.5, three columns of cards.
+
+### What I saw
+
+In the browser the app now fills the page, but the text on the cards was small, and zooming in with
+<kbd>Ctrl</kbd> <kbd>+</kbd> changed nothing.
+
+### Why
+
+Everything is drawn at one scale: real pixels per layout pixel. It was the smallest of three numbers:
+what the screen asks for (1.25 on a screen at 125%, times the zoom), window width / 1360, and window
+height / 880. The last two make sure that all cards fit.
+
+A browser window is wide and low: 1902 x 867 pixels here. So the height won, 867 / 880 = 0.985, and
+whatever the screen or the zoom asked for was thrown away. Before the welcome screen the page let the
+app be higher than the window and scrolled, which hid this: there it was 1.25.
+
+### The fix
+
+The limit was the height of the cards, while there was empty space left and right of the map. So in a
+wide, low window the cards now stand in three columns instead of two. They need 608 pixels of height
+instead of 822, and the scale can be 1.25 again. The zoom is now counted on top of that, and if it
+makes the cards higher than the window, they scroll.
+
+Browser window of 1902 x 867, screen at 125%:
+
+| | Scale | Text on the cards | Map |
+| --- | --- | --- | --- |
+| Before the welcome screen (page scrolls) | 1.25 | 17 px | 860 px, not all in view |
+| With the welcome screen | 0.985 | 13.4 px | 678 px |
+| Three columns | 1.25 | 17 px | 672 px |
+| The same, zoomed to 125% | 1.56 | 21 px | 606 px |

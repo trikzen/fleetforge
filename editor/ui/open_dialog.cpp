@@ -22,7 +22,7 @@ constexpr float kButton = 38;
 constexpr float kTile = 152;
 constexpr float kTileGap = 12;
 constexpr int kColumns = 2;
-constexpr int kRows = 3;  // of tiles, on screen at once
+constexpr int kMostRows = 3;  // of tiles, on screen at once
 
 std::string sizeOf(const Map& map) {
     return std::to_string(map.width()) + " x " + std::to_string(map.height());
@@ -48,10 +48,11 @@ void OpenDialog::show(const std::vector<std::string>& folders) {
 void OpenDialog::addFile(const std::string& path) {
     entries_.push_back({openMap(path), path});
     chosen_ = entries_.size() - 1;
-    firstRow_ = std::max(0, rowsOf(entries_.size()) - kRows);
+    firstRow_ = std::max(0, rowsOf(entries_.size()) - rows_);
 }
 
-std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& theme, int robots) {
+std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& theme, int robots,
+                                                  bool underCard) {
     widgets_.begin(theme, false);
     DrawRectangleRec(page, Fade(theme.background, 0.8f));
     const float height = std::min(kHeight, page.height - 24);
@@ -64,14 +65,18 @@ std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& t
     const float bottom = box.y + box.height - kPad;
     const float left = box.x + kPad;
     constexpr float kLeftWidth = 560;
-    const float tiles = kRows * kTile + (kRows - 1) * kTileGap;
+    // As many rows as fit above the place to drop a file; in a low window that is fewer.
+    constexpr float kLeastBrowse = 44;
+    rows_ = std::clamp(static_cast<int>((bottom - top - kLeastBrowse) / (kTile + kTileGap)), 1,
+                       kMostRows);
+    const float tiles = static_cast<float>(rows_) * (kTile + kTileGap) - kTileGap;
     drawTiles({left, top, kLeftWidth, tiles});
     drawBrowse({left, top + tiles + kTileGap, kLeftWidth, bottom - top - tiles - kTileGap});
 
     // The chosen one, big.
     const float right = left + kLeftWidth + kPad;
     const float width = box.x + box.width - kPad - right;
-    const Rectangle picture{right, top, width, 370};
+    const Rectangle picture{right, top, width, std::clamp(bottom - top - 200, 120.0f, 370.0f)};  // 200: the checks and buttons under it
     DrawRectangleRec(picture, theme.background);
     const Entry& entry = entries_[chosen_];
     const bool ok = entry.map.ok();
@@ -99,12 +104,13 @@ std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& t
     const float buttons = bottom - kButton;
     const Rectangle openBox{right + width - 170, buttons, 170, kButton};
     const Rectangle cancel{openBox.x - 108, buttons, 100, kButton};
-    const bool pressed = widgets_.button(openBox, "Open in editor", ok) || IsKeyPressed(KEY_ENTER);
+    const bool pressed = widgets_.button(openBox, "Open in editor", ok) ||
+                         (!underCard && IsKeyPressed(KEY_ENTER));
     if (pressed && ok) {
         open_ = false;
         return entry;  // a copy; the list stays as it is
     }
-    if (widgets_.button(cancel, "Cancel") || IsKeyPressed(KEY_ESCAPE)) {
+    if (widgets_.button(cancel, "Cancel") || (!underCard && IsKeyPressed(KEY_ESCAPE))) {
         open_ = false;
     }
     return std::nullopt;
@@ -112,7 +118,7 @@ std::optional<OpenDialog::Entry> OpenDialog::draw(Rectangle page, const Theme& t
 
 void OpenDialog::drawTiles(Rectangle area) {
     const Theme& t = widgets_.theme();
-    const int lastFirstRow = std::max(0, rowsOf(entries_.size()) - kRows);
+    const int lastFirstRow = std::max(0, rowsOf(entries_.size()) - rows_);
     if (CheckCollisionPointRec(mousePosition(), area)) {
         const float wheel = GetMouseWheelMove();
         // One row per notch. A touchpad sends many small ones; each still counts as a row at most.
@@ -123,7 +129,7 @@ void OpenDialog::drawTiles(Rectangle area) {
     const float bar = lastFirstRow > 0 ? 14.0f : 0.0f;  // room for the scroll bar
     const float width = (area.width - bar - kTileGap) / kColumns;
     const auto first = static_cast<std::size_t>(firstRow_ * kColumns);
-    for (std::size_t i = first; i < entries_.size() && i < first + kRows * kColumns; ++i) {
+    for (std::size_t i = first; i < entries_.size() && i < first + static_cast<std::size_t>(rows_ * kColumns); ++i) {
         const auto place = static_cast<int>(i - first);
         const Rectangle tile{area.x + static_cast<float>(place % kColumns) * (width + kTileGap),
                              area.y + static_cast<float>(place / kColumns) * (kTile + kTileGap),
@@ -149,7 +155,7 @@ void OpenDialog::drawTiles(Rectangle area) {
     }
     if (lastFirstRow > 0) {
         const Rectangle track{area.x + area.width - 6, area.y, 6, area.height};
-        const float knob = track.height * kRows / static_cast<float>(lastFirstRow + kRows);
+        const float knob = track.height * static_cast<float>(rows_) / static_cast<float>(lastFirstRow + rows_);
         const float at = (track.height - knob) * static_cast<float>(firstRow_) /
                          static_cast<float>(lastFirstRow);
         DrawRectangleRounded(track, 1, 6, t.track);

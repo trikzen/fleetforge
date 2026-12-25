@@ -27,7 +27,8 @@ public:
     bool isOpen() const { return open_; }
 
     // Returns the map to open, if the button was pressed this frame.
-    std::optional<Entry> draw(Rectangle page, const Theme& theme, int robots);
+    std::optional<Entry> draw(Rectangle page, const Theme& theme, int robots,
+                              bool underCard);
 
 private:
     void drawTiles(Rectangle area);
@@ -37,6 +38,7 @@ private:
     std::vector<Entry> entries_;
     std::size_t chosen_ = 0;
     int firstRow_ = 0;  // of the tiles, for scrolling
+    int rows_ = 3;      // of tiles, on screen at once
     bool open_ = false;
 };
 

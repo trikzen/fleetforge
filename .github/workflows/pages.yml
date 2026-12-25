@@ -47,7 +47,7 @@ jobs:
           emcmake cmake -S . -B build-web
           cmake --build build-web -j
           mkdir site
-          cp build-web/index.html build-web/index.js build-web/index.wasm build-web/index.data site/
+          cp build-web/index.html build-web/index.js build-web/index.wasm build-web/index.data build-web/favicon.svg site/
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

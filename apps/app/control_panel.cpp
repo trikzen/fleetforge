@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "apps/app/saved_runs.hpp"
+#include "render/logo.hpp"
 #include "render/screen_scale.hpp"
 #include "render/text.hpp"
 
@@ -25,7 +26,8 @@ constexpr float kCardPad = 16;     // inside a card
 constexpr float kRowGap = 12;      // between the rows of a card
 constexpr float kLabelGap = 8;     // between a label and its control
 constexpr float kIndent = 12;      // sub-settings, under the switch they belong to
-constexpr float kSpeedSlider = 100;    // at the smallest layout; in a wider window it is longer
+constexpr float kSpeedSlider = 100;    // at 1360 wide; in a wider window it is longer
+constexpr float kMinSpeedSlider = 50;
 constexpr float kMaxSpeedSlider = 220;
 constexpr float kRoomForWords = 160;   // Pause and Reset get their words in a window this much wider
 constexpr float kIconButton = 44;
@@ -38,6 +40,11 @@ enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kOften, kRepair, kSlowSteps 
 
 // And the number boxes, while one is typed in.
 enum NumberBoxId { kSeedBox };
+
+// Two columns fill Config::panelWidth; a third one is as wide as those.
+float columnWidthOf(const Config& config) {
+    return (static_cast<float>(config.panelWidth) - 2 * kPanelPad - kCardGap) / 2;
+}
 
 constexpr float kRandomButton = 104;  // width of the seed's Random button
 
@@ -52,11 +59,13 @@ std::string oneDecimal(double value) {
     return text;
 }
 
+}  // namespace
+
 // The inside of one card, from top to bottom. Each row reserves its height and draws itself.
 //
 // A card's background has to be drawn before what is in it, but its height is only known after.
 // So every card is laid out twice: first `measuring`, where rows only add up their heights and
-// change nothing, then for real on top of the background. See card() below.
+// change nothing, then for real on top of the background. See ControlPanel::draw().
 class Card {
 public:
     Card(Widgets& widgets, Rectangle area, bool measuring)
@@ -184,23 +193,7 @@ private:
     bool measuring_;
 };
 
-// Lays out one card at `at` (top left) and `width`: background first, then what is in it.
-// Returns where the next card in the column starts. `content` is a lambda that fills the card;
-// it is called twice (see Card). A template, so it takes any lambda; in C you would pass a
-// function pointer plus a void* to the data it needs.
-template <typename Content>
-float card(Widgets& widgets, Vector2 at, float width, Content content) {
-    Card measure(widgets, {at.x, at.y, width, 0}, true);
-    content(measure);
-    const float height = measure.height(at.y);
-    const Rectangle box{at.x, at.y, width, height};
-    const Theme& t = widgets.theme();
-    DrawRectangleRounded(box, 0.04f, 6, t.card);
-    DrawRectangleRoundedLinesEx(box, 0.04f, 6, 1, t.line);
-    Card real(widgets, box, false);
-    content(real);
-    return at.y + height + kCardGap;
-}
+namespace {
 
 void pauseIcon(Vector2 at, Color colour) {
     DrawRectangleRec({at.x - 5, at.y - 6, 4, 12}, colour);
@@ -272,9 +265,9 @@ std::string stressStatus(const StressTest& stress, int robots, int maxRobots) {
 
 ControlPanel::ControlPanel(const Config& config) : config_(config) {}
 
-PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& theme,
+PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle area, const Theme& theme,
                                Settings& settings, const Counters& counters,
-                               const StressTest& stress) {
+                               const StressTest& stress, bool helpOpen, int columns) {
     PanelClicks clicks;
     // While the map list is open it lies over other controls, so those must ignore the mouse.
     widgets_.begin(theme, mapListOpen_);
@@ -282,21 +275,59 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
     // Remembered first: a click on a tab changes settings.tab, but this frame finishes the page
     // it started. The new one is drawn from the next frame on.
     const Tab tab = settings.tab;
-    drawTopBar(topBar, settings, counters, clicks);
+    drawTopBar(topBar, settings, counters, helpOpen, clicks);
     if (tab != Tab::Simulation) {
         return clicks;  // the other page fills the space under the bar itself
     }
-    DrawRectangleRec(cards, theme.panel);
-    DrawRectangleRec({cards.x, cards.y, 1, cards.height}, theme.line);
+    DrawRectangleRec(area, theme.panel);
+    DrawRectangleRec({area.x, area.y, 1, area.height}, theme.line);
 
-    const float columnWidth = (cards.width - 2 * kPanelPad - kCardGap) / 2;
-    const float left = cards.x + kPanelPad;
-    const float right = left + columnWidth + kCardGap;
+    const std::vector<PanelCard> all = cards(settings, clicks, stress);
+    const float up = scroll_.begin(area, size(columns, settings, stress).height);
+    const float columnWidth = columnWidthOf(config_);
+    std::vector<float> ends(static_cast<std::size_t>(columns), area.y + kPanelPad - up);
+    for (const PanelCard& card : all) {
+        const int column = columns == 3 ? card.columnOfThree : card.columnOfTwo;
+        float& y = ends[static_cast<std::size_t>(column)];  // where this column's next card starts
+        const float x = area.x + kPanelPad + static_cast<float>(column) * (columnWidth + kCardGap);
+        // The background first, then what is in it.
+        Card measure(widgets_, {x, y, columnWidth, 0}, true);
+        card.contents(measure);
+        const Rectangle box{x, y, columnWidth, measure.height(y)};
+        DrawRectangleRounded(box, 0.04f, 6, theme.card);
+        DrawRectangleRoundedLinesEx(box, 0.04f, 6, 1, theme.line);
+        Card real(widgets_, box, false);
+        card.contents(real);
+        y += box.height + kCardGap;
+    }
+    drawSeedRow(settings);
+    drawMapList(settings, area);  // last, so when it is open it covers what is below it
+    scroll_.end(theme);
+    return clicks;
+}
 
-    // Left column: what the fleet is, and what it is asked to do. [&] lets each lambda use
-    // (and change) the local variables here, like settings and clicks, by reference.
-    float y = cards.y + kPanelPad;
-    y = card(widgets_, {left, y}, columnWidth, [&](Card& c) {
+PanelSize ControlPanel::size(int columns, const Settings& settings, const StressTest& stress) {
+    Settings unchanged = settings;  // measuring changes nothing, but the cards want to be able to
+    PanelClicks none;
+    std::vector<float> heights(static_cast<std::size_t>(columns), 0.0f);
+    for (const PanelCard& card : cards(unchanged, none, stress)) {
+        Card measure(widgets_, {0, 0, columnWidthOf(config_), 0}, true);
+        card.contents(measure);
+        const int column = columns == 3 ? card.columnOfThree : card.columnOfTwo;
+        heights[static_cast<std::size_t>(column)] += measure.height(0) + kCardGap;
+    }
+    const float count = static_cast<float>(columns);
+    return {count * columnWidthOf(config_) + (count - 1) * kCardGap + 2 * kPanelPad,
+            *std::max_element(heights.begin(), heights.end()) - kCardGap + 2 * kPanelPad};
+}
+
+// [&]: each lambda can use (and change) what is given to this function, like settings and
+// clicks, by reference, and the panel's own members. They only live as long as the frame.
+std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, PanelClicks& clicks,
+                                                         const StressTest& stress) {
+    std::vector<PanelCard> all;
+    // The numbers: which column it is in, of two and of three.
+    all.push_back({0, 0, [&](Card& c) {
         c.title("FLEET");
         const double robots = c.slider("Robots", std::to_string(settings.robotCount), kRobots,
                                        settings.robotCount, 1, config_.maxRobots);
@@ -306,8 +337,8 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
         settings.pathfinding = static_cast<PathfindingKind>(c.choice(
             "Pathfinding", "P", kPathfindingNames, static_cast<int>(settings.pathfinding)));
         settings.forecasting = c.toggle("Forecasting", "F", settings.forecasting);
-    });
-    y = card(widgets_, {left, y}, columnWidth, [&](Card& c) {
+    }});
+    all.push_back({0, 1, [&](Card& c) {
         c.title("ORDERS");
         // Sliders give fractions, so each one is rounded: to whole robots, to steps of the
         // order rate, to tenths of the skew.
@@ -323,16 +354,13 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
         settings.shelfSkew = std::round(skew / config_.shelfSkewStep) * config_.shelfSkewStep;
         clicks.rushHour =
             c.button("Rush hour: +" + std::to_string(config_.rushHourOrders) + " orders", boltIcon);
-    });
-    card(widgets_, {left, y}, columnWidth, [&](Card& c) {
+    }});
+    all.push_back({0, 0, [&](Card& c) {
         c.title("MAP AND SEED");
         mapBox_ = c.reserve(kButtonHeight);
         seedRow_ = c.reserve(kButtonHeight);
-    });
-
-    // Right column: what can go wrong, and how it looks.
-    y = cards.y + kPanelPad;
-    y = card(widgets_, {right, y}, columnWidth, [&](Card& c) {
+    }});
+    all.push_back({1, 2, [&](Card& c) {
         c.title("THINGS THAT GO WRONG");
         settings.battery = c.toggle("Battery", "B", settings.battery);
         settings.variableTravel = c.toggle("Variable travel times", "V", settings.variableTravel);
@@ -358,8 +386,8 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
         clicks.breakRobot = c.button("Break a robot", targetIcon);
         c.hint("or click a robot to break it");
         c.hint("click it again to fix it now");
-    });
-    y = card(widgets_, {right, y}, columnWidth, [&](Card& c) {
+    }});
+    all.push_back({1, 1, [&](Card& c) {
         c.title("APPEARANCE");
         std::vector<std::string> themeNames;
         for (const ThemeKind kind : kAllThemes) {
@@ -369,20 +397,17 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle cards, const Theme& t
             c.choice("Theme", "T", themeNames, static_cast<int>(settings.theme)));
         settings.batteryBars = static_cast<BatteryBars>(c.choice(
             "Battery bars", "", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
-    });
-    card(widgets_, {right, y}, columnWidth, [&](Card& c) {
+    }});
+    all.push_back({1, 2, [&](Card& c) {
         c.title("EXPERIMENTS");
         clicks.stressTest = c.button(stress.running() ? "Stop stress test" : "Stress test", barsIcon);
         c.hint(stressStatus(stress, settings.robotCount, config_.stressMaxRobots));
-    });
-
-    drawSeedRow(settings);
-    drawMapList(settings, cards.y + cards.height);  // last, so when it is open it covers what is below it
-    return clicks;
+    }});
+    return all;
 }
 
 void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
-                              PanelClicks& clicks) {
+                              bool helpOpen, PanelClicks& clicks) {
     const Theme& t = widgets_.theme();
     DrawRectangleRec(area, t.topBar);
     DrawRectangleRec({area.x, area.y + area.height - 1, area.width, 1}, t.line);
@@ -392,10 +417,15 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     // In a wider window, part of the extra width goes between the groups, and into the slider.
     const float extra = area.width - static_cast<float>(config_.windowWidth);
     const float spread = std::clamp(extra / 12, 0.0f, 24.0f);
-    const float sliderWidth = std::clamp(kSpeedSlider + extra / 4, kSpeedSlider, kMaxSpeedSlider);
+    const float sliderWidth = std::clamp(kSpeedSlider + extra / 4, kMinSpeedSlider, kMaxSpeedSlider);
 
-    drawMiddle("FleetForge", x, middle, TextStyle::Title, t.text);
-    x += measureText("FleetForge", TextStyle::Title).x + 16 + spread;
+    // The name is the way back to the welcome screen. As high as the bar, so it is easy to hit.
+    const Vector2 logo = measureLogo(TextStyle::Logo);
+    drawLogo({x, middle - logo.y / 2}, TextStyle::Logo, t);
+    const Rectangle home{x, area.y, logo.x, area.height};
+    clicks.overHome = widgets_.hovered(home);
+    clicks.home = widgets_.clicked(home);
+    x += logo.x + 16 + spread;
 
     const Tab openTab = settings.tab;  // a click below changes settings.tab; see draw()
     for (std::size_t i = 0; i < kTabNames.size(); ++i) {
@@ -413,7 +443,9 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
                                kButtonHeight};
     clicks.fullScreen = widgets_.button(fullScreen, "");
     fullScreenIcon({fullScreen.x + kButtonHeight / 2, middle}, t.text);
-    const float right = fullScreen.x - 14;
+    helpButton_ = {fullScreen.x - 8 - kButtonHeight, top, kButtonHeight, kButtonHeight};
+    clicks.help = widgets_.button(helpButton_, "?", helpOpen);
+    const float right = helpButton_.x - 14;
     freeBar_ = {x, area.y, right - x, area.height};
     if (openTab == Tab::MapEditor) {
         return;
@@ -455,15 +487,17 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     x += 56 + 14;
 
     if (openTab == Tab::Simulation) {
-        drawCounters(area, right, counters);
+        drawCounters(area, x, right, counters);
     } else {
         drawRunSetup(area, x, right, settings);
     }
 }
 
 // Live counters, each in a rounded box: the name in grey, the number in bold. They end at `right`,
-// so longer numbers grow into the empty part of the bar and not off its end.
-void ControlPanel::drawCounters(Rectangle area, float right, const Counters& counters) {
+// so longer numbers grow into the empty part of the bar and not off its end. When that is full, in
+// a narrow window, the boxes get tighter, and if that isn't enough the last ones are left out.
+void ControlPanel::drawCounters(Rectangle area, float leftEnd, float right,
+                                const Counters& counters) {
     const Theme& t = widgets_.theme();
     const float middle = area.y + area.height / 2;
     const float top = middle - kButtonHeight / 2;
@@ -473,24 +507,38 @@ void ControlPanel::drawCounters(Rectangle area, float right, const Counters& cou
         {"Busy", std::to_string(counters.busy)},
         {"Tick", std::to_string(counters.tick)},
     };
-    constexpr float kGap = 6;
-    const auto widthOf = [](const auto& counter) {
-        return measureText(counter.first, TextStyle::Body).x + 10 +
-               measureText(counter.second, TextStyle::Strong).x + 24;
+    float gap = 6;       // between the boxes
+    float pad = 12;      // inside a box, left and right
+    float nameGap = 10;  // between the name and the number
+    const auto widthOf = [&](const auto& counter) {
+        return measureText(counter.first, TextStyle::Body).x + nameGap +
+               measureText(counter.second, TextStyle::Strong).x + 2 * pad;
     };
-    float x = right + kGap;
-    for (const auto& counter : shown) {
-        x -= widthOf(counter) + kGap;
+    std::size_t count = std::size(shown);
+    const auto leftOf = [&] {  // where the row starts, if it ends at `right`
+        float x = right + gap;
+        for (std::size_t i = 0; i < count; ++i) {
+            x -= widthOf(shown[i]) + gap;
+        }
+        return std::round(x);
+    };
+    if (leftOf() < leftEnd) {
+        gap = 4;
+        pad = 8;
+        nameGap = 6;
     }
-    x = std::round(x);
-    for (const auto& counter : shown) {
-        const auto& [name, value] = counter;  // structured binding: the pair's two halves
+    while (count > 0 && leftOf() < leftEnd) {
+        --count;
+    }
+    float x = leftOf();
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto& [name, value] = shown[i];  // structured binding: the pair's two halves
         const float nameWidth = measureText(name, TextStyle::Body).x;
-        const float width = widthOf(counter);
+        const float width = widthOf(shown[i]);
         DrawRectangleRounded({x, top, width, kButtonHeight}, 1.0f, 8, t.control);
-        drawMiddle(name, x + 12, middle, TextStyle::Body, t.textMuted);
-        drawMiddle(value, x + 12 + nameWidth + 10, middle, TextStyle::Strong, t.text);
-        x += width + kGap;
+        drawMiddle(name, x + pad, middle, TextStyle::Body, t.textMuted);
+        drawMiddle(value, x + pad + nameWidth + nameGap, middle, TextStyle::Strong, t.text);
+        x += width + gap;
     }
 }
 
@@ -555,7 +603,7 @@ void ControlPanel::drawSeedRow(Settings& settings) {
 }
 
 // The map picker: a box with the map's name, and when it is open, the list of maps under or over it.
-void ControlPanel::drawMapList(Settings& settings, float bottom) {
+void ControlPanel::drawMapList(Settings& settings, Rectangle area) {
     const Theme& t = widgets_.theme();
     const Vector2 mouse = mousePosition();
     const bool clickedNow = IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
@@ -578,7 +626,7 @@ void ControlPanel::drawMapList(Settings& settings, float bottom) {
     const float height = rowHeight * static_cast<float>(config_.maps.size());
     const float below = mapBox_.y + mapBox_.height + 4;
     // With maps added while the app runs it can get too long to go down from here: then it goes up.
-    const Rectangle list{mapBox_.x, below + height <= bottom ? below : mapBox_.y - 4 - height,
+    const Rectangle list{mapBox_.x, below + height <= area.y + area.height ? below : mapBox_.y - 4 - height,
                          mapBox_.width, height};
     DrawRectangleRounded(list, 0.1f, 6, t.card);
     DrawRectangleRoundedLinesEx(list, 0.1f, 6, 1, t.line);

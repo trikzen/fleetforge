@@ -18,6 +18,9 @@ constexpr float kListWidth = 316;
 constexpr float kButtonHeight = 34;
 constexpr float kButtonGap = 8;
 constexpr float kLine = 20;     // a line of small text
+constexpr float kItem = 58;     // one saved run in the list
+constexpr float kItemGap = 6;
+constexpr float kRunPart = 2 * kLine + 6 + 2 * kButtonHeight + kButtonGap;  // under the list
 constexpr float kTableRow = 31;
 constexpr int kMaxRows = 4;
 constexpr double kLowestTop = 10;
@@ -39,8 +42,6 @@ std::string detailsOf(const RunSummary& run) {
 
 void drawRunList(Rectangle box, Widgets& widgets, SavedRuns& saved) {
     const Theme& theme = widgets.theme();
-    constexpr float kItem = 58;
-    constexpr float kItemGap = 6;
     int toggled = 0;  // ids start at 1. Done after the loop: it goes through the list itself
     int removed = 0;
     float y = box.y;
@@ -330,6 +331,12 @@ float drawDifferences(Rectangle at, const Theme& theme, const Runs& runs) {
 
 }  // namespace
 
+float comparePageHeight(const SavedRuns& saved) {
+    constexpr float kCard = 60;  // the list's title, and the space round it
+    const float list = static_cast<float>(saved.runs().size()) * (kItem + kItemGap);
+    return std::max(480.0f, kCard + list + kRunPart);
+}
+
 void drawComparePage(Rectangle area, Widgets& widgets, SavedRuns& saved,
                      const HeadlessStatus& headless, AnalyticsClicks& clicks) {
     const Theme& theme = widgets.theme();
@@ -360,7 +367,6 @@ void drawComparePage(Rectangle area, Widgets& widgets, SavedRuns& saved,
     const Rectangle card{area.x, area.y, kListWidth, area.height};
     const Rectangle inside = drawTitledCard(card, theme, "Saved runs");
     drawCardHint(card, theme, "tick up to " + std::to_string(SavedRuns::kMaxShown));
-    constexpr float kRunPart = 2 * kLine + 6 + 2 * kButtonHeight + kButtonGap;
     drawRunButton({inside.x, inside.y + inside.height - kRunPart, inside.width, kRunPart}, widgets,
                   saved, headless, clicks);
     // Last, because a click here can take a run away that the charts above were still showing.

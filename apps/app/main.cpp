@@ -10,9 +10,14 @@
 
 #include "apps/app/analytics_tab.hpp"
 #include "apps/app/control_panel.hpp"
+#include "apps/app/help_card.hpp"
 #include "apps/app/map_list.hpp"
 #include "apps/app/save_csv.hpp"
 #include "apps/app/saved_runs.hpp"
+#include "apps/app/screens.hpp"
+#include "apps/app/shortcuts.hpp"
+#include "apps/app/ui_layout.hpp"
+#include "apps/app/welcome.hpp"
 #include "editor/ui/map_editor.hpp"
 #include "engine/config.hpp"
 #include "engine/run_summary.hpp"
@@ -31,6 +36,9 @@
 #endif
 
 namespace {
+
+// The Analytics and Map editor tabs with their top bar, in layout pixels.
+constexpr Vector2 kSmallestPage = {1360, 560};
 
 // The slider's breakdowns per hour of driving, as the simulation's steps between breakdowns.
 int stepsBetweenBreakdowns(const ff::Config& config, int perHour) {
@@ -105,6 +113,10 @@ struct App {
 
     ff::Config config;
     std::vector<ff::Map> maps;  // same order as config.maps; addMap() adds to both
+    ff::Screens screens;       // welcome screen or warehouse, and the help card
+    int columns = 2;           // of cards in the panel; see chooseLayout()
+    ff::HelpCard help;
+    bool handShown = false;    // the mouse is a pointing hand now
     ff::Settings settings;
     ff::Simulation sim;
     ff::RunTimeline timeline;  // the numbers behind the charts, for the run in sim
@@ -120,51 +132,81 @@ struct App {
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
-// Space pauses, 1 to 4 pick a speed, S goes to the next strategy, P switches pathfinding, B batteries,
-// K random breakdowns, H popular shelves, V variable travel times, F forecasting, T goes to the
-// next theme. R (reset) is a click, not a setting: see UpdateDrawFrame. On the Map editor tab only
-// the theme key works: 1 to 6 pick a paint there, and nobody sees what the others do to the run.
-void handleKeys(const ff::Config& config, ff::Settings& settings) {
-    if (IsKeyPressed(KEY_T)) {
-        const int next = (static_cast<int>(settings.theme) + 1) %
-                         static_cast<int>(ff::kAllThemes.size());
-        settings.theme = static_cast<ff::ThemeKind>(next);
-    }
-    if (settings.tab == ff::Tab::MapEditor) {
-        return;
-    }
-    if (IsKeyPressed(KEY_SPACE)) {
-        settings.paused = !settings.paused;
-    }
-    if (IsKeyPressed(KEY_S)) {
-        const int next = (static_cast<int>(settings.strategy) + 1) %
-                         static_cast<int>(ff::kAllStrategies.size());
-        settings.strategy = static_cast<ff::StrategyKind>(next);
-    }
-    if (IsKeyPressed(KEY_P)) {
-        settings.pathfinding = settings.pathfinding == ff::PathfindingKind::Cooperative
-                                   ? ff::PathfindingKind::PlainAStar
-                                   : ff::PathfindingKind::Cooperative;
-    }
-    if (IsKeyPressed(KEY_B)) {
-        settings.battery = !settings.battery;
-    }
-    if (IsKeyPressed(KEY_K)) {
-        settings.breakdowns = !settings.breakdowns;
-    }
-    if (IsKeyPressed(KEY_H)) {  // H for "hot" shelves; P and S were taken
-        settings.popularShelves = !settings.popularShelves;
-    }
-    if (IsKeyPressed(KEY_V)) {
-        settings.variableTravel = !settings.variableTravel;
-    }
-    if (IsKeyPressed(KEY_F)) {
-        settings.forecasting = !settings.forecasting;
-    }
-    for (int i = 0; i < static_cast<int>(config.speeds.size()); ++i) {
-        if (IsKeyPressed(KEY_ONE + i)) {
-            settings.speed = config.speeds[static_cast<std::size_t>(i)];
+// The numbers in the list of shortcuts are raylib's. It can't use the names itself, see there.
+static_assert(KEY_SPACE == ' ' && KEY_ONE == '1' && KEY_R == 'R' && KEY_ESCAPE == 256 &&
+              KEY_F11 == 300);
+
+// Does what one shortcut does. `which` is the how-manieth of its keys, for 1 to 4.
+void runShortcut(App& app, ff::Action action, int which, ff::Settings& settings, bool& reset) {
+    // The next of `count` values, and after the last one the first again.
+    const auto next = [](auto value, std::size_t count) {
+        return static_cast<decltype(value)>((static_cast<int>(value) + 1) % static_cast<int>(count));
+    };
+    switch (action) {
+        case ff::Action::Pause: settings.paused = !settings.paused; break;
+        case ff::Action::Reset: reset = true; break;  // not a setting: see UpdateDrawFrame
+        case ff::Action::Speed:
+            settings.speed = app.config.speeds[static_cast<std::size_t>(which)];
+            break;
+        case ff::Action::NextStrategy:
+            settings.strategy = next(settings.strategy, ff::kAllStrategies.size());
+            break;
+        case ff::Action::SwitchPathfinding:
+            settings.pathfinding = settings.pathfinding == ff::PathfindingKind::Cooperative
+                                       ? ff::PathfindingKind::PlainAStar
+                                       : ff::PathfindingKind::Cooperative;
+            break;
+        case ff::Action::Battery: settings.battery = !settings.battery; break;
+        case ff::Action::Breakdowns: settings.breakdowns = !settings.breakdowns; break;
+        case ff::Action::PopularShelves: settings.popularShelves = !settings.popularShelves; break;
+        case ff::Action::VariableTravel: settings.variableTravel = !settings.variableTravel; break;
+        case ff::Action::Forecasting: settings.forecasting = !settings.forecasting; break;
+        case ff::Action::NextTheme:
+            settings.theme = next(settings.theme, ff::kAllThemes.size());
+            break;
+        // In the browser, F11 and Escape are the browser's own keys for full screen.
+        case ff::Action::FullScreen:
+#if !defined(__EMSCRIPTEN__)
+            ff::toggleFullScreen();
+#endif
+            break;
+        case ff::Action::Escape: {
+            const bool closedCard = app.screens.closeHelp();
+#if !defined(__EMSCRIPTEN__)
+            if (!closedCard && ff::isFullScreen()) {
+                ff::toggleFullScreen();
+            }
+#else
+            static_cast<void>(closedCard);  // not used here, and that is fine
+#endif
+            break;
         }
+    }
+}
+
+// All shortcuts are in apps/app/shortcuts.cpp. Returns whether R, the reset, was pressed.
+bool handleKeys(App& app, ff::Settings& settings) {
+    const ff::Place place = app.screens.onWelcome()                     ? ff::Place::Welcome
+                            : app.settings.tab == ff::Tab::MapEditor ? ff::Place::MapEditor
+                                                                     : ff::Place::Run;
+    // While a seed or a name is typed, 1 to 4 are digits and R is just a letter, not shortcuts.
+    const bool typing = app.panel.isTyping() || app.editor.isTyping();
+    bool reset = false;
+    for (const ff::Shortcut& shortcut : ff::appShortcuts()) {
+        for (int i = 0; i < shortcut.count; ++i) {
+            if (IsKeyPressed(shortcut.key + i) && ff::works(shortcut, place, typing)) {
+                runShortcut(app, shortcut.action, i, settings, reset);
+            }
+        }
+    }
+    return reset;
+}
+
+// The mouse arrow, or the hand that says "you can click this".
+void showHand(App& app, bool hand) {
+    if (hand != app.handShown) {  // only when it changes: on the desktop raylib makes a new one each time
+        SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
+        app.handShown = hand;
     }
 }
 
@@ -373,17 +415,69 @@ void runHeadlessTicks(App& app, double budgetSeconds) {
     }
 }
 
+// Chooses how big everything is and in how many columns the cards go. Returns the window's size in
+// layout pixels. All tabs get the same scale, so the top bar doesn't change when you click one, except
+// when the browser is zoomed in so far that a tab without a map would not fit any more.
+Vector2 layOut(App& app) {
+    const ff::Picture picture = ff::currentPicture();
+    if (picture.width <= 0 || picture.height <= 0) {
+        return ff::updateScreenScale(picture, 1);
+    }
+    const ff::StressTest& stress = app.sim.stressTest();
+    const ff::WindowSize size{picture.width, picture.height, picture.pixelRatio,
+                              picture.usualPixelRatio};
+    const ff::UiNeeds needs{static_cast<float>(app.config.topBarHeight), ff::kLegendRoom,
+                            app.panel.size(2, app.settings, stress),
+                            app.panel.size(3, app.settings, stress)};
+    const ff::UiLayout layout = ff::chooseLayout(size, needs, app.columns);
+    app.columns = layout.columns;
+    float scale = layout.scale;
+    if (app.screens.onWelcome()) {
+        scale = ff::scaleToFit(scale, size, ff::kWelcomeSize.x, ff::kWelcomeSize.y);
+    } else if (app.settings.tab != ff::Tab::Simulation) {
+        scale = ff::scaleToFit(scale, size, kSmallestPage.x, kSmallestPage.y);
+    }
+    return ff::updateScreenScale(picture, scale);
+}
+
+// A frame of the welcome screen. The app behind it stands still: no ticks, for the live run or for a
+// Run button's, and nothing of it is changed except the theme.
+void updateDrawWelcome(App& app, Vector2 window) {
+    ff::Settings wanted = app.settings;
+    handleKeys(app, wanted);
+    const bool enter = IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER);
+
+    BeginDrawing();
+    const ff::Theme& theme = ff::themeFor(app.settings.theme);
+    ClearBackground(theme.background);
+    ff::beginScaledDrawing();
+    const ff::WelcomeClicks clicks = ff::drawWelcome(window, theme);
+    ff::endScaledDrawing();
+    EndDrawing();
+
+    applySettings(app, wanted);
+    showHand(app, clicks.overButton);
+    if (clicks.warehouse || enter) {
+        app.screens.openWarehouse();
+        showHand(app, false);
+    }
+}
+
 // One frame: update once, draw once, return. In the browser, the browser calls this itself.
 void UpdateDrawFrame(App& app) {
     // The top bar across the whole window. Under it, on the Simulation tab, the map on the left
     // and the cards on the right; on the other tabs one page over the full width.
     // All of it in layout pixels; screen_scale turns those into the screen's real ones.
     // A bigger window has more of them: the map and the charts get the extra room.
-    const Vector2 window = ff::updateScreenScale(app.config.windowWidth, app.config.windowHeight);
+    const Vector2 window = layOut(app);
+    if (app.screens.onWelcome()) {
+        updateDrawWelcome(app, window);
+        return;
+    }
     const float width = window.x;
     const float height = window.y;
     const float bar = static_cast<float>(app.config.topBarHeight);
-    const float panelWidth = static_cast<float>(app.config.panelWidth);
+    const float panelWidth = app.panel.size(app.columns, app.settings, app.sim.stressTest()).width;
     const Rectangle topBar{0, 0, width, bar};
     const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
     const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
@@ -393,19 +487,12 @@ void UpdateDrawFrame(App& app) {
     // The stress test changes the robot count by itself; the slider follows.
     app.settings.robotCount = static_cast<int>(app.sim.agents().size());
     ff::Settings wanted = app.settings;
-    // While a seed or a name is typed, 1 to 4 are digits and R is just a letter, not shortcuts.
-    const bool typing = app.panel.isTyping() || app.editor.isTyping();
-    if (!typing) {
-        handleKeys(app.config, wanted);
-    }
+    // How it was at the start of the frame: an Escape or a click that closes the card does only that.
+    const bool underCard = app.screens.helpOpen();
     // Looked at here and used at the end of the frame. EndDrawing() ends raylib's view of this
     // frame's keys, and in the browser a key pressed now is no longer "just pressed" after it.
-    const bool resetKey = !typing && tab != ff::Tab::MapEditor && IsKeyPressed(KEY_R);
-#if !defined(__EMSCRIPTEN__)  // in the browser, F11 and Escape are the browser's own keys
-    if ((!typing && IsKeyPressed(KEY_F11)) || (IsKeyPressed(KEY_ESCAPE) && ff::isFullScreen())) {
-        ff::toggleFullScreen();
-    }
-#endif
+    const bool resetKey = handleKeys(app, wanted);
+    ff::hideMouse(underCard);  // until the card itself is drawn
     if (tab == ff::Tab::Simulation) {
         handleMapClick(app, mapArea);  // on the other tabs there are no robots to click
     }
@@ -441,20 +528,33 @@ void UpdateDrawFrame(App& app) {
     }
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
-                       app.sim.stressTest());
+                       app.sim.stressTest(), app.screens.helpOpen(), app.columns);
     std::optional<ff::editor::MapToRun> painted;
     if (tab == ff::Tab::MapEditor) {
-        painted = app.editor.draw(app.panel.freeBar(), page, theme, app.settings.robotCount);
+        painted = app.editor.draw(app.panel.freeBar(), page, theme, app.settings.robotCount,
+                                  underCard);
+    }
+    ff::hideMouse(false);
+    if (app.screens.helpOpen() && app.help.draw(app.panel.helpButton(), window, theme)) {
+        app.screens.closeHelp();
     }
     ff::endScaledDrawing();
     EndDrawing();
 
+    showHand(app, clicks.overHome);
+    if (clicks.help) {
+        app.screens.openHelp();
+    }
     // Before applySettings, which may start another run.
     if (analyticsClicks.saveRun) {
         app.saved.add(ff::summarizeRun(configFor(app.config, app.settings), app.sim.log(),
                                        app.timeline, app.sim.tick()));
     }
     applySettings(app, wanted);
+    if (clicks.home) {
+        app.screens.goToWelcome();
+        return;
+    }
     if (painted) {
         runMap(app, painted->name, painted->map);
         return;

@@ -24,6 +24,9 @@ struct MapLayout {
     std::optional<GridPos> cellAt(Vector2 point, const Map& map) const;
 };
 
+// Room under a map for the legend, if the map has no access zones or not. For the app's layout.
+constexpr float kLegendRoom = 64;
+
 // Which robots show a battery bar (with batteries on). The one under the mouse always does.
 enum class BatteryBars { Off, LowOrCharging, All };
 
@@ -39,6 +42,12 @@ Counters countersOf(const Simulation& sim);
 // The robot drawn under a point, or nullptr. A moving robot is drawn between two cells, so both
 // count; the one that is on the cell now goes before one that just left it.
 const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 point);
+
+// What a cell, a planned route and a robot look like in the flat themes. Also used by the picture
+// on the welcome screen, so that looks like the app.
+Color cellColour(Cell cell, const Theme& theme);
+void drawRouteDot(Vector2 middle, float cellSize, const Theme& theme);
+void drawRobot(Vector2 middle, float cellSize, const Agent& agent, const Theme& theme);
 
 // A lightning bolt in a box of `size` pixels round `middle`: the charging station's mark,
 // yellow unless another colour is given.
