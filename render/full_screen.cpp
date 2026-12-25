@@ -20,6 +20,8 @@ EM_JS(int, canvasIsFullScreen, (), { return document.fullscreenElement ? 1 : 0; 
 namespace ff {
 void toggleFullScreen() { toggleCanvasFullScreen(); }
 bool isFullScreen() { return canvasIsFullScreen() != 0; }
+void finishFullScreen() {}
+void removeWindowShadow() {}
 }  // namespace ff
 
 #else
@@ -82,12 +84,42 @@ GLFWmonitor* monitorOf(GLFWwindow* window) {
     return best;
 }
 
+// Under Wayland a maximized window must keep its size, title bar included, or the app is closed.
+// So full screen goes through the small window, and each step waits for the one before it.
+enum class Next { Nothing, FullScreen, Maximize };
+Next next = Next::Nothing;
+bool maximizeAfter = false;  // it was maximized before full screen
+int framesLeft = 0;          // then it gives up, so the button can't get stuck
+constexpr int kFramesToWait = 120;
+
+bool onWayland() { return glfwGetPlatform() == GLFW_PLATFORM_WAYLAND; }
+
+void enterFullScreen(GLFWwindow* window) {
+    if (onWayland()) {
+        // The title bar and the shadow are little pictures that the app itself puts around its
+        // window. In full screen they are only made empty, and WSL then leaves them on the
+        // screen. Without decorations they are really removed.
+        glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
+    } else {
+        glfwGetWindowPos(window, &before.x, &before.y);
+    }
+    glfwGetWindowSize(window, &before.width, &before.height);
+    if (GLFWmonitor* monitor = monitorOf(window)) {
+        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+        glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+    }
+}
+
 }  // namespace
 
 bool isFullScreen() { return glfwGetWindowMonitor(glfwGetCurrentContext()) != nullptr; }
 
 void toggleFullScreen() {
+    if (next != Next::Nothing) {
+        return;  // still busy with the last one
+    }
     GLFWwindow* window = glfwGetCurrentContext();
+    framesLeft = kFramesToWait;
     if (isFullScreen()) {
         // Never bigger than the screen it is leaving. Wayland closes the whole app if the window
         // is, for the moment before it has heard that full screen is over.
@@ -96,15 +128,48 @@ void toggleFullScreen() {
         glfwGetWindowSize(window, &width, &height);
         glfwSetWindowMonitor(window, nullptr, before.x, before.y, std::min(before.width, width),
                              std::min(before.height, height), GLFW_DONT_CARE);
+        if (onWayland()) {
+            glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_TRUE);
+        }
+        next = maximizeAfter ? Next::Maximize : Next::Nothing;
+        maximizeAfter = false;
+    } else if (onWayland() && glfwGetWindowAttrib(window, GLFW_MAXIMIZED) == GLFW_TRUE) {
+        glfwRestoreWindow(window);
+        next = Next::FullScreen;
+    } else {
+        enterFullScreen(window);
+    }
+}
+
+void finishFullScreen() {
+    if (next == Next::Nothing) {
         return;
     }
-    if (glfwGetPlatform() != GLFW_PLATFORM_WAYLAND) {
-        glfwGetWindowPos(window, &before.x, &before.y);
+    GLFWwindow* window = glfwGetCurrentContext();
+    --framesLeft;
+    if (next == Next::Maximize) {
+        // Nothing tells when full screen is really over, and asked too early it is forgotten.
+        if (framesLeft > kFramesToWait - 15) {
+            return;
+        }
+        glfwMaximizeWindow(window);
+    } else if (glfwGetWindowAttrib(window, GLFW_MAXIMIZED) == GLFW_FALSE) {
+        maximizeAfter = true;
+        enterFullScreen(window);
+    } else if (framesLeft > 0) {
+        return;  // it is still maximized
     }
-    glfwGetWindowSize(window, &before.width, &before.height);
-    if (GLFWmonitor* monitor = monitorOf(window)) {
-        const GLFWvidmode* mode = glfwGetVideoMode(monitor);
-        glfwSetWindowMonitor(window, monitor, 0, 0, mode->width, mode->height, mode->refreshRate);
+    next = Next::Nothing;
+}
+
+void removeWindowShadow() {
+    // The square button in the title bar only hides the shadow, and WSL then leaves it on top of
+    // the big window. libdecor, which draws it, forgets the shadow's picture when the decorations
+    // go away. So off and on again gives the same title bar, with a shadow that shows nothing.
+    if (onWayland()) {
+        GLFWwindow* window = glfwGetCurrentContext();
+        glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_FALSE);
+        glfwSetWindowAttrib(window, GLFW_DECORATED, GLFW_TRUE);
     }
 }
 

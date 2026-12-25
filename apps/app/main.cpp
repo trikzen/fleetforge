@@ -623,6 +623,7 @@ int main() {
 #endif
         SetConfigFlags(flags);
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
+        ff::removeWindowShadow();
         SetWindowMinSize(config.minWindowWidth, config.minWindowHeight);
         // raylib closes the window on Escape. Here Escape leaves full screen, and pressing it
         // once too often must not throw away the saved runs.
@@ -644,6 +645,7 @@ int main() {
             SetTargetFPS(config.targetFps);
             while (!WindowShouldClose()) {
                 UpdateDrawFrame(app);
+                ff::finishFullScreen();
             }
 #endif
         }
