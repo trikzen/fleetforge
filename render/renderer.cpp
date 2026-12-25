@@ -28,14 +28,14 @@ bool hasNoAccess(const Map& map) {
     return false;
 }
 
-constexpr const char* kLegendNames[] = {"Robot",         "Carrying",     "Blocked", "Broken",
-                                        "Order waiting", "Robot coming", "Charger", "Low battery",
-                                        "No access"};
-constexpr int kLegendColumns = 4;   // at most
+constexpr const char* kLegendNames[] = {"Robot",         "Carrying",     "Blocked",  "Broken",
+                                        "Order waiting", "Robot coming", "Drop-off", "Charger",
+                                        "Low battery",   "No access"};
+constexpr int kLegendColumns = 5;   // at most
 constexpr float kLegendGap = 14;    // between two columns, at least
 constexpr float kLegendText = kLegendIcon + 12;  // from the start of an icon to its name
 
-int legendCount(const Map& map) { return hasNoAccess(map) ? 9 : 8; }
+int legendCount(const Map& map) { return hasNoAccess(map) ? 10 : 9; }
 
 // How wide column `column` is if the legend has `columns` of them: its longest name decides.
 float legendColumnWidth(int count, int columns, int column) {
@@ -54,7 +54,7 @@ float legendWidth(int count, int columns) {
     return width;
 }
 
-// Four columns, or fewer in a narrow place (with the browser zoomed in, the panel takes much room).
+// Five columns, or fewer in a narrow place (with the browser zoomed in, the panel takes much room).
 int legendColumns(int count, float room) {
     int columns = kLegendColumns;
     while (columns > 1 && legendWidth(count, columns) > room) {
@@ -116,7 +116,7 @@ Counters countersOf(const Simulation& sim) {
     return counters;
 }
 
-// Rows of four or less, under the map: an icon drawn the way the map draws it, and its name.
+// Rows of five or less, under the map: an icon drawn the way the map draws it, and its name.
 void Renderer::drawLegend(const Map& map, Rectangle area) const {
     const MapLayout at = layout(map, area);
     const float mapWidth = static_cast<float>(at.cellSize * map.width());
@@ -160,6 +160,7 @@ void Renderer::drawLegendIcon(LegendItem item, Vector2 c, float r) const {
         case LegendItem::Broken: DrawCircleV(c, r, kBrokenColour); break;
         case LegendItem::OrderWaiting: DrawRectangleRec(box, orderColour(OrderStatus::Waiting)); break;
         case LegendItem::RobotComing: DrawRectangleRec(box, orderColour(OrderStatus::Assigned)); break;
+        case LegendItem::DropOff: DrawRectangleRec(box, theme_.dropOff); break;
         case LegendItem::Charger:
             DrawRectangleRounded(box, 0.25f, 4, theme_.charger);
             drawBolt(c, 2 * r);

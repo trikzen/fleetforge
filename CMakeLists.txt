@@ -95,6 +95,7 @@ if(FLEETFORGE_BUILD_TESTS)
     apps/app/shortcuts.cpp
     apps/app/ui_layout.cpp
     editor/tests/boundary_test.cpp
+    editor/tests/file_picker_test.cpp
     editor/tests/map_checks_test.cpp
     editor/tests/map_document_test.cpp
     editor/tests/map_files_test.cpp

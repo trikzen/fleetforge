@@ -995,3 +995,35 @@ Browser window of 1902 x 867, screen at 125%:
 | With the welcome screen | 0.985 | 13.4 px | 678 px |
 | Three columns | 1.25 | 17 px | 672 px |
 | The same, zoomed to 125% | 1.56 | 21 px | 606 px |
+
+---
+
+## 18. Dropping a map file on the window was refused
+
+**Seen in:** v1.5, the Map editor on the desktop. **Fixed:** v1.6.
+
+### What I saw
+
+The Open screen said "Or drop a .txt map here". Dragging a file there from Windows Explorer showed the
+"not allowed" sign, and letting go did nothing.
+
+### Why
+
+The app is a Linux program, and Windows shows its window through WSL. The app does ask for dropped
+files, but that request never gets to Windows. With the app open, I asked Windows which windows accept
+drops: Explorer and VS Code are on the list, the FleetForge window is not. So Windows refuses the file
+before the app hears about it. For WSL this is an
+[open request since 2021](https://github.com/microsoft/wslg/issues/84), and nothing in the app can change it.
+
+I had only tested dropping by handing the app a file from a test program. That proved that the code after a drop
+worked, not that a drop could happen.
+
+### The fix
+
+A click on the same place now opens a file window. Under WSL it is the normal Windows one, on Linux the one of
+zenity or kdialog if that is installed. It is a separate program, and the app looks once per frame whether it has
+answered, so the simulation goes on: the slowest frame with the file window open took 29 ms. The file name is
+passed on as an argument and never becomes part of a command, so any name is safe.
+
+The text on the Open screen now only offers what works: under WSL it no longer mentions dropping. In the
+browser both work, as before.

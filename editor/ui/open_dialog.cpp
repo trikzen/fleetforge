@@ -163,18 +163,18 @@ void OpenDialog::drawTiles(Rectangle area) {
     }
 }
 
-// In the browser a button for its file window; on the desktop only a place to drop a file.
+// A map from anywhere else: a button for the file window, and a place to drop a file.
 void OpenDialog::drawBrowse(Rectangle area) {
     const Theme& t = widgets_.theme();
-    const bool over = kInBrowser && widgets_.hovered(area);
+    const bool canAsk = canAskForFile();
+    const bool over = canAsk && widgets_.hovered(area);
     DrawRectangleRounded(area, 0.08f, 6, over ? t.controlHover : t.card);
     DrawRectangleRoundedLinesEx(area, 0.08f, 6, 2, over ? t.accent : Fade(t.textMuted, 0.5f));
-    const std::string text =
-        kInBrowser ? "Drop a .txt map here, or click to browse" : "Or drop a .txt map here";
+    const std::string text = fileHint();
     const Vector2 size = measureText(text, TextStyle::Body);
     drawText(text, {area.x + (area.width - size.x) / 2, area.y + (area.height - size.y) / 2},
              TextStyle::Body, t.text);
-    if (kInBrowser && widgets_.clicked(area)) {
+    if (canAsk && widgets_.clicked(area)) {
         askForFile();
     }
 }

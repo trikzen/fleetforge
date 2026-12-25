@@ -30,7 +30,8 @@ constexpr float kLegendRoom = 64;
 
 // What the legend explains, in its order.
 enum class LegendItem {
-    Robot, Carrying, Blocked, Broken, OrderWaiting, RobotComing, Charger, LowBattery, NoAccess
+    Robot, Carrying, Blocked, Broken, OrderWaiting, RobotComing, DropOff, Charger, LowBattery,
+    NoAccess
 };
 
 // Which robots show a battery bar (with batteries on). The one under the mouse always does.

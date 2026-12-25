@@ -1,5 +1,6 @@
 #include "editor/ui/pick_file.hpp"
 
+#include "editor/core/file_picker.hpp"
 #include "raylib.h"
 
 #if defined(__EMSCRIPTEN__)
@@ -49,10 +50,33 @@ EM_JS(void, downloadTextFile, (const char* name, const char* text), {
 
 namespace ff::editor {
 
+namespace {
+
+// Made the first time it is needed. `static` in a function, as in C, but C++ also runs its
+// destructor when the app closes: that stops a file window that is still open.
+FilePicker& picker() {
+    static FilePicker picker(pickerForThisComputer());
+    return picker;
+}
+
+}  // namespace
+
 void askForFile() {
 #if defined(__EMSCRIPTEN__)
     openFileWindow(2 << 20);
+#else
+    picker().open();
 #endif
+}
+
+bool canAskForFile() {
+    const FilePicker::State state = picker().state();
+    return kInBrowser || state == FilePicker::State::Ready || state == FilePicker::State::Failed;
+}
+
+std::string fileHint() {
+    return kInBrowser ? importHint(FilePicker::State::Ready, true)
+                      : importHint(picker().state(), !insideWindows());
 }
 
 std::optional<std::string> takeFile() {
@@ -60,6 +84,10 @@ std::optional<std::string> takeFile() {
     std::array<char, 512> picked{};
     if (takePickedPath(picked.data(), static_cast<int>(picked.size())) != 0) {
         return picked.data();
+    }
+#else
+    if (std::optional<std::string> picked = picker().poll()) {
+        return picked;
     }
 #endif
     if (!IsFileDropped()) {

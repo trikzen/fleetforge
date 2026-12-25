@@ -15,8 +15,8 @@ struct WarehouseLook {
     Color post;        // blue, at its corners
     std::array<Color, 4> cartons;
     Color tape;        // on the cartons
-    Color bench;       // packing tables
-    Color roller;      // conveyor at the packing stations
+    Color zone;        // the floor where parcels are dropped off
+    Color zoneMark;    // the line round it and the words on it
     Color door;        // loading doors
     Color window;
     Color paint;       // yellow floor lines and door posts
@@ -48,7 +48,7 @@ struct WarehouseView {
 };
 
 // The warehouse of the 3D view seen straight from above: racks full of boxes, orange robots,
-// loading doors and packing tables. By day, or in the night shift with the lights off.
+// loading doors and painted floors. By day, or in the night shift with the lights off.
 class WarehouseRenderer : public Renderer {
 public:
     WarehouseRenderer(const Theme& theme, const WarehouseLook& look);
@@ -64,6 +64,8 @@ protected:
 private:
     void drawWarehouse(const WarehouseView& view, const MapLayout& at) const;
     void drawFloor(const WarehouseView& view, const MapLayout& at) const;
+    void drawDropOffs(const Map& map, const MapLayout& at) const;
+    void drawBoxMark(Vector2 middle, float size) const;
     void drawFloorLines(const Map& map, const MapLayout& at) const;
     void drawShadows(const WarehouseView& view, const MapLayout& at) const;
     void drawFloorLights(const WarehouseView& view, const MapLayout& at) const;
@@ -75,6 +77,7 @@ private:
 
     const WarehouseLook& look_;
     Texture2D concrete_{};  // faint stains, so the floor isn't one flat colour
+    Font paintFont_{};      // for the words on the floor
     // Which way each robot looks, by id, in degrees. The engine only knows cells, so turning is
     // made up here. mutable: draw() is const, but this only remembers how the last frame looked.
     mutable std::map<int, float> yaws_;

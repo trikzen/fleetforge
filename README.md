@@ -123,7 +123,8 @@ The **Analytics** tab has charts of the run you are watching, and a page to comp
 
 The **Map editor** tab lets you draw your own warehouse: paint walls, shelves, packing stations, chargers and no access zones with
 a brush, lines, boxes or fill, with undo. It checks the map while you draw (can robots reach every shelf?), and
-*Run this map* starts a run on it. Maps are plain text files: *Save* puts them in `maps/saved/`, or downloads them in the browser.
+*Run this map* starts a run on it. Maps are plain text files: *Save* puts them in `maps/saved/`, or downloads them in the browser, and
+*Open* also takes a map from anywhere on your computer.
 
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
