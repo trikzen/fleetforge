@@ -18,6 +18,8 @@ enum class Action {
     VariableTravel,
     Forecasting,
     NextTheme,
+    Realistic,
+    NextShift,
     FullScreen,
     Escape,
 };

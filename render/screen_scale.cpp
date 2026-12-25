@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "render/text.hpp"
+#include "rlgl.h"
 
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
@@ -84,12 +85,25 @@ Vector2 updateScreenScale(const Picture& picture, float wanted) {
 }
 
 void beginScaledDrawing() {
+#if defined(__EMSCRIPTEN__)
+    // The browser lays the canvas over the page, and see-through things such as shadows and the
+    // edges of letters would let the page show through. So nothing drawn may change the
+    // canvas's own alpha: it stays solid, as ClearBackground() left it.
+    rlDrawRenderBatchActive();
+    rlColorMask(true, true, true, false);
+#endif
     Camera2D camera{};
     camera.zoom = scale;
     BeginMode2D(camera);
 }
 
-void endScaledDrawing() { EndMode2D(); }
+void endScaledDrawing() {
+    EndMode2D();
+#if defined(__EMSCRIPTEN__)
+    rlDrawRenderBatchActive();
+    rlColorMask(true, true, true, true);
+#endif
+}
 
 void hideMouse(bool hide) { hidden = hide; }
 bool mouseHidden() { return hidden; }

@@ -10,28 +10,6 @@
 
 namespace ff {
 
-// A small bar across the top of a robot: red when it is low, green otherwise.
-void Renderer2D::drawBattery(Vector2 middle, float size, float level, bool low) {
-    const float width = size * 0.8f;
-    const float height = std::max(5.0f, size * 0.24f);
-    const Rectangle box{middle.x - width / 2, middle.y - size * 0.5f, width, height};
-    DrawRectangleRec(box, kBatteryCase);
-    DrawRectangleRec({box.x + 1, box.y + 1, (width - 2) * level, height - 2},
-                     low ? kBatteryLow : kBatteryOk);
-}
-
-// "73%" in a little box above a robot.
-void Renderer2D::drawPercentage(Vector2 middle, float size, double level) const {
-    constexpr float kPad = 4;
-    const std::string text = std::to_string(static_cast<int>(std::lround(level * 100))) + "%";
-    const Vector2 textSize = measureText(text, TextStyle::Strong);
-    const Rectangle box{middle.x - textSize.x / 2 - kPad,
-                        middle.y - size * 0.5f - textSize.y - 2 * kPad - 2, textSize.x + 2 * kPad,
-                        textSize.y + 2 * kPad};
-    DrawRectangleRounded(box, 0.3f, 4, kBatteryCase);
-    drawText(text, {box.x + kPad, box.y + kPad}, TextStyle::Strong, WHITE);
-}
-
 void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const {
     const Map& map = sim.map();
     const MapLayout at = layout(map, area);
@@ -97,13 +75,8 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
             at.centre(agent.previous.x + (agent.current.x - agent.previous.x) * alpha,
                       agent.previous.y + (agent.current.y - agent.previous.y) * alpha);
         drawRobot(middle, size, agent, theme_);
-        const bool charging = agent.state == AgentState::Charging;
-        // By default only when it matters, to keep the map calm.
-        const bool matters = charging || sim.batteryLow(agent);
-        const bool showBar = batteryBars_ == BatteryBars::All ||
-                             (batteryBars_ == BatteryBars::LowOrCharging && matters);
-        if (sim.batteryOn() && (showBar || &agent == hovered)) {
-            const bool low = sim.batteryLow(agent) && !charging;
+        if (showsBattery(sim, agent) || &agent == hovered) {
+            const bool low = sim.batteryLow(agent) && agent.state != AgentState::Charging;
             drawBattery(middle, size, static_cast<float>(sim.batteryLevel(agent)), low);
         }
     }

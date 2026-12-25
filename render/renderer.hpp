@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "engine/simulation.hpp"
 #include "raylib.h"
@@ -27,6 +28,11 @@ struct MapLayout {
 // Room under a map for the legend, if the map has no access zones or not. For the app's layout.
 constexpr float kLegendRoom = 64;
 
+// What the legend explains, in its order.
+enum class LegendItem {
+    Robot, Carrying, Blocked, Broken, OrderWaiting, RobotComing, Charger, LowBattery, NoAccess
+};
+
 // Which robots show a battery bar (with batteries on). The one under the mouse always does.
 enum class BatteryBars { Off, LowOrCharging, All };
 
@@ -43,8 +49,7 @@ Counters countersOf(const Simulation& sim);
 // count; the one that is on the cell now goes before one that just left it.
 const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 point);
 
-// What a cell, a planned route and a robot look like in the flat themes. Also used by the picture
-// on the welcome screen, so that looks like the app.
+// What a cell, a planned route and a robot look like in the flat look.
 Color cellColour(Cell cell, const Theme& theme);
 void drawRouteDot(Vector2 middle, float cellSize, const Theme& theme);
 void drawRobot(Vector2 middle, float cellSize, const Agent& agent, const Theme& theme);
@@ -76,19 +81,32 @@ public:
     // the biggest square cells that fit above the legend. Override it for other cell sizes.
     virtual MapLayout layout(const Map& map, Rectangle area) const;
 
+    // A piece of warehouse that stands still, for the welcome screen: a robot is coming for the
+    // order on shelf `picked`. Fills `area`: the map's height fits, and what is too wide is cut off.
+    virtual void drawPicture(const Map& map, GridPos picked, const std::vector<Agent>& agents,
+                             Rectangle area) const;
+
     void setBatteryBars(BatteryBars bars) { batteryBars_ = bars; }
 
 protected:
     // What the colours and marks mean, under the map. The same for every renderer that uses
     // the status colours.
     void drawLegend(const Map& map, Rectangle area) const;
+    // One icon of it, 2r wide. Override it in a renderer that draws robots or shelves its own way.
+    virtual void drawLegendIcon(LegendItem item, Vector2 middle, float r) const;
+
+    // Whether this robot has a battery bar now, by the setting above.
+    bool showsBattery(const Simulation& sim, const Agent& agent) const;
+    static void drawBattery(Vector2 middle, float size, float level, bool low);
+    static void drawPercentage(Vector2 middle, float size, double level);
 
     const Theme& theme_;
     BatteryBars batteryBars_ = BatteryBars::LowOrCharging;
 };
 
-// Builds the renderer for a theme. Call it only while the window is open: renderers may load
+// Builds the renderer: the flat one in the colours of the theme, or the realistic one for a shift.
+// Call it only while the window is open: renderers may load
 // textures.
-std::unique_ptr<Renderer> makeRenderer(ThemeKind kind);
+std::unique_ptr<Renderer> makeRenderer(ThemeKind theme, bool realistic, Shift shift);
 
 }  // namespace ff

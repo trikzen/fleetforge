@@ -6,7 +6,6 @@
 #include "engine/agent.hpp"
 #include "engine/map.hpp"
 #include "render/renderer.hpp"
-#include "render/status_colours.hpp"
 
 namespace ff {
 
@@ -37,41 +36,36 @@ Cell cellOf(char letter) {
 
 }  // namespace
 
-void drawWarehousePicture(Rectangle area, const Theme& theme) {
-    const float size = area.height / kRows;
-    DrawRectangleRec(area, theme.background);
-    const auto drawCell = [&](GridPos p, Color colour) {
-        const Rectangle cell{area.x + static_cast<float>(p.x) * size,
-                             area.y + static_cast<float>(p.y) * size, size - 1, size - 1};
-        DrawRectangleRec(GetCollisionRec(cell, area), colour);  // the last column is cut off
-    };
-    const auto centre = [&](GridPos p) {
-        return Vector2{area.x + (static_cast<float>(p.x) + 0.5f) * size,
-                       area.y + (static_cast<float>(p.y) + 0.5f) * size};
-    };
+void drawWarehousePicture(Rectangle area, const Renderer& renderer) {
+    Map map(kColumns, kRows);
     for (int y = 0; y < kRows; ++y) {
         for (int x = 0; x < kColumns; ++x) {
-            drawCell({x, y}, cellColour(cellOf(kPiece[y][x]), theme));
+            map.set(x, y, cellOf(kPiece[y][x]));
         }
     }
 
     // One robot on its way to the shelf with an order, and three others going about their work.
-    drawCell({11, 1}, orderColour(OrderStatus::Assigned));
+    // Each was one cell further back a moment ago, which is how a renderer knows where it looks.
+    std::vector<Agent> agents;
+    const auto robot = [&](GridPos from, GridPos at, AgentState state) {
+        Agent agent;
+        agent.id = static_cast<int>(agents.size());
+        agent.state = state;
+        agent.previous = from;
+        agent.current = at;
+        agents.push_back(agent);
+    };
+    robot({3, 4}, {4, 4}, AgentState::ToPickup);
     for (int x = 5; x <= 10; ++x) {
-        drawRouteDot(centre({x, 4}), size, theme);
+        agents.back().path.push_back({x, 4});
     }
     for (int y = 3; y >= 1; --y) {
-        drawRouteDot(centre({10, y}), size, theme);
+        agents.back().path.push_back({10, y});
     }
-    const auto robot = [&](GridPos at, AgentState state) {
-        Agent agent;
-        agent.state = state;
-        drawRobot(centre(at), size, agent, theme);
-    };
-    robot({4, 4}, AgentState::ToPickup);
-    robot({1, 2}, AgentState::ToDropOff);
-    robot({8, 5}, AgentState::ToDropOff);
-    robot({13, 3}, AgentState::Idle);
+    robot({1, 1}, {1, 2}, AgentState::ToDropOff);
+    robot({8, 4}, {8, 5}, AgentState::ToDropOff);
+    robot({13, 4}, {13, 3}, AgentState::Idle);
+    renderer.drawPicture(map, {11, 1}, agents, area);
 }
 
 // A city from above: blocks with buildings and streets between them, a depot in the middle, and

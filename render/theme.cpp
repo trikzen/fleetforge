@@ -65,6 +65,38 @@ constexpr Theme kDark = {
                     {51, 140, 237, 255}, {132, 185, 243, 255}, {204, 227, 253, 255}}},
 };
 
+// For the realistic map (render/warehouse_renderer.hpp). It only uses the colours of the map side,
+// so those are the only ones that differ. The functions run while compiling, so the results are
+// constants too.
+constexpr Theme dayShift() {
+    Theme theme = kLight;
+    theme.background = {206, 201, 192, 255};
+    theme.floor = {200, 198, 191, 255};
+    theme.wall = {228, 228, 223, 255};
+    theme.shelf = {192, 148, 97, 255};
+    theme.dropOff = {109, 116, 128, 255};
+    theme.charger = {33, 102, 209, 255};
+    theme.route = {47, 134, 255, 255};
+    theme.textMuted = {101, 98, 92, 255};
+    return theme;
+}
+
+constexpr Theme nightShift() {
+    Theme theme = kDark;
+    theme.background = {9, 12, 24, 255};
+    theme.floor = {42, 49, 78, 255};
+    theme.wall = {30, 38, 74, 255};
+    theme.shelf = {112, 88, 66, 255};
+    theme.dropOff = {48, 55, 78, 255};
+    theme.charger = {28, 92, 214, 255};
+    theme.route = {47, 155, 255, 255};
+    theme.textMuted = {150, 160, 184, 255};
+    return theme;
+}
+
+constexpr Theme kDayShift = dayShift();
+constexpr Theme kNightShift = nightShift();
+
 }  // namespace
 
 const Theme& themeFor(ThemeKind kind) {
@@ -74,5 +106,7 @@ const Theme& themeFor(ThemeKind kind) {
     }
     return kLight;  // can't happen; keeps the compiler happy
 }
+
+const Theme& mapThemeFor(Shift shift) { return shift == Shift::Night ? kNightShift : kDayShift; }
 
 }  // namespace ff

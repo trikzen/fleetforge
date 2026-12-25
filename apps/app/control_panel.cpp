@@ -139,6 +139,21 @@ public:
         return current;
     }
 
+    // The same with a few choices instead of a slider.
+    int subChoice(const std::string& label, const std::string& key,
+                  const std::vector<std::string>& names, int current, bool parentOn) {
+        if (!measuring_) {
+            DrawRectangleRec({x_ + 2, y_ - 2, 2, kButtonHeight + 4}, w_.theme().line);
+        }
+        return choiceRow(label, key, names, current, kIndent, parentOn);
+    }
+
+    // A label, a few short choices and their key on one line, which takes less height than choice().
+    int inlineChoice(const std::string& label, const std::string& key,
+                     const std::vector<std::string>& names, int current) {
+        return choiceRow(label, key, names, current, 0, true);
+    }
+
     // A full-width button, with a small drawing before its text if `icon` is given.
     bool button(const std::string& text, void (*icon)(Vector2 at, Color colour) = nullptr) {
         const Rectangle box{x_, y_, width_, kButtonHeight};
@@ -171,6 +186,26 @@ public:
     }
 
 private:
+    int choiceRow(const std::string& label, const std::string& key,
+                  const std::vector<std::string>& names, int current, float indent, bool enabled) {
+        constexpr float kLabelsEnd = 72;  // the same for every row, so the choices line up
+        constexpr float kKeyWidth = 34;
+        const Rectangle box{x_ + kLabelsEnd, y_, width_ - kLabelsEnd - kKeyWidth, kButtonHeight};
+        if (!measuring_) {
+            const Theme& t = w_.theme();
+            const Color colour = indent > 0 ? t.textMuted : t.text;
+            drawMiddle(label, x_ + indent, y_ + kButtonHeight / 2, TextStyle::Body,
+                       enabled ? colour : Fade(colour, 0.5f));
+            current = w_.choice(box, names, current);
+            if (!enabled) {
+                DrawRectangleRec(box, Fade(t.card, 0.5f));
+            }
+            w_.keyBadge({x_ + width_, y_ + (kButtonHeight - 22) / 2}, key);
+        }
+        y_ += kButtonHeight + kRowGap;
+        return current;
+    }
+
     void labelRow(const std::string& label, const std::string& value, const std::string& key) {
         if (!measuring_) {
             const Theme& t = w_.theme();
@@ -389,12 +424,16 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
     }});
     all.push_back({1, 1, [&](Card& c) {
         c.title("APPEARANCE");
+        settings.realistic = c.toggle("Realistic", "L", settings.realistic);
+        settings.shift = static_cast<Shift>(c.subChoice("Shift", "N", {"Day", "Night"},
+                                                        static_cast<int>(settings.shift),
+                                                        settings.realistic));
         std::vector<std::string> themeNames;
         for (const ThemeKind kind : kAllThemes) {
             themeNames.push_back(themeFor(kind).name);
         }
         settings.theme = static_cast<ThemeKind>(
-            c.choice("Theme", "T", themeNames, static_cast<int>(settings.theme)));
+            c.inlineChoice("Theme", "T", themeNames, static_cast<int>(settings.theme)));
         settings.batteryBars = static_cast<BatteryBars>(c.choice(
             "Battery bars", "", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
     }});

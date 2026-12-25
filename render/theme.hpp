@@ -46,4 +46,7 @@ struct Theme {
 
 const Theme& themeFor(ThemeKind kind);
 
+// The colours of the map side in the realistic look, whatever the theme of the app is.
+const Theme& mapThemeFor(Shift shift);
+
 }  // namespace ff

@@ -67,6 +67,8 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.mapIndex = config.startMap;
     settings.seed = config.seed;
     settings.theme = config.theme;
+    settings.realistic = config.realistic;
+    settings.shift = config.shift;
     return settings;
 }
 
@@ -106,7 +108,7 @@ struct App {
           settings(startSettings(config)),
           sim(makeSimulation(config, settings, maps)),
           timeline(configFor(config, settings)),
-          renderer(ff::makeRenderer(settings.theme)),
+          renderer(ff::makeRenderer(settings.theme, settings.realistic, settings.shift)),
           panel(config),
           editor("My warehouse", sim.map(), "maps"),
           saved(config.maxSavedRuns) {}
@@ -164,6 +166,10 @@ void runShortcut(App& app, ff::Action action, int which, ff::Settings& settings,
         case ff::Action::NextTheme:
             settings.theme = next(settings.theme, ff::kAllThemes.size());
             break;
+        case ff::Action::Realistic: settings.realistic = !settings.realistic; break;
+        case ff::Action::NextShift:
+            settings.shift = next(settings.shift, ff::kAllShifts.size());
+            break;
         // In the browser, F11 and Escape are the browser's own keys for full screen.
         case ff::Action::FullScreen:
 #if !defined(__EMSCRIPTEN__)
@@ -212,13 +218,15 @@ void showHand(App& app, bool hand) {
 
 // The Reset button: a fresh run from tick 0 with every simulation setting back to its default
 // (from Config), and empty live charts. What only changes how you look at it stays: the tab, the
-// theme, the battery bars, the speed and pause. So does the seed you picked: a reset to try other
+// theme, the realistic look, the battery bars, the speed and pause. So does the seed you picked: a reset to try other
 // settings on the same orders is what makes two saved runs fair to compare. So do the saved runs, and a Run button run that
 // is still going: they are what you compare the new run with.
 void resetRun(App& app) {
     ff::Settings fresh = startSettings(app.config);
     fresh.tab = app.settings.tab;
     fresh.theme = app.settings.theme;
+    fresh.realistic = app.settings.realistic;
+    fresh.shift = app.settings.shift;
     fresh.batteryBars = app.settings.batteryBars;
     fresh.speed = app.settings.speed;
     fresh.paused = app.settings.paused;
@@ -332,8 +340,9 @@ void applySettings(App& app, ff::Settings wanted) {
             wanted.speed == ff::Config::kMaxSpeed || old.speed == ff::Config::kMaxSpeed;
         app.unsimulatedSeconds *= eitherIsMax ? 0.0 : static_cast<double>(old.speed) / wanted.speed;
     }
-    if (wanted.theme != old.theme) {
-        app.renderer = ff::makeRenderer(wanted.theme);  // the old one is deleted by unique_ptr
+    if (wanted.theme != old.theme || wanted.realistic != old.realistic ||
+        wanted.shift != old.shift) {
+        app.renderer = ff::makeRenderer(wanted.theme, wanted.realistic, wanted.shift);  // the old one is deleted by unique_ptr
     }
     app.renderer->setBatteryBars(wanted.batteryBars);  // a new renderer needs it too
     app.settings = wanted;
@@ -451,7 +460,7 @@ void updateDrawWelcome(App& app, Vector2 window) {
     const ff::Theme& theme = ff::themeFor(app.settings.theme);
     ClearBackground(theme.background);
     ff::beginScaledDrawing();
-    const ff::WelcomeClicks clicks = ff::drawWelcome(window, theme);
+    const ff::WelcomeClicks clicks = ff::drawWelcome(window, theme, *app.renderer);
     ff::endScaledDrawing();
     EndDrawing();
 

@@ -21,6 +21,8 @@ constexpr Shortcut kShortcuts[] = {
     {'V', 1, "V", "Variable travel times", Action::VariableTravel, true},
     {'F', 1, "F", "Forecasting", Action::Forecasting, true},
     {'T', 1, "T", "Light or dark theme", Action::NextTheme, false},
+    {'L', 1, "L", "Realistic look", Action::Realistic, false},  // R was taken
+    {'N', 1, "N", "Day or night shift", Action::NextShift, false},
     {kF11, 1, "F11", "Full screen", Action::FullScreen, false},
     {kEscape, 1, "Esc", "Close this card, leave full screen", Action::Escape, false},
 };

@@ -7,6 +7,7 @@
 #include "render/renderer2d.hpp"
 #include "render/status_colours.hpp"
 #include "render/text.hpp"
+#include "render/warehouse_renderer.hpp"
 
 namespace ff {
 
@@ -142,35 +143,68 @@ void Renderer::drawLegend(const Map& map, Rectangle area) const {
         const float x = starts[i % columns];
         const float y = top + kLegendRow * static_cast<float>(i / columns);
         const Vector2 c{x + r + 2, y + r + 1};  // middle of the icon
-        switch (i) {
-            case 0: DrawCircleV(c, r, kRobotColour); break;
-            case 1:
-                DrawCircleV(c, r, kRobotColour);
-                DrawRectangleV({c.x - r * 0.4f, c.y - r * 0.4f}, {r * 0.8f, r * 0.8f}, kCargoColour);
-                break;
-            case 2: DrawCircleV(c, r, kBlockedColour); break;
-            case 3: DrawCircleV(c, r, kBrokenColour); break;
-            case 4: DrawRectangleV({c.x - r, c.y - r}, {2 * r, 2 * r}, orderColour(OrderStatus::Waiting)); break;
-            case 5: DrawRectangleV({c.x - r, c.y - r}, {2 * r, 2 * r}, orderColour(OrderStatus::Assigned)); break;
-            case 6:
-                DrawRectangleRounded({c.x - r, c.y - r, 2 * r, 2 * r}, 0.25f, 4, theme_.charger);
-                drawBolt(c, 2 * r);
-                break;
-            case 8: {
-                Map sample(1, 1);
-                sample.set(0, 0, Cell::NoAccess);
-                drawNoAccess(sample, {0, 0},
-                             {kLegendIcon, static_cast<int>(c.x - r), static_cast<int>(c.y - r)});
-                break;
-            }
-            default:
-                DrawRectangleRec({c.x - r * 1.3f, c.y - r * 0.5f, r * 2.6f, r}, kBatteryCase);
-                DrawRectangleRec({c.x - r * 1.3f + 1, c.y - r * 0.5f + 1, r * 0.8f, r - 2},
-                                 kBatteryLow);
-                break;
-        }
+        drawLegendIcon(static_cast<LegendItem>(i), c, r);
         drawText(kLegendNames[i], {x + kLegendText, y - 1}, TextStyle::Body, theme_.textMuted);
     }
+}
+
+void Renderer::drawLegendIcon(LegendItem item, Vector2 c, float r) const {
+    const Rectangle box{c.x - r, c.y - r, 2 * r, 2 * r};
+    switch (item) {
+        case LegendItem::Robot: DrawCircleV(c, r, kRobotColour); break;
+        case LegendItem::Carrying:
+            DrawCircleV(c, r, kRobotColour);
+            DrawRectangleV({c.x - r * 0.4f, c.y - r * 0.4f}, {r * 0.8f, r * 0.8f}, kCargoColour);
+            break;
+        case LegendItem::Blocked: DrawCircleV(c, r, kBlockedColour); break;
+        case LegendItem::Broken: DrawCircleV(c, r, kBrokenColour); break;
+        case LegendItem::OrderWaiting: DrawRectangleRec(box, orderColour(OrderStatus::Waiting)); break;
+        case LegendItem::RobotComing: DrawRectangleRec(box, orderColour(OrderStatus::Assigned)); break;
+        case LegendItem::Charger:
+            DrawRectangleRounded(box, 0.25f, 4, theme_.charger);
+            drawBolt(c, 2 * r);
+            break;
+        case LegendItem::LowBattery:
+            DrawRectangleRec({c.x - r * 1.3f, c.y - r * 0.5f, r * 2.6f, r}, kBatteryCase);
+            DrawRectangleRec({c.x - r * 1.3f + 1, c.y - r * 0.5f + 1, r * 0.8f, r - 2}, kBatteryLow);
+            break;
+        case LegendItem::NoAccess: {
+            Map sample(1, 1);
+            sample.set(0, 0, Cell::NoAccess);
+            drawNoAccess(sample, {0, 0},
+                         {static_cast<int>(2 * r), static_cast<int>(c.x - r), static_cast<int>(c.y - r)});
+            break;
+        }
+    }
+}
+
+bool Renderer::showsBattery(const Simulation& sim, const Agent& agent) const {
+    // By default only when it matters, to keep the map calm.
+    const bool matters = agent.state == AgentState::Charging || sim.batteryLow(agent);
+    return sim.batteryOn() && (batteryBars_ == BatteryBars::All ||
+                               (batteryBars_ == BatteryBars::LowOrCharging && matters));
+}
+
+// A small bar across the top of a robot: red when it is low, green otherwise.
+void Renderer::drawBattery(Vector2 middle, float size, float level, bool low) {
+    const float width = size * 0.8f;
+    const float height = std::max(5.0f, size * 0.24f);
+    const Rectangle box{middle.x - width / 2, middle.y - size * 0.5f, width, height};
+    DrawRectangleRec(box, kBatteryCase);
+    DrawRectangleRec({box.x + 1, box.y + 1, (width - 2) * level, height - 2},
+                     low ? kBatteryLow : kBatteryOk);
+}
+
+// "73%" in a little box above a robot.
+void Renderer::drawPercentage(Vector2 middle, float size, double level) {
+    constexpr float kPad = 4;
+    const std::string text = std::to_string(static_cast<int>(std::lround(level * 100))) + "%";
+    const Vector2 textSize = measureText(text, TextStyle::Strong);
+    const Rectangle box{middle.x - textSize.x / 2 - kPad,
+                        middle.y - size * 0.5f - textSize.y - 2 * kPad - 2, textSize.x + 2 * kPad,
+                        textSize.y + 2 * kPad};
+    DrawRectangleRounded(box, 0.3f, 4, kBatteryCase);
+    drawText(text, {box.x + kPad, box.y + kPad}, TextStyle::Strong, WHITE);
 }
 
 Color cellColour(Cell cell, const Theme& theme) {
@@ -238,14 +272,41 @@ void drawNoAccess(const Map& map, GridPos cell, const MapLayout& at) {
     if (endsAt(cell.x + 1, cell.y)) DrawRectangleRec({left + s - edge, top, edge, s}, kNoAccessStripe);
 }
 
-std::unique_ptr<Renderer> makeRenderer(ThemeKind kind) {
-    // Light and dark are the same flat drawing in different colours. A theme that draws
-    // differently (pixel art) gets its own class and its own case here.
-    switch (kind) {
-        case ThemeKind::Light:
-        case ThemeKind::Dark: return std::make_unique<Renderer2D>(themeFor(kind));
+// The flat look: squares and circles in the colours of the theme.
+void Renderer::drawPicture(const Map& map, GridPos picked, const std::vector<Agent>& agents,
+                           Rectangle area) const {
+    const float size = area.height / static_cast<float>(map.height());
+    DrawRectangleRec(area, theme_.background);
+    const auto drawCell = [&](GridPos p, Color colour) {
+        const Rectangle cell{area.x + static_cast<float>(p.x) * size,
+                             area.y + static_cast<float>(p.y) * size, size - 1, size - 1};
+        DrawRectangleRec(GetCollisionRec(cell, area), colour);  // the last column is cut off
+    };
+    const auto centre = [&](GridPos p) {
+        return Vector2{area.x + (static_cast<float>(p.x) + 0.5f) * size,
+                       area.y + (static_cast<float>(p.y) + 0.5f) * size};
+    };
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            drawCell({x, y}, cellColour(map.at(x, y), theme_));
+        }
     }
-    return std::make_unique<Renderer2D>(themeFor(kind));  // can't happen; keeps the compiler happy
+    drawCell(picked, orderColour(OrderStatus::Assigned));
+    for (const Agent& agent : agents) {
+        for (std::size_t i = agent.nextStep; i < agent.path.size(); ++i) {
+            drawRouteDot(centre(agent.path[i]), size, theme_);
+        }
+    }
+    for (const Agent& agent : agents) {
+        drawRobot(centre(agent.current), size, agent, theme_);
+    }
+}
+
+std::unique_ptr<Renderer> makeRenderer(ThemeKind theme, bool realistic, Shift shift) {
+    if (realistic) {
+        return std::make_unique<WarehouseRenderer>(mapThemeFor(shift), warehouseLookFor(shift));
+    }
+    return std::make_unique<Renderer2D>(themeFor(theme));
 }
 
 }  // namespace ff

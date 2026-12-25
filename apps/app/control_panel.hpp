@@ -42,6 +42,8 @@ struct Settings {
     int mapIndex = 0;    // index in Config::maps
     std::uint32_t seed = 0;  // changing it, like the map, starts a fresh run
     ThemeKind theme = ThemeKind::Light;
+    bool realistic = false;  // the map: racks with boxes, or plain squares
+    Shift shift = Shift::Day;  // of the realistic map
 };
 
 // Buttons that do something once, rather than change a setting.

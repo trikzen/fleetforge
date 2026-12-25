@@ -16,10 +16,14 @@ constexpr std::array kAllStrategies = {StrategyKind::NearestRobot, StrategyKind:
 // gives way when they meet. Cooperative: the whole fleet plans together, ahead of time.
 enum class PathfindingKind { PlainAStar, Cooperative };
 
-// The looks the app can switch between, in the order of the buttons. To add one, see
-// render/renderer.hpp.
+// The colours of the app, in the order of the buttons.
 enum class ThemeKind { Light, Dark };
 constexpr std::array kAllThemes = {ThemeKind::Light, ThemeKind::Dark};
+
+// The time of day in the realistic warehouse. Apart from the theme, so a dark app can show a
+// warehouse by day.
+enum class Shift { Day, Night };
+constexpr std::array kAllShifts = {Shift::Day, Shift::Night};
 
 struct MapPreset {
     std::string name;  // shown in the control panel
@@ -123,6 +127,8 @@ struct Config {
     int topBarHeight = 60;         // pause, speed and the live counters, across the window
     int panelWidth = 620;          // the two columns of cards on the right; the map gets the rest
     ThemeKind theme = ThemeKind::Dark;
+    bool realistic = true;         // racks with boxes on the map, not plain squares; L key switches
+    Shift shift = Shift::Day;      // and then: with the lights on or off; N key switches
     int targetFps = 60;
     double maxFrameSeconds = 0.25; // longest pause the simulation tries to catch up on
     double maxTickSecondsPerFrame = 0.012;  // time a frame may spend on ticks, so it stays smooth

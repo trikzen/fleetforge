@@ -10,10 +10,6 @@ public:
     using Renderer::Renderer;  // take over the base class constructor instead of repeating it
 
     void draw(const Simulation& sim, float alpha, Rectangle area) const override;
-
-private:
-    static void drawBattery(Vector2 middle, float size, float level, bool low);
-    void drawPercentage(Vector2 middle, float size, double level) const;
 };
 
 }  // namespace ff

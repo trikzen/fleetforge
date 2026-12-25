@@ -167,7 +167,8 @@ if(FLEETFORGE_BUILD_APP)
     render/renderer2d.cpp
     render/screen_scale.cpp
     render/text.cpp
-    render/theme.cpp)
+    render/theme.cpp
+    render/warehouse_renderer.cpp)
   target_link_libraries(render PUBLIC engine raylib PRIVATE project_warnings)
   if(NOT EMSCRIPTEN)
     # GLFW, the window library inside raylib, for full screen (render/full_screen.cpp).
