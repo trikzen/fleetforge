@@ -26,9 +26,9 @@ constexpr float kCardPad = 16;     // inside a card
 constexpr float kRowGap = 12;      // between the rows of a card
 constexpr float kLabelGap = 8;     // between a label and its control
 constexpr float kIndent = 12;      // sub-settings, under the switch they belong to
-constexpr float kSpeedSlider = 100;    // at 1360 wide; in a wider window it is longer
+constexpr float kSpeedSlider = 70;     // at 1360 wide; in a wider window it is longer
 constexpr float kMinSpeedSlider = 50;
-constexpr float kMaxSpeedSlider = 220;
+constexpr float kMaxSpeedSlider = 170;
 constexpr float kRoomForWords = 160;   // Pause and Reset get their words in a window this much wider
 constexpr float kIconButton = 44;
 
@@ -84,31 +84,27 @@ public:
     // A label with its value on the right, and a slider under it.
     double slider(const std::string& label, const std::string& value, int id, double current,
                   double min, double max) {
-        labelRow(label, value, "");
+        labelRow(label, value);
         const Rectangle box{x_, y_, width_, 18};
         y_ += 18 + kRowGap;
         return measuring_ ? current : w_.slider(id, box, current, min, max);
     }
 
-    // A label with its key on the right, and a row of choices under it.
-    int choice(const std::string& label, const std::string& key,
-               const std::vector<std::string>& names, int current) {
-        labelRow(label, "", key);
+    // A label, and a row of choices under it.
+    int choice(const std::string& label, const std::vector<std::string>& names, int current) {
+        labelRow(label);
         const Rectangle box{x_, y_, width_, kButtonHeight};
         y_ += kButtonHeight + kRowGap;
         return measuring_ ? current : w_.choice(box, names, current);
     }
 
-    // A label, its key, and an on/off switch on the right.
-    bool toggle(const std::string& label, const std::string& key, bool on) {
+    // A label, and an on/off switch on the right.
+    bool toggle(const std::string& label, bool on) {
         constexpr float kHeight = 26;
         constexpr float kSwitchWidth = 44;
         const Rectangle box{x_ + width_ - kSwitchWidth, y_ + 2, kSwitchWidth, kHeight - 4};
         if (!measuring_) {
             drawMiddle(label, x_, y_ + kHeight / 2, TextStyle::Body, w_.theme().text);
-            if (!key.empty()) {
-                w_.keyBadge({box.x - 10, y_ + 2}, key);
-            }
             on = w_.toggle(box, on);
         }
         y_ += kHeight + kRowGap;
@@ -140,18 +136,18 @@ public:
     }
 
     // The same with a few choices instead of a slider.
-    int subChoice(const std::string& label, const std::string& key,
-                  const std::vector<std::string>& names, int current, bool parentOn) {
+    int subChoice(const std::string& label, const std::vector<std::string>& names, int current,
+                  bool parentOn) {
         if (!measuring_) {
             DrawRectangleRec({x_ + 2, y_ - 2, 2, kButtonHeight + 4}, w_.theme().line);
         }
-        return choiceRow(label, key, names, current, kIndent, parentOn);
+        return choiceRow(label, names, current, kIndent, parentOn);
     }
 
-    // A label, a few short choices and their key on one line, which takes less height than choice().
-    int inlineChoice(const std::string& label, const std::string& key,
-                     const std::vector<std::string>& names, int current) {
-        return choiceRow(label, key, names, current, 0, true);
+    // A label and a few short choices on one line, which takes less height than choice().
+    int inlineChoice(const std::string& label, const std::vector<std::string>& names,
+                     int current) {
+        return choiceRow(label, names, current, 0, true);
     }
 
     // A full-width button, with a small drawing before its text if `icon` is given.
@@ -186,11 +182,10 @@ public:
     }
 
 private:
-    int choiceRow(const std::string& label, const std::string& key,
-                  const std::vector<std::string>& names, int current, float indent, bool enabled) {
+    int choiceRow(const std::string& label, const std::vector<std::string>& names, int current,
+                  float indent, bool enabled) {
         constexpr float kLabelsEnd = 72;  // the same for every row, so the choices line up
-        constexpr float kKeyWidth = 34;
-        const Rectangle box{x_ + kLabelsEnd, y_, width_ - kLabelsEnd - kKeyWidth, kButtonHeight};
+        const Rectangle box{x_ + kLabelsEnd, y_, width_ - kLabelsEnd, kButtonHeight};
         if (!measuring_) {
             const Theme& t = w_.theme();
             const Color colour = indent > 0 ? t.textMuted : t.text;
@@ -200,22 +195,18 @@ private:
             if (!enabled) {
                 DrawRectangleRec(box, Fade(t.card, 0.5f));
             }
-            w_.keyBadge({x_ + width_, y_ + (kButtonHeight - 22) / 2}, key);
         }
         y_ += kButtonHeight + kRowGap;
         return current;
     }
 
-    void labelRow(const std::string& label, const std::string& value, const std::string& key) {
+    void labelRow(const std::string& label, const std::string& value = "") {
         if (!measuring_) {
             const Theme& t = w_.theme();
             drawText(label, {x_, y_}, TextStyle::Body, t.text);
             if (!value.empty()) {
                 const Vector2 size = measureText(value, TextStyle::Strong);
                 drawText(value, {x_ + width_ - size.x, y_}, TextStyle::Strong, t.text);
-            }
-            if (!key.empty()) {
-                w_.keyBadge({x_ + width_, y_ - 2}, key);
             }
         }
         y_ += 22 + kLabelGap;
@@ -369,10 +360,10 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
                                        settings.robotCount, 1, config_.maxRobots);
         settings.robotCount = static_cast<int>(std::lround(robots));
         settings.strategy = static_cast<StrategyKind>(c.choice(
-            "Strategy", "S", kStrategyNames, static_cast<int>(settings.strategy)));
+            "Strategy", kStrategyNames, static_cast<int>(settings.strategy)));
         settings.pathfinding = static_cast<PathfindingKind>(c.choice(
-            "Pathfinding", "P", kPathfindingNames, static_cast<int>(settings.pathfinding)));
-        settings.forecasting = c.toggle("Forecasting", "F", settings.forecasting);
+            "Pathfinding", kPathfindingNames, static_cast<int>(settings.pathfinding)));
+        settings.forecasting = c.toggle("Forecasting", settings.forecasting);
     }});
     all.push_back({0, 1, [&](Card& c) {
         c.title("ORDERS");
@@ -383,7 +374,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
                                      kOrderRate, settings.ordersPerMinute, 0,
                                      config_.maxOrdersPerMinute);
         settings.ordersPerMinute = std::round(rate / config_.orderRateStep) * config_.orderRateStep;
-        settings.popularShelves = c.toggle("Popular shelves", "H", settings.popularShelves);
+        settings.popularShelves = c.toggle("Popular shelves", settings.popularShelves);
         const double skew = c.subSlider("Skew", oneDecimal(settings.shelfSkew), kSkew,
                                         settings.shelfSkew, 0, config_.maxShelfSkew,
                                         settings.popularShelves);
@@ -398,8 +389,8 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
     }});
     all.push_back({1, 2, [&](Card& c) {
         c.title("THINGS THAT GO WRONG");
-        settings.battery = c.toggle("Battery", "B", settings.battery);
-        settings.variableTravel = c.toggle("Variable travel times", "V", settings.variableTravel);
+        settings.battery = c.toggle("Battery", settings.battery);
+        settings.variableTravel = c.toggle("Variable travel times", settings.variableTravel);
         const double slow =
             c.subSlider("Slow", std::to_string(settings.slowStepPercent) + "%", kSlowSteps,
                         settings.slowStepPercent, 0, config_.maxSlowStepPercent,
@@ -407,7 +398,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
         settings.slowStepPercent =
             static_cast<int>(std::lround(slow / config_.slowStepPercentStep)) *
             config_.slowStepPercentStep;
-        settings.breakdowns = c.toggle("Breakdowns", "K", settings.breakdowns);
+        settings.breakdowns = c.toggle("Breakdowns", settings.breakdowns);
         const double often =
             c.subSlider("Often", std::to_string(settings.breakdownsPerHour) + "/h", kOften,
                         settings.breakdownsPerHour, 1, config_.maxBreakdownsPerHour,
@@ -425,8 +416,8 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
     }});
     all.push_back({1, 1, [&](Card& c) {
         c.title("APPEARANCE");
-        settings.realistic = c.toggle("Realistic", "L", settings.realistic);
-        settings.shift = static_cast<Shift>(c.subChoice("Shift", "N", {"Day", "Night"},
+        settings.realistic = c.toggle("Realistic", settings.realistic);
+        settings.shift = static_cast<Shift>(c.subChoice("Shift", {"Day", "Night"},
                                                         static_cast<int>(settings.shift),
                                                         settings.realistic));
         std::vector<std::string> themeNames;
@@ -434,9 +425,9 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
             themeNames.push_back(themeFor(kind).name);
         }
         settings.theme = static_cast<ThemeKind>(
-            c.inlineChoice("Theme", "T", themeNames, static_cast<int>(settings.theme)));
+            c.inlineChoice("Theme", themeNames, static_cast<int>(settings.theme)));
         settings.batteryBars = static_cast<BatteryBars>(c.choice(
-            "Battery bars", "", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
+            "Battery bars", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
     }});
     all.push_back({1, 2, [&](Card& c) {
         c.title("EXPERIMENTS");
@@ -457,7 +448,7 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     // In a wider window, part of the extra width goes between the groups, and into the slider.
     const float extra = area.width - static_cast<float>(config_.windowWidth);
     const float spread = std::clamp(extra / 12, 0.0f, 24.0f);
-    const float sliderWidth = std::clamp(kSpeedSlider + extra / 4, kMinSpeedSlider, kMaxSpeedSlider);
+    const float sliderWidth = std::clamp(kSpeedSlider + extra / 8, kMinSpeedSlider, kMaxSpeedSlider);
 
     // The name is the way back to the welcome screen. As high as the bar, so it is easy to hit.
     const Vector2 logo = measureLogo(TextStyle::Logo);
@@ -506,6 +497,9 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     clicks.reset = widgets_.button(reset, words ? "   Reset" : "");
     resetIcon({reset.x + (words ? 20 : kIconButton / 2), middle}, t.text);
     x += reset.width + 20 + spread;
+
+    drawMiddle("Speed", x, middle, TextStyle::Body, t.text);
+    x += measureText("Speed", TextStyle::Body).x + 12;
 
     // The slider covers 1x to maxSliderSpeed; the Max button next to it is the special speed.
     // At max the knob sits at the right end, and moving it gives a normal speed again.

@@ -120,7 +120,7 @@ turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinc
 whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser, and turns its
 own quality down where it would not run smoothly.
 Drag the line between the map and the cards to make either one bigger, and double-click it to go back.
-Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Each switch shows its key.
+Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Most settings have a key too: the **?** lists them.
 
 The **Analytics** tab has charts of the run you are watching, and a page to compare saved runs. *Run* and
 *Run 10 seeds* play 20 simulated minutes of the current settings in the background, and *Export CSV* does
