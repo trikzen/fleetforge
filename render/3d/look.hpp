@@ -25,7 +25,6 @@ struct Look {
     Color zone;      // the floor where parcels are dropped off
     Color zoneMark;  // the line round it and the words on it
     Color paint;     // yellow floor lines and door posts
-    Color bay;       // charging station
     Color ceiling;
     // Statuses: the same meaning as in 2D
     Color orderWaiting;

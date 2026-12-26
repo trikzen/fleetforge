@@ -32,6 +32,7 @@ Mesh3D plainBoxMesh();  // 12 triangles, for boxes without rounded edges
 Mesh3D cylinderMesh(int sides);
 Mesh3D sphereMesh();
 Mesh3D coneMesh(int sides);
+Mesh3D boltMesh();  // a lightning bolt, standing up
 
 // A shape on the graphics card with a list of instances of it. It can have a simple version of the
 // shape too, for far away and for shadows.

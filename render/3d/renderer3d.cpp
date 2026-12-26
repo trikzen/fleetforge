@@ -64,6 +64,7 @@ void Renderer3D::Batches::upload(const ShapeLists& shapes) {
     cylinder.upload(shapes.cylinders);
     sphere.upload(shapes.spheres);
     cone.upload(shapes.cones);
+    bolt.upload(shapes.bolts);
 }
 
 void Renderer3D::Batches::draw(int roundedLocation, bool detailed) const {
@@ -72,6 +73,7 @@ void Renderer3D::Batches::draw(int roundedLocation, bool detailed) const {
     cylinder.draw(roundedLocation, detailed);
     sphere.draw(roundedLocation, detailed);
     cone.draw(roundedLocation, detailed);
+    bolt.draw(roundedLocation, detailed);
 }
 
 Renderer3D::Renderer3D()

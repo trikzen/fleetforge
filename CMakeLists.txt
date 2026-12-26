@@ -101,6 +101,7 @@ if(FLEETFORGE_BUILD_TESTS)
     editor/tests/map_checks_test.cpp
     editor/tests/map_document_test.cpp
     editor/tests/map_files_test.cpp
+    render/charger_facing.cpp
     render/floor_paint.cpp
     tests/areas_test.cpp
     tests/axis_test.cpp
@@ -123,6 +124,7 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/simulation_test.cpp
     tests/stress_test_test.cpp
     tests/event_log_test.cpp
+    tests/charger_facing_test.cpp
     tests/floor_paint_test.cpp
     tests/strategy_test.cpp
     tests/traffic_test.cpp
@@ -172,6 +174,7 @@ if(FLEETFORGE_BUILD_APP)
     render/3d/renderer3d.cpp
     render/3d/scene.cpp
     render/3d/view3d.cpp
+    render/charger_facing.cpp
     render/floor_paint.cpp
     render/full_screen.cpp
     render/graphics_card.cpp

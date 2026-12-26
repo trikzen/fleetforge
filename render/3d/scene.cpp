@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "raymath.h"
+#include "render/charger_facing.hpp"
 #include "render/floor_paint.hpp"
 #include "render/status_colours.hpp"
 
@@ -22,6 +23,8 @@ constexpr float kCeiling = 4.5f;
 
 constexpr Color kDark = {42, 45, 51, 255};
 constexpr Color kBlack = {23, 24, 27, 255};
+constexpr Color kWhite = {226, 230, 235, 255};
+constexpr Color kInk = {24, 27, 33, 255};
 constexpr Color kMetal = {141, 147, 156, 255};
 constexpr Color kRed = {229, 38, 43, 255};
 constexpr Color kGreen = {61, 255, 122, 255};
@@ -31,6 +34,12 @@ constexpr Color kWarmWhite = {255, 233, 176, 255};
 constexpr Color kBrokenGrey = {125, 128, 134, 255};
 constexpr Color kHeadlight = {255, 244, 216, 255};
 constexpr Color kDockLight = {255, 194, 122, 255};
+constexpr Color kChargerFree = {64, 156, 255, 255};
+constexpr Color kContact = {214, 132, 72, 255};
+constexpr Color kBolt = {255, 205, 24, 255};
+
+constexpr float kTowerFront = -0.48f;  // just behind the nose of a robot that stands on the charger
+constexpr float kNicheDepth = 0.8f;    // the room for the tower behind a charger in an outer wall
 
 // Turned around the upright axis, then moved.
 Instance place(Vector3 at, float yaw, Vector3 size, Color colour, float roughness, float glow,
@@ -92,6 +101,27 @@ bool runsAcross(const Map& map, int x, int y) {
     return !vertical && (shelf(x - 1, y) || shelf(x + 1, y));
 }
 
+// A spot on the floor, turned: from its own right, up and ahead to the world.
+struct Spot {
+    Vector3 middle{};
+    float yaw = 0;
+    Vector3 at(float right, float up, float ahead) const {
+        const float c = std::cos(yaw);
+        const float s = std::sin(yaw);
+        return {middle.x + right * c + ahead * s, middle.y + up,
+                middle.z - right * s + ahead * c};
+    }
+};
+
+// Which way a charger faces, as a yaw. No value: no room for a tower.
+std::optional<float> chargerYaw(const Map& map, GridPos cell) {
+    const std::optional<GridPos> ahead = chargerFacing(map, cell);
+    if (!ahead) {
+        return std::nullopt;
+    }
+    return std::atan2(static_cast<float>(ahead->x), static_cast<float>(ahead->y));
+}
+
 float turnTowards(float from, float to, float share) {
     const float difference = std::remainder(to - from, 2 * PI);  // the short way round
     return from + difference * share;
@@ -104,6 +134,7 @@ void ShapeLists::clear() {
     cylinders.clear();
     spheres.clear();
     cones.clear();
+    bolts.clear();
 }
 
 Vector3 Scene::worldOf(float column, float row, float height) const {
@@ -230,7 +261,7 @@ void Scene::buildFloorPaint(const Look& look) {
     }
 }
 
-// The floor with its paint, racks and charging bays.
+// The floor with its paint, racks and chargers.
 void Scene::buildFixed(const Look& look) {
     fixed.clear();
     fixedChanged = true;
@@ -247,22 +278,88 @@ void Scene::buildFixed(const Look& look) {
 
     for (int y = 0; y < rows_; ++y) {
         for (int x = 0; x < columns_; ++x) {
-            const Vector3 at = worldOf(static_cast<float>(x), static_cast<float>(y));
             const Cell cell = map_.at(x, y);
             if (cell == Cell::Shelf) {
                 buildRack({x, y}, look);
             } else if (cell == Cell::Charger && battery_) {
-                box(fixed, {at.x, 0.02f, at.z}, {0.92f, 0.05f, 0.92f}, look.bay,
-                    {.roughness = 0.4f, .roundness = 0.02f});
-                // A lightning bolt from three slanted bars.
-                const Paint bolt{.glow = look.headlights ? 2.0f : 1.05f, .roundness = 0};
-                box(fixed, {at.x + 0.05f, 0.05f, at.z - 0.1f}, {0.09f, 0.02f, 0.3f}, kYellow, bolt,
-                    -0.45f);
-                box(fixed, {at.x - 0.05f, 0.05f, at.z + 0.12f}, {0.09f, 0.02f, 0.3f}, kYellow,
-                    bolt, -0.45f);
-                box(fixed, {at.x, 0.05f, at.z}, {0.26f, 0.02f, 0.07f}, kYellow, bolt);
+                buildCharger({x, y}, look);
             }
         }
+    }
+}
+
+// A charging tower with a pad in front of it. What changes colour is in addChargerLights.
+void Scene::buildCharger(GridPos cell, const Look& look) {
+    const std::optional<float> yaw = chargerYaw(map_, cell);
+    const Spot spot{worldOf(static_cast<float>(cell.x), static_cast<float>(cell.y)),
+                    yaw.value_or(0.0f)};
+    const auto part = [&](Vector3 where, Vector3 size, Color colour, Paint paint) {
+        box(fixed, where, size, colour, paint, spot.yaw);
+    };
+    const float boltGlow = look.headlights ? 1.8f : 2.0f;
+    const auto bolt = [&](Vector3 where, Vector3 size) {
+        fixed.bolts.push_back(
+            place(where, spot.yaw, size, kBolt, 0.6f, boltGlow, Material::Plain, 0));
+    };
+
+    // The pad: rails left and right, strips that charge the robot, and a small bolt.
+    part(spot.at(0, 0.02f, 0), {0.96f, 0.05f, 0.96f}, kDark,
+         {.roughness = 0.5f, .roundness = 0.02f});
+    for (const float side : {-1.0f, 1.0f}) {
+        part(spot.at(side * 0.445f, 0.07f, 0), {0.07f, 0.1f, 0.94f}, kWhite,
+             {.roughness = 0.35f, .roundness = 0.03f});
+        part(spot.at(side * 0.17f, 0.05f, -0.1f), {0.07f, 0.02f, 0.5f}, kContact,
+             {.roughness = 0.3f, .roundness = 0.008f});
+    }
+    Instance flat = place(spot.at(0, 0.055f, 0.2f), spot.yaw, {0.2f, 0.3f, 0.03f}, kBolt, 0.6f,
+                          boltGlow, Material::Plain, 0);
+    // Lying on its back, with the top towards the tower: its up is back, and its front is up.
+    const float c = std::cos(spot.yaw);
+    const float s = std::sin(spot.yaw);
+    const float turn[3][3] = {{c, -s, 0}, {0, 0, 1}, {-s, -c, 0}};
+    for (int i = 0; i < 3; ++i) {
+        flat.row0[i] = turn[0][i];
+        flat.row1[i] = turn[1][i];
+        flat.row2[i] = turn[2][i];
+    }
+    fixed.bolts.push_back(flat);
+    if (!yaw) {
+        return;
+    }
+
+    // The tower, with a bolt on a screen and the plug for the robot. There is a bolt on the back
+    // too, for when you look over a wall that has sunk.
+    constexpr float kThick = 0.32f;
+    part(spot.at(0, 0.68f, kTowerFront - kThick / 2), {0.8f, 1.36f, kThick}, kWhite,
+         {.roughness = 0.35f, .roundness = 0.07f});
+    part(spot.at(0, 0.86f, kTowerFront), {0.62f, 0.8f, 0.03f}, kInk,
+         {.roughness = 0.2f, .roundness = 0.012f});
+    bolt(spot.at(0, 0.9f, kTowerFront + 0.025f), {0.42f, 0.62f, 0.06f});
+    bolt(spot.at(0, 0.9f, kTowerFront - kThick), {0.42f, 0.62f, 0.06f});
+    part(spot.at(0, 0.24f, kTowerFront), {0.34f, 0.12f, 0.05f}, kDark,
+         {.roughness = 0.5f, .roundness = 0.02f});
+    for (const float side : {-0.09f, 0.09f}) {
+        part(spot.at(side, 0.24f, kTowerFront + 0.025f), {0.09f, 0.04f, 0.03f}, kContact,
+             {.roughness = 0.3f, .roundness = 0.008f});
+    }
+}
+
+// Blue: free. Green: a robot is charging.
+void Scene::addChargerLights(GridPos cell, bool inUse, const Look& look) {
+    const std::optional<float> yaw = chargerYaw(map_, cell);
+    const Spot spot{worldOf(static_cast<float>(cell.x), static_cast<float>(cell.y)),
+                    yaw.value_or(0.0f)};
+    const Color colour = inUse ? kGreen : kChargerFree;
+    const Paint light{.glow = look.headlights ? 2.2f : 1.6f, .roundness = 0.006f};
+    for (const float side : {-0.445f, 0.445f}) {
+        box(moving, spot.at(side, 0.125f, 0), {0.025f, 0.015f, 0.86f}, colour, light, spot.yaw);
+    }
+    if (yaw) {
+        box(moving, spot.at(0, 0.38f, kTowerFront + 0.005f), {0.62f, 0.05f, 0.03f}, colour, light,
+            spot.yaw);
+    }
+    if (look.headlights) {
+        glows.push_back({spot.middle.x, spot.middle.z, 1.8f, colour, 0.6f});
     }
 }
 
@@ -393,18 +490,19 @@ void Scene::buildWalls(const Look& look, float seconds, const ViewHint& view) {
                 }
                 i = end;
             } else if (map_.at(cell.x, cell.y) == Cell::Charger) {
-                // A bay in the wall: a cabinet with a green light at the back.
-                box(walls, spot(static_cast<float>(i), 0.62f, 0.45f), sized(0.5f, 0.2f, 0.9f),
-                    {52, 58, 68, 255}, {.roughness = 0.4f, .roundness = 0.04f});
-                box(walls, spot(static_cast<float>(i), 0.51f, 0.7f), sized(0.3f, 0.02f, 0.1f),
-                    kGreen, {.glow = look.statusGlow * 0.8f, .roundness = 0});
-                if (height > 1.3f) {  // the wall goes on above it
-                    box(walls, spot(static_cast<float>(i), 0, (height + 1.3f) / 2),
-                        sized(1, 1, height - 1.3f), look.wall, panels);
-                }
-                if (inside > 0.5f) {
-                    box(walls, spot(static_cast<float>(i), 0.75f, 0.7f), sized(1, 0.1f, 1.4f),
-                        look.wall, panels);
+                // A niche for the tower, open at the top so you can see it from above.
+                const float along = static_cast<float>(i);
+                box(walls, spot(along, 0.5f + kNicheDepth, height / 2), sized(1.1f, 0.1f, height),
+                    look.wall, panels);
+                box(walls, spot(along, 0.5f + kNicheDepth / 2, -0.05f),
+                    sized(1, kNicheDepth, 0.1f), look.floor,
+                    {.roughness = 0.5f, .material = Material::Concrete, .roundness = 0});
+                for (const int step : {-1, 1}) {  // its sides, but not between two chargers
+                    const GridPos next = cellOn(i + step);
+                    if (isWall(next.x, next.y)) {
+                        box(walls, spot(along + step * 0.525f, 0.5f + kNicheDepth / 2, height / 2),
+                            sized(0.05f, kNicheDepth, height), look.wall, panels);
+                    }
                 }
             }
         }
@@ -420,11 +518,23 @@ void Scene::buildWalls(const Look& look, float seconds, const ViewHint& view) {
             }
             return true;
         };
+        // A charging tower against this wall would disappear behind a door.
+        const auto chargerBefore = [&](float middle, float wide) {
+            for (int i = static_cast<int>(std::floor(middle + 0.5f - wide / 2));
+                 battery_ && i < static_cast<int>(std::ceil(middle + 0.5f + wide / 2)); ++i) {
+                const GridPos cell = cellOn(i);
+                if (cellAt(map_, cell.x - static_cast<int>(outward[side].x),
+                           cell.y - static_cast<int>(outward[side].z)) == Cell::Charger) {
+                    return true;
+                }
+            }
+            return false;
+        };
         if (side == 0) {  // loading doors
             const int doors = std::max(1, columns_ / 7);
             for (int i = 0; i < doors; ++i) {
                 const float along = (i + 0.5f) * columns_ / doors - 0.5f;
-                if (!wholeWall(along, 3)) {
+                if (!wholeWall(along, 3) || chargerBefore(along, 3)) {
                     continue;
                 }
                 const float high = 2.5f * squash;
@@ -571,17 +681,19 @@ void Scene::addRobot(const Simulation& sim, const Agent& agent, const RobotPose&
                    (sim.batteryOn() && pose.id == batteries.hoveredRobot)) {
             const float level = static_cast<float>(sim.batteryLevel(agent));
             const Color colour = low ? Color{255, 48, 48, 255} : Color{53, 224, 106, 255};
-            const Vector3 middle = at(0, top + 0.1f, 0);
-            const Vector3 right{std::cos(view.signYaw), 0, -std::sin(view.signYaw)};
-            const Vector3 front{std::sin(view.signYaw), 0, std::cos(view.signYaw)};
-            box(moving, middle, {0.86f, 0.2f, 0.06f}, kDark, {.roughness = 0.5f, .roundness = 0.03f},
-                view.signYaw);
-            const float width = std::max(0.02f, 0.78f * level);
-            const float shift = -0.39f + width / 2;
-            box(moving,
-                {middle.x + right.x * shift + front.x * 0.035f, middle.y,
-                 middle.z + right.z * shift + front.z * 0.035f},
-                {width, 0.13f, 0.03f}, colour, {.glow = signGlow, .roundness = 0.01f}, view.signYaw);
+            // A battery on its side: a white case with a tip, dark inside, filled from the left.
+            const Spot sign{at(0, top + 0.1f, 0), view.signYaw};
+            const auto piece = [&](float right, float ahead, Vector3 size, Color tint,
+                                   Paint paint) {
+                box(moving, sign.at(right, 0, ahead), size, tint, paint, sign.yaw);
+            };
+            constexpr float kFull = 0.63f;
+            piece(0, 0, {0.74f, 0.32f, 0.06f}, kWhite, {.roughness = 0.5f, .roundness = 0.03f});
+            piece(0.4f, 0, {0.07f, 0.15f, 0.05f}, kWhite, {.roughness = 0.5f, .roundness = 0.02f});
+            piece(0, 0.02f, {0.67f, 0.25f, 0.04f}, kInk, {.roughness = 0.5f, .roundness = 0.015f});
+            const float width = std::max(0.02f, kFull * level);
+            piece((width - kFull) / 2, 0.038f, {width, 0.21f, 0.03f}, colour,
+                  {.glow = look.headlights ? 2.2f : 1.6f, .roundness = 0.01f});
         }
     }
 
@@ -674,13 +786,15 @@ bool Scene::update(const Simulation& sim, const Look& look, float alpha, float s
         }
     }
 
-    if (look.headlights && battery_) {
-        for (int y = 0; y < rows_; ++y) {
-            for (int x = 0; x < columns_; ++x) {
-                if (map_.at(x, y) == Cell::Charger) {
-                    const Vector3 at = worldOf(static_cast<float>(x), static_cast<float>(y));
-                    glows.push_back({at.x, at.z, 1.8f, {74, 160, 255, 255}, 0.6f});
-                }
+    for (int y = 0; battery_ && y < rows_; ++y) {
+        for (int x = 0; x < columns_; ++x) {
+            if (map_.at(x, y) == Cell::Charger) {
+                const GridPos cell{x, y};
+                const auto& agents = sim.agents();
+                const bool inUse = std::any_of(agents.begin(), agents.end(), [&](const Agent& a) {
+                    return a.state == AgentState::Charging && a.current == cell;
+                });
+                addChargerLights(cell, inUse, look);
             }
         }
     }

@@ -17,6 +17,7 @@ struct ShapeLists {
     std::vector<Instance> cylinders;
     std::vector<Instance> spheres;
     std::vector<Instance> cones;
+    std::vector<Instance> bolts;
     void clear();
 };
 
@@ -89,6 +90,8 @@ private:
     void buildFixed(const Look& look);
     void buildFloorPaint(const Look& look);
     void buildRack(GridPos cell, const Look& look);
+    void buildCharger(GridPos cell, const Look& look);
+    void addChargerLights(GridPos cell, bool inUse, const Look& look);
     void buildStock(const Look& look);
     void buildWalls(const Look& look, float seconds, const ViewHint& view);
     bool isWall(int x, int y) const;

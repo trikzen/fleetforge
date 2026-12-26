@@ -41,6 +41,7 @@ private:
         Batch cylinder{cylinderMesh(18)};
         Batch sphere{sphereMesh()};
         Batch cone{coneMesh(18)};
+        Batch bolt{boltMesh()};
         void upload(const ShapeLists& shapes);
         void draw(int roundedLocation, bool detailed) const;
     };

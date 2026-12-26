@@ -1,6 +1,7 @@
 #include "render/3d/gpu.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <stdexcept>
@@ -164,6 +165,61 @@ Mesh3D coneMesh(int sides) {
         addVertex(mesh, {0, -0.5f, 0}, Vector3Normalize(Vector3Add(na, nb)));
         addVertex(mesh, {std::cos(a) * 0.5f, 0.5f, std::sin(a) * 0.5f}, na);
         addVertex(mesh, {std::cos(b) * 0.5f, 0.5f, std::sin(b) * 0.5f}, nb);
+    }
+    return facingOut(std::move(mesh));
+}
+
+// The outline goes round counter-clockwise. The front and the back are a bit smaller than the middle,
+// so there is a slanted edge that catches the light.
+Mesh3D boltMesh() {
+    constexpr std::size_t kCorners = 6;
+    constexpr std::array<Vector2, kCorners> kOutline = {{{0.14f, 0.5f}, {-0.44f, -0.09f},
+                                                         {-0.05f, -0.09f}, {-0.14f, -0.5f},
+                                                         {0.44f, 0.12f}, {0.06f, 0.12f}}};
+    // Which corners make the triangles of the front and the back.
+    constexpr std::array<std::array<std::size_t, 3>, 4> kTriangles = {
+        {{0, 1, 2}, {0, 2, 5}, {2, 3, 4}, {2, 4, 5}}};
+    constexpr float kSlantFrom = 0.28f;  // depth where the slanted edge starts; 0.5 is the front
+    constexpr float kSlantWidth = 0.035f;
+    constexpr float kLongestMove = 0.1f;  // sharp corners would move too far in
+
+    std::array<Vector2, kCorners> outward;  // of the side from this corner to the next
+    for (std::size_t i = 0; i < kCorners; ++i) {
+        const Vector2 side = Vector2Subtract(kOutline[(i + 1) % kCorners], kOutline[i]);
+        outward[i] = Vector2Normalize({side.y, -side.x});
+    }
+    std::array<Vector2, kCorners> front;
+    for (std::size_t i = 0; i < kCorners; ++i) {
+        const Vector2 both = Vector2Add(outward[(i + kCorners - 1) % kCorners], outward[i]);
+        const float move =
+            std::min(kLongestMove, 2 * kSlantWidth / Vector2DotProduct(both, both));
+        front[i] = Vector2Subtract(kOutline[i], Vector2Scale(both, move));
+    }
+
+    Mesh3D mesh;
+    const auto quad = [&](Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal) {
+        for (const Vector3& corner : {a, b, c, a, c, d}) {
+            addVertex(mesh, corner, normal);
+        }
+    };
+    for (std::size_t i = 0; i < kCorners; ++i) {
+        const std::size_t next = (i + 1) % kCorners;
+        const Vector2 a = kOutline[i];
+        const Vector2 b = kOutline[next];
+        quad({a.x, a.y, -kSlantFrom}, {b.x, b.y, -kSlantFrom}, {b.x, b.y, kSlantFrom},
+             {a.x, a.y, kSlantFrom}, {outward[i].x, outward[i].y, 0});
+        for (const float side : {-1.0f, 1.0f}) {
+            quad({a.x, a.y, side * kSlantFrom}, {b.x, b.y, side * kSlantFrom},
+                 {front[next].x, front[next].y, side * 0.5f}, {front[i].x, front[i].y, side * 0.5f},
+                 Vector3Normalize({outward[i].x, outward[i].y, side}));
+        }
+    }
+    for (const float side : {-1.0f, 1.0f}) {
+        for (const auto& triangle : kTriangles) {
+            for (const std::size_t i : triangle) {
+                addVertex(mesh, {front[i].x, front[i].y, side * 0.5f}, {0, 0, side});
+            }
+        }
     }
     return facingOut(std::move(mesh));
 }

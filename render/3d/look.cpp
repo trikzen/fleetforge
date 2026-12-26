@@ -36,7 +36,6 @@ Look dayShift() {
     look.zone = rgb(0x5f9f7e);
     look.zoneMark = rgb(0xf4f6f6);
     look.paint = rgb(0xf2c230);
-    look.bay = rgb(0x2166d1);
     look.ceiling = rgb(0xc4c8cc);
     look.orderWaiting = rgb(0xff5a1f);
     look.orderTaken = rgb(0xffd21f);
