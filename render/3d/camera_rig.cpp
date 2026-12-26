@@ -50,7 +50,9 @@ void CameraRig::setMap(int columns, int rows, float aspect) {
     // Far enough for the map's diagonal, which is what you see from a corner.
     const float across = std::hypot(columns_, rows_) * 0.9f;
     const float fit = std::tan(kFreeFov * DEG2RAD / 2) * 2;
+    const float before = wholeMapDistance_;
     wholeMapDistance_ = std::max(across * 1.22f / (fit * aspect), across * 0.88f / fit) + 3;
+    distance_ *= wholeMapDistance_ / before;  // with more room you see it bigger
 }
 
 void CameraRig::showWholeMap(bool glide) {

@@ -208,6 +208,7 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/help_card.cpp
     apps/app/main.cpp
     apps/app/map_list.cpp
+    apps/app/panel_divider.cpp
     apps/app/save_csv.cpp
     apps/app/saved_runs.cpp
     apps/app/scenario_pictures.cpp

@@ -12,6 +12,7 @@
 #include "apps/app/control_panel.hpp"
 #include "apps/app/help_card.hpp"
 #include "apps/app/map_list.hpp"
+#include "apps/app/panel_divider.hpp"
 #include "apps/app/save_csv.hpp"
 #include "apps/app/saved_runs.hpp"
 #include "apps/app/screens.hpp"
@@ -120,9 +121,10 @@ struct App {
     ff::Config config;
     std::vector<ff::Map> maps;  // same order as config.maps; addMap() adds to both
     ff::Screens screens;       // welcome screen or warehouse, and the help card
-    int columns = 2;           // of cards in the panel; see chooseLayout()
+    int columns = 2;           // of cards in the panel, if you don't drag it; see chooseLayout()
+    ff::PanelDivider divider;
     ff::HelpCard help;
-    bool handShown = false;    // the mouse is a pointing hand now
+    int cursor = MOUSE_CURSOR_DEFAULT;  // what the mouse looks like now
     ff::Settings settings;
     ff::Simulation sim;
     ff::RunTimeline timeline;  // the numbers behind the charts, for the run in sim
@@ -229,12 +231,17 @@ bool handleKeys(App& app, ff::Settings& settings) {
     return reset;
 }
 
+// The mouse arrow, or another cursor.
+void showCursor(App& app, int cursor) {
+    if (cursor != app.cursor) {  // only when it changes: on the desktop raylib makes a new one each time
+        SetMouseCursor(cursor);
+        app.cursor = cursor;
+    }
+}
+
 // The mouse arrow, or the hand that says "you can click this".
 void showHand(App& app, bool hand) {
-    if (hand != app.handShown) {  // only when it changes: on the desktop raylib makes a new one each time
-        SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
-        app.handShown = hand;
-    }
+    showCursor(app, hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 }
 
 // The Reset button: a fresh run from tick 0 with every simulation setting back to its default
@@ -549,7 +556,18 @@ void UpdateDrawFrame(App& app) {
     const float width = window.x;
     const float height = window.y;
     const float bar = static_cast<float>(app.config.topBarHeight);
-    const float panelWidth = app.panel.size(app.columns, app.settings, app.sim.stressTest()).width;
+    const ff::StressTest& stress = app.sim.stressTest();
+    const float usual = app.panel.size(app.columns, app.settings, stress).width;
+    const float oneColumn = app.panel.size(1, app.settings, stress).width;
+    const float perColumn = app.panel.size(2, app.settings, stress).width - oneColumn;
+    const ff::PanelLimits limits = ff::panelLimits(width, oneColumn, usual);
+    if (app.settings.tab == ff::Tab::Simulation && !app.screens.helpOpen()) {
+        app.divider.handleMouse(app.divider.width(usual, limits), width, height, bar);
+    }
+    const float panelWidth = app.divider.width(usual, limits);
+    const int columns = ff::columnsThatFit(panelWidth, oneColumn, perColumn);
+    const bool onDivider = app.settings.tab == ff::Tab::Simulation && !app.screens.helpOpen() &&
+                           app.divider.active();
     const Rectangle topBar{0, 0, width, bar};
     const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
     const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
@@ -564,7 +582,8 @@ void UpdateDrawFrame(App& app) {
     // Looked at here and used at the end of the frame. EndDrawing() ends raylib's view of this
     // frame's keys, and in the browser a key pressed now is no longer "just pressed" after it.
     const bool resetKey = handleKeys(app, wanted);
-    ff::hideMouse(underCard);  // until the card itself is drawn
+    // Until the card itself is drawn. On the divider, the map and the cards don't see the mouse.
+    ff::hideMouse(underCard || onDivider);
     if (tab == ff::Tab::Simulation) {
         handleMapMouse(app, mapArea);  // on the other tabs there are no robots to click
     }
@@ -613,7 +632,10 @@ void UpdateDrawFrame(App& app) {
     }
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
-                       app.sim.stressTest(), app.screens.helpOpen(), app.columns);
+                       app.sim.stressTest(), app.screens.helpOpen(), columns);
+    if (tab == ff::Tab::Simulation) {
+        app.divider.draw(panelArea, theme);
+    }
     std::optional<ff::editor::MapToRun> painted;
     if (tab == ff::Tab::MapEditor) {
         painted = app.editor.draw(app.panel.freeBar(), page, theme, app.settings.robotCount,
@@ -626,7 +648,11 @@ void UpdateDrawFrame(App& app) {
     ff::endScaledDrawing();
     EndDrawing();
 
-    showHand(app, clicks.overHome);
+    if (onDivider) {
+        showCursor(app, MOUSE_CURSOR_RESIZE_EW);
+    } else {
+        showHand(app, clicks.overHome);
+    }
     if (clicks.help) {
         app.screens.openHelp();
     }

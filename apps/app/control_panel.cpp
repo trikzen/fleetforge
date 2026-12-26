@@ -319,10 +319,11 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle area, const Theme& th
 
     const std::vector<PanelCard> all = cards(settings, clicks, stress);
     const float up = scroll_.begin(area, size(columns, settings, stress).height);
-    const float columnWidth = columnWidthOf(config_);
+    const float count = static_cast<float>(columns);
+    const float columnWidth = (area.width - 2 * kPanelPad - (count - 1) * kCardGap) / count;
     std::vector<float> ends(static_cast<std::size_t>(columns), area.y + kPanelPad - up);
     for (const PanelCard& card : all) {
-        const int column = columns == 3 ? card.columnOfThree : card.columnOfTwo;
+        const int column = card.columnOf(columns);
         float& y = ends[static_cast<std::size_t>(column)];  // where this column's next card starts
         const float x = area.x + kPanelPad + static_cast<float>(column) * (columnWidth + kCardGap);
         // The background first, then what is in it.
@@ -348,7 +349,7 @@ PanelSize ControlPanel::size(int columns, const Settings& settings, const Stress
     for (const PanelCard& card : cards(unchanged, none, stress)) {
         Card measure(widgets_, {0, 0, columnWidthOf(config_), 0}, true);
         card.contents(measure);
-        const int column = columns == 3 ? card.columnOfThree : card.columnOfTwo;
+        const int column = card.columnOf(columns);
         heights[static_cast<std::size_t>(column)] += measure.height(0) + kCardGap;
     }
     const float count = static_cast<float>(columns);

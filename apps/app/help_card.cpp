@@ -73,6 +73,7 @@ float contents(Widgets& widgets, float x, float y, bool wide, bool measuring) {
     }
     title("TRY THIS");
     line("Click a robot to break it, click again to fix it", TextStyle::Body, t.text);
+    line("Drag the edge of the cards for a bigger map", TextStyle::Body, t.text);
     line("Draw your own warehouse in the Map editor", TextStyle::Body, t.text);
 
     y += kSectionGap;

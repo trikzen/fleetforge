@@ -77,10 +77,10 @@ class ControlPanel {
 public:
     explicit ControlPanel(const Config& config);
 
-    // How big the panel is with its cards in two and in three columns, worked out from what is on them.
+    // How big the panel is with its cards in one, two or three columns, worked out from what is on them.
     PanelSize size(int columns, const Settings& settings, const StressTest& stress);
 
-    // `columns`: how many to put the cards in, 2 or 3.
+    // `columns`: how many to put the cards in, 1 to 3. They get as wide as the panel allows.
     PanelClicks draw(Rectangle topBar, Rectangle cards, const Theme& theme, Settings& settings,
                      const Counters& counters, const StressTest& stress, bool helpOpen, int columns);
 
@@ -100,6 +100,9 @@ private:
     struct PanelCard {
         int columnOfTwo;
         int columnOfThree;
+        int columnOf(int columns) const {
+            return columns == 3 ? columnOfThree : columns == 2 ? columnOfTwo : 0;
+        }
         // std::function: holds any lambda, and what it captured. C's function pointer can't do that.
         std::function<void(Card&)> contents;
     };

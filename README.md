@@ -119,6 +119,7 @@ The buttons at the top right of the map switch between **2D and 3D**. In 3D ther
 turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinch to zoom; click *Free* again to see the
 whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser, and turns its
 own quality down where it would not run smoothly.
+Drag the line between the map and the cards to make either one bigger, and double-click it to go back.
 Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Each switch shows its key.
 
 The **Analytics** tab has charts of the run you are watching, and a page to compare saved runs. *Run* and
