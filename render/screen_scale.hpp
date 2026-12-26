@@ -24,6 +24,9 @@ Vector2 updateScreenScale(const Picture& picture, float scale);
 void beginScaledDrawing();
 void endScaledDrawing();
 
+// The same area in the real pixels of the picture, for drawing without the two above.
+Rectangle realPixels(Rectangle area);
+
 // Where the mouse is, in layout pixels. Use this, not raylib's GetMousePosition().
 Vector2 mousePosition();
 

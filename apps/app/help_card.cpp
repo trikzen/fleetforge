@@ -63,6 +63,10 @@ float contents(Widgets& widgets, float x, float y, bool wide, bool measuring) {
         x += kWidth - kPad;
         y = top + measureLogo(TextStyle::Logo).y + 8 + 2 * kLine;  // next to the first title
     }
+    title("IN THE 3D VIEW");
+    for (const KeyHelp& key : viewKeys()) {
+        keyRow(key.badge, key.text);
+    }
     title("IN THE MAP EDITOR");
     for (const KeyHelp& key : editorKeys()) {
         keyRow(key.badge, key.text);

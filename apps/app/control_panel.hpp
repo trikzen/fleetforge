@@ -11,6 +11,7 @@
 #include "engine/config.hpp"
 #include "engine/stress_test.hpp"
 #include "raylib.h"
+#include "render/3d/camera_rig.hpp"
 #include "render/renderer.hpp"
 #include "render/theme.hpp"
 
@@ -44,6 +45,15 @@ struct Settings {
     ThemeKind theme = ThemeKind::Light;
     bool realistic = false;  // the map: racks with boxes, or plain squares
     Shift shift = Shift::Day;  // of the realistic map
+    bool view3d = false;       // the realistic map in 3D
+    view3d::CameraMode camera = view3d::CameraMode::Free;  // in 3D
+
+    // The flat look has no 3D, so without the realistic look you see 2D.
+    bool in3D() const { return realistic && view3d; }
+    void show3D(bool on) {
+        view3d = on;
+        realistic = realistic || on;
+    }
 };
 
 // Buttons that do something once, rather than change a setting.

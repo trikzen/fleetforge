@@ -113,8 +113,12 @@ The top bar has pause, a Reset button, the speed (with a Max button) and live co
 legend under it, and the settings are on cards on the right, in two columns, or three where the window is wide and low: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
 **Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
-break a robot), **Appearance** (light or dark, battery bars) and
+break a robot), **Appearance** (realistic or flat, day or night shift, light or dark, battery bars) and
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
+The buttons at the top right of the map switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
+turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinch to zoom; click *Free* again to see the
+whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser, and turns its
+own quality down where it would not run smoothly.
 Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Each switch shows its key.
 
 The **Analytics** tab has charts of the run you are watching, and a page to compare saved runs. *Run* and
@@ -129,7 +133,7 @@ a brush, lines, boxes or fill, with undo. It checks the map while you draw (can 
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 
-Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> light or dark theme, <kbd>L</kbd> realistic look on or off (on: the warehouse from above with boxes on its racks; off: plain squares), <kbd>N</kbd> day or night shift in the realistic look, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). <kbd>Esc</kbd> also closes the **?** card. On the welcome screen only the theme, look and full screen keys work. On the Map editor tab <kbd>1</kbd> to <kbd>6</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room, and with space to spare the text grows a little too. In the browser, zoom (<kbd>Ctrl</kbd> with <kbd>+</kbd>, <kbd>-</kbd> or the mouse wheel) makes everything bigger or smaller; cards that no longer fit can be scrolled.
+Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> light or dark theme, <kbd>L</kbd> realistic look on or off (on: the warehouse from above with boxes on its racks; off: plain squares), <kbd>N</kbd> day or night shift in the realistic look, <kbd>M</kbd> 2D or 3D map, <kbd>C</kbd> next camera in 3D, <kbd>Tab</kbd> follow the next robot in 3D, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). <kbd>Esc</kbd> also closes the **?** card. On the welcome screen only the theme, look and full screen keys work. On the Map editor tab <kbd>1</kbd> to <kbd>6</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room, and with space to spare the text grows a little too. In the browser, zoom (<kbd>Ctrl</kbd> with <kbd>+</kbd>, <kbd>-</kbd> or the mouse wheel) makes everything bigger or smaller; cards that no longer fit can be scrolled.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 

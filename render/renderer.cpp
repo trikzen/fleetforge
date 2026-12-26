@@ -94,6 +94,20 @@ const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 
     return found;
 }
 
+// Which way a robot wants to look, in degrees: where it drives, or if it waits, where it will go
+// next. 0 = down the map; the screen's y points down too. No value: it can stay as it is.
+std::optional<float> headingOf(const Agent& agent) {
+    const GridPos from = agent.previous;
+    GridPos to = agent.current;
+    if (from == to && agent.nextStep < agent.path.size()) {
+        to = agent.path[agent.nextStep];
+    }
+    if (from == to) {
+        return std::nullopt;
+    }
+    return -std::atan2(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y)) * RAD2DEG;
+}
+
 MapLayout Renderer::layout(const Map& map, Rectangle area) const {
     const int width = static_cast<int>(area.width) - 2 * kMargin;
     const int height = static_cast<int>(area.height) - 2 * kMargin - 12 -
@@ -116,11 +130,24 @@ Counters countersOf(const Simulation& sim) {
     return counters;
 }
 
-// Rows of five or less, under the map: an icon drawn the way the map draws it, and its name.
 void Renderer::drawLegend(const Map& map, Rectangle area) const {
     const MapLayout at = layout(map, area);
-    const float mapWidth = static_cast<float>(at.cellSize * map.width());
-    const float top = static_cast<float>(at.top + at.cellSize * map.height() + 14);
+    drawLegendAt(map, area, static_cast<float>(at.left), static_cast<float>(at.cellSize * map.width()),
+                 static_cast<float>(at.top + at.cellSize * map.height() + 14));
+}
+
+float Renderer::legendHeight(const Map& map, float width) const {
+    return static_cast<float>(kLegendRow * legendRows(map, width - 2 * kMargin)) + 14;
+}
+
+void Renderer::drawLegendStrip(const Map& map, Rectangle area) const {
+    DrawRectangleRec(area, theme_.background);
+    drawLegendAt(map, area, area.x + kMargin, area.width - 2 * kMargin, area.y + 11);
+}
+
+// Rows of five or less: an icon drawn the way the map draws it, and its name.
+void Renderer::drawLegendAt(const Map& map, Rectangle area, float mapLeft, float mapWidth,
+                            float top) const {
     const float r = kLegendIcon / 2.0f;
     const int count = legendCount(map);
     const float room = area.width - 2 * kMargin;
@@ -130,8 +157,8 @@ void Renderer::drawLegend(const Map& map, Rectangle area) const {
     // words; then it may stick out on both sides, but stays inside the area.
     const float needed = legendWidth(count, columns);
     const float spread = std::max(0.0f, mapWidth - needed) / static_cast<float>(columns);
-    const float middle = static_cast<float>(at.left) + mapWidth / 2;
-    float left = needed < mapWidth ? static_cast<float>(at.left) : middle - needed / 2;
+    const float middle = mapLeft + mapWidth / 2;
+    float left = needed < mapWidth ? mapLeft : middle - needed / 2;
     left = std::clamp(left, area.x + kMargin, area.x + kMargin + std::max(0.0f, room - needed));
     float starts[kLegendColumns] = {};
     for (int column = 0; column < columns; ++column) {
@@ -179,11 +206,11 @@ void Renderer::drawLegendIcon(LegendItem item, Vector2 c, float r) const {
     }
 }
 
-bool Renderer::showsBattery(const Simulation& sim, const Agent& agent) const {
+bool showsBattery(const Simulation& sim, const Agent& agent, BatteryBars bars) {
     // By default only when it matters, to keep the map calm.
     const bool matters = agent.state == AgentState::Charging || sim.batteryLow(agent);
-    return sim.batteryOn() && (batteryBars_ == BatteryBars::All ||
-                               (batteryBars_ == BatteryBars::LowOrCharging && matters));
+    return sim.batteryOn() && (bars == BatteryBars::All ||
+                               (bars == BatteryBars::LowOrCharging && matters));
 }
 
 // A small bar across the top of a robot: red when it is low, green otherwise.
@@ -197,7 +224,7 @@ void Renderer::drawBattery(Vector2 middle, float size, float level, bool low) {
 }
 
 // "73%" in a little box above a robot.
-void Renderer::drawPercentage(Vector2 middle, float size, double level) {
+void drawPercentage(Vector2 middle, float size, double level) {
     constexpr float kPad = 4;
     const std::string text = std::to_string(static_cast<int>(std::lround(level * 100))) + "%";
     const Vector2 textSize = measureText(text, TextStyle::Strong);

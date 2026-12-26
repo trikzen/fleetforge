@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 
+#include "render/floor_paint.hpp"
 #include "render/screen_scale.hpp"
 #include "render/status_colours.hpp"
 #include "rlgl.h"
@@ -59,9 +60,7 @@ constexpr Color kDockLight = {255, 180, 96, 255};
 constexpr Color kChargerLight = {74, 150, 255, 255};
 constexpr Color kPaper = {248, 246, 240, 255};  // labels
 
-constexpr const char* kDropOffWords = "DROP OFF";  // painted on the floor
-constexpr float kWordsSize = 1.24f;                // in cells
-constexpr float kSmallestWords = 8;                // smaller than this many pixels is unreadable
+constexpr float kSmallestWords = 8;  // smaller than this many pixels is unreadable
 
 // Status lights, the ring round a robot.
 constexpr Color kRingFree = {70, 196, 255, 255};
@@ -147,80 +146,6 @@ std::vector<float> doorsOf(const WarehouseView& view) {
     return middles;
 }
 
-// The biggest rectangle of drop-off cells among `cells`, which is one drop-off area.
-struct CellBox {
-    int x = 0;
-    int y = 0;
-    int width = 0;
-    int height = 0;
-    int size() const { return width * height; }
-};
-CellBox biggestBox(const Map& map, const std::vector<GridPos>& cells) {
-    CellBox best;
-    for (const GridPos& corner : cells) {  // the top left corner; try every height below it
-        int width = map.width();
-        for (int height = 1; cellAt(map, corner.x, corner.y + height - 1) == Cell::DropOff; ++height) {
-            int row = 0;
-            while (row < width && cellAt(map, corner.x + row, corner.y + height - 1) == Cell::DropOff) {
-                ++row;
-            }
-            width = row;
-            const CellBox box{corner.x, corner.y, width, height};
-            if (box.size() > best.size()) {
-                best = box;
-            }
-        }
-    }
-    return best;
-}
-
-// The drop-off cells in groups that hang together: every group is one painted area.
-std::vector<std::vector<GridPos>> dropOffAreas(const Map& map) {
-    std::vector<std::vector<GridPos>> areas;
-    std::vector<bool> seen(static_cast<std::size_t>(map.width() * map.height()), false);
-    const auto visit = [&](std::vector<GridPos>& area, int x, int y) {
-        if (cellAt(map, x, y) != Cell::DropOff) {
-            return;
-        }
-        const auto index = static_cast<std::size_t>(y * map.width() + x);
-        if (!seen[index]) {
-            seen[index] = true;
-            area.push_back({x, y});
-        }
-    };
-    for (int y = 0; y < map.height(); ++y) {
-        for (int x = 0; x < map.width(); ++x) {
-            std::vector<GridPos> area;
-            visit(area, x, y);
-            for (std::size_t i = 0; i < area.size(); ++i) {  // grows while we walk through it
-                const GridPos p = area[i];
-                visit(area, p.x - 1, p.y);
-                visit(area, p.x + 1, p.y);
-                visit(area, p.x, p.y - 1);
-                visit(area, p.x, p.y + 1);
-            }
-            if (!area.empty()) {
-                areas.push_back(std::move(area));
-            }
-        }
-    }
-    return areas;
-}
-
-// Which way a robot wants to look, in degrees: where it drives, or if it waits, where it will go
-// next. 0 = down the map; the screen's y points down too. No value: it can stay as it is.
-std::optional<float> headingOf(const Agent& agent) {
-    const GridPos from = agent.previous;
-    GridPos to = agent.current;
-    if (from == to && agent.nextStep < agent.path.size()) {
-        to = agent.path[agent.nextStep];
-    }
-    if (from == to) {
-        return std::nullopt;
-    }
-    return -std::atan2(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y)) * RAD2DEG;
-}
-
 }  // namespace
 
 const WarehouseLook& warehouseLookFor(Shift shift) {
@@ -303,44 +228,27 @@ void WarehouseRenderer::drawFloor(const WarehouseView& view, const MapLayout& at
 // so it fits any way of handing over a parcel, and robots can drive over it anywhere.
 void WarehouseRenderer::drawDropOffs(const Map& map, const MapLayout& at) const {
     const float s = static_cast<float>(at.cellSize);
-    for (const std::vector<GridPos>& area : dropOffAreas(map)) {
-        for (const GridPos& p : area) {
-            const float cx = static_cast<float>(at.left) + s * static_cast<float>(p.x);
-            const float cy = static_cast<float>(at.top) + s * static_cast<float>(p.y);
-            const float edge = std::max(1.0f, std::round(s * 0.09f));
-            const auto ends = [&](int x, int y) { return cellAt(map, x, y) != Cell::DropOff; };
-            DrawRectangleRec({cx, cy, s, s}, look_.zone);
-            if (ends(p.x, p.y - 1)) DrawRectangleRec({cx, cy, s, edge}, look_.zoneMark);
-            if (ends(p.x, p.y + 1)) DrawRectangleRec({cx, cy + s - edge, s, edge}, look_.zoneMark);
-            if (ends(p.x - 1, p.y)) DrawRectangleRec({cx, cy, edge, s}, look_.zoneMark);
-            if (ends(p.x + 1, p.y)) DrawRectangleRec({cx + s - edge, cy, edge, s}, look_.zoneMark);
-        }
-
-        // The words lie along the biggest rectangle in the area. They always have the same size, like
-        // a stencil, and are repeated in a bigger area. Only one that is too narrow makes them smaller.
-        const CellBox box = biggestBox(map, area);
-        const bool down = box.height > box.width;
-        const float length = s * static_cast<float>(down ? box.height : box.width);
-        const float room = s * static_cast<float>(down ? box.width : box.height);
-        const float wordsPerSize = MeasureTextEx(paintFont_, kDropOffWords, 100, 0).x / 100;
-        const float size = std::min({s * kWordsSize, room * 0.62f, length * 0.8f / wordsPerSize});
-        if (size < s * 0.5f || size < kSmallestWords) {  // no room to read them: a box on every cell
-            for (const GridPos& p : area) {
+    const float left = static_cast<float>(at.left);
+    const float top = static_cast<float>(at.top);
+    const float edge = std::max(1.0f, std::round(s * 0.09f)) / s;  // whole pixels
+    const float lengthOfWords = MeasureTextEx(paintFont_, kDropOffWords, 100, 0).x / 100;
+    for (const DropOffArea& area : dropOffAreas(map, lengthOfWords, kSmallestWords / s)) {
+        for (const GridPos& p : area.cells) {
+            DrawRectangleRec({left + s * static_cast<float>(p.x), top + s * static_cast<float>(p.y), s, s},
+                             look_.zone);
+            for (const PaintBox& line : zoneBorder(map, p, edge)) {
+                DrawRectangleRec({left + s * line.x, top + s * line.y, s * line.width, s * line.height},
+                                 look_.zoneMark);
+            }
+            if (area.words.empty()) {  // no room to read them: a box on every cell
                 drawBoxMark(at.centre(static_cast<float>(p.x), static_cast<float>(p.y)), s);
             }
-            continue;
         }
-        const Vector2 words{size * wordsPerSize, size};
-        const int times = std::max(1, static_cast<int>(length / (words.x * 1.6f)));
-        const int rows = std::max(1, static_cast<int>(room / (size * 3.2f)));
-        for (int i = 0; i < times * rows; ++i) {
-            const float along = length * (static_cast<float>(i % times) + 0.5f) / static_cast<float>(times);
-            const float across = room * (static_cast<float>(i / times) + 0.5f) / static_cast<float>(rows);
-            const Vector2 middle{
-                static_cast<float>(at.left) + s * static_cast<float>(box.x) + (down ? across : along),
-                static_cast<float>(at.top) + s * static_cast<float>(box.y) + (down ? along : across)};
-            DrawTextPro(paintFont_, kDropOffWords, middle, {words.x / 2, words.y / 2}, down ? 90.0f : 0.0f,
-                        size, 0, look_.zoneMark);
+        for (const PaintedWords& words : area.words) {
+            const float size = s * words.size;
+            DrawTextPro(paintFont_, kDropOffWords, {left + s * words.x, top + s * words.y},
+                        {size * lengthOfWords / 2, size / 2}, words.down ? 90.0f : 0.0f, size, 0,
+                        look_.zoneMark);
         }
     }
 }
@@ -353,49 +261,16 @@ void WarehouseRenderer::drawBoxMark(Vector2 middle, float size) const {
     DrawRectangleRec({middle.x - line / 2, middle.y - half, line, half}, look_.zoneMark);
 }
 
-// A yellow line round each block of shelves. Every floor cell draws the piece that lies in it, so
-// a block can have any shape and the line never runs through things or across an aisle.
+// A yellow line round each block of shelves.
 void WarehouseRenderer::drawFloorLines(const Map& map, const MapLayout& at) const {
     const float s = static_cast<float>(at.cellSize);
     // Whole pixels, or some lines come out thicker than others.
-    const float thick = std::max(1.0f, std::round(s * 0.07f));
-    const float near = std::round(s * 0.28f);  // from the shelves; two blocks can share an aisle
-    const float far = s - near - thick;
-    for (int y = 0; y < map.height(); ++y) {
-        for (int x = 0; x < map.width(); ++x) {
-            if (map.at(x, y) != Cell::Floor) {
-                continue;
-            }
-            const auto shelf = [&](int dx, int dy) {
-                return cellAt(map, x + dx, y + dy) == Cell::Shelf;
-            };
-            const auto line = [&](float x0, float y0, float x1, float y1) {
-                DrawRectangleRec({static_cast<float>(at.left) + s * static_cast<float>(x) + x0,
-                                  static_cast<float>(at.top) + s * static_cast<float>(y) + y0, x1 - x0,
-                                  y1 - y0},
-                                 look_.paint);
-            };
-            // Next to a shelf: a line along it, up to the next line if there is a shelf there too.
-            const float left = shelf(-1, 0) ? near : 0;
-            const float right = shelf(1, 0) ? s - near : s;
-            const float top = shelf(0, -1) ? near : 0;
-            const float bottom = shelf(0, 1) ? s - near : s;
-            if (shelf(-1, 0)) line(near, top, near + thick, bottom);
-            if (shelf(1, 0)) line(far, top, far + thick, bottom);
-            if (shelf(0, -1)) line(left, near, right, near + thick);
-            if (shelf(0, 1)) line(left, far, right, far + thick);
-            // A shelf that only touches a corner of this cell: the line goes round it here.
-            for (const int dy : {-1, 1}) {
-                for (const int dx : {-1, 1}) {
-                    if (shelf(dx, dy) && !shelf(dx, 0) && !shelf(0, dy)) {
-                        const float cx = dx < 0 ? near : far;
-                        const float cy = dy < 0 ? near : far;
-                        line(dx < 0 ? 0 : cx, cy, dx < 0 ? cx + thick : s, cy + thick);
-                        line(cx, dy < 0 ? 0 : cy, cx + thick, dy < 0 ? cy + thick : s);
-                    }
-                }
-            }
-        }
+    const float thick = std::max(1.0f, std::round(s * 0.07f)) / s;
+    const float away = std::round(s * 0.28f) / s;
+    for (const PaintBox& line : shelfLines(map, away, thick)) {
+        DrawRectangleRec({static_cast<float>(at.left) + s * line.x,
+                          static_cast<float>(at.top) + s * line.y, s * line.width, s * line.height},
+                         look_.paint);
     }
 }
 
@@ -844,7 +719,7 @@ void WarehouseRenderer::draw(const Simulation& sim, float alpha, Rectangle area)
         const bool low =
             view.battery && sim.batteryLow(agent) && agent.state != AgentState::Charging;
         drawRobotAt(robot.middle, size, robot.yaw, agent, low);
-        if (showsBattery(sim, agent) || &agent == hovered) {
+        if (showsBattery(sim, agent, batteryBars_) || &agent == hovered) {
             drawBattery(robot.middle, size, static_cast<float>(sim.batteryLevel(agent)), low);
         }
     }

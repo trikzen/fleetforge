@@ -75,7 +75,7 @@ void Renderer2D::draw(const Simulation& sim, float alpha, Rectangle area) const 
             at.centre(agent.previous.x + (agent.current.x - agent.previous.x) * alpha,
                       agent.previous.y + (agent.current.y - agent.previous.y) * alpha);
         drawRobot(middle, size, agent, theme_);
-        if (showsBattery(sim, agent) || &agent == hovered) {
+        if (showsBattery(sim, agent, batteryBars_) || &agent == hovered) {
             const bool low = sim.batteryLow(agent) && agent.state != AgentState::Charging;
             drawBattery(middle, size, static_cast<float>(sim.batteryLevel(agent)), low);
         }

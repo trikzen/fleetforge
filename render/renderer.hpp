@@ -50,6 +50,15 @@ Counters countersOf(const Simulation& sim);
 // count; the one that is on the cell now goes before one that just left it.
 const Agent* robotUnder(const Simulation& sim, const MapLayout& layout, Vector2 point);
 
+// Which way a robot wants to look, in degrees: where it drives, or if it waits, where it will go
+// next. 0 = down the map, as the screen turns. No value: it can stay as it is.
+std::optional<float> headingOf(const Agent& agent);
+
+// Whether this robot has a battery bar now, by the setting above.
+bool showsBattery(const Simulation& sim, const Agent& agent, BatteryBars bars);
+// "73%" in a little box above a robot that is `size` pixels big.
+void drawPercentage(Vector2 middle, float size, double level);
+
 // What a cell, a planned route and a robot look like in the flat look.
 Color cellColour(Cell cell, const Theme& theme);
 void drawRouteDot(Vector2 middle, float cellSize, const Theme& theme);
@@ -87,6 +96,10 @@ public:
     virtual void drawPicture(const Map& map, GridPos picked, const std::vector<Agent>& agents,
                              Rectangle area) const;
 
+    // The legend by itself, for under the 3D view: how high it is in this width, and drawing it.
+    float legendHeight(const Map& map, float width) const;
+    void drawLegendStrip(const Map& map, Rectangle area) const;
+
     void setBatteryBars(BatteryBars bars) { batteryBars_ = bars; }
 
 protected:
@@ -96,13 +109,13 @@ protected:
     // One icon of it, 2r wide. Override it in a renderer that draws robots or shelves its own way.
     virtual void drawLegendIcon(LegendItem item, Vector2 middle, float r) const;
 
-    // Whether this robot has a battery bar now, by the setting above.
-    bool showsBattery(const Simulation& sim, const Agent& agent) const;
     static void drawBattery(Vector2 middle, float size, float level, bool low);
-    static void drawPercentage(Vector2 middle, float size, double level);
 
     const Theme& theme_;
     BatteryBars batteryBars_ = BatteryBars::LowOrCharging;
+
+private:
+    void drawLegendAt(const Map& map, Rectangle area, float mapLeft, float mapWidth, float top) const;
 };
 
 // Builds the renderer: the flat one in the colours of the theme, or the realistic one for a shift.

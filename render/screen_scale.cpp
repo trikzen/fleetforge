@@ -105,6 +105,14 @@ void endScaledDrawing() {
 #endif
 }
 
+Rectangle realPixels(Rectangle area) {
+    // Rounded edge by edge, so two areas next to each other have no gap between them.
+    const float left = std::round(area.x * scale);
+    const float top = std::round(area.y * scale);
+    return {left, top, std::round((area.x + area.width) * scale) - left,
+            std::round((area.y + area.height) * scale) - top};
+}
+
 void hideMouse(bool hide) { hidden = hide; }
 bool mouseHidden() { return hidden; }
 
