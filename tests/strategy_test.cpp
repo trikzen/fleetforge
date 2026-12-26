@@ -115,6 +115,25 @@ TEST(AuctionStrategy, PlannedRoutesCountToo) {
     EXPECT_EQ(auction.computeBid(s.robot1, s.order, s.world()), 5.0 + 3.0);
 }
 
+TEST(RouteTraffic, CountsARobotOncePerCellAndNeverTheBidder) {
+    Scene s;
+    Agent busy;
+    busy.id = 2;
+    busy.current = {2, 2};
+    busy.path = {{2, 2}, {3, 2}, {2, 2}, {1, 2}};  // comes back over the cell it stands on
+    busy.nextStep = 1;
+    s.robots.push_back(busy);
+    s.robots[1].path = {{6, 2}, {5, 2}, {4, 2}, {3, 2}};
+    s.robots[1].nextStep = 1;
+    const RouteTraffic traffic(s.world());
+    EXPECT_EQ(traffic.othersOn({2, 2}, s.robots[1]), 1);
+    EXPECT_EQ(traffic.othersOn({2, 2}, s.robots[2]), 0);
+    EXPECT_EQ(traffic.othersOn({3, 2}, s.robots[0]), 2);  // both drive through it
+    EXPECT_EQ(traffic.othersOn({3, 2}, s.robots[1]), 1);
+    EXPECT_EQ(traffic.othersOn({6, 2}, s.robots[1]), 0);  // its own cell
+    EXPECT_EQ(traffic.othersOn({8, 2}, s.robots[0]), 0);
+}
+
 TEST(Simulation, AuctionBidsAndStrategySwitchesAreLogged) {
     Simulation sim = test::makeWarehouseSim(test::smallShop());
     for (int i = 0; i < 300; ++i) {

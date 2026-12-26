@@ -8,7 +8,7 @@ namespace {
 
 constexpr float kComfortWidth = 1360;  // everything in the top bar fits, with all counters
 // Cards that need more height than this don't make the text any smaller: then the panel scrolls.
-constexpr float kMostHeight = 880;
+constexpr float kMostHeight = 900;
 // With the browser zoomed in, still at least this much fits: the panel, a small map next to it, and
 // a top bar with fewer counters.
 constexpr float kSmallestWidth = 1000;

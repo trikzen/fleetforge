@@ -111,7 +111,7 @@ TEST(UiLayout, ManyMoreCardsDontMakeTheTextTiny) {
     more.two.height = 1600;
     more.three.height = 1400;
     const UiLayout layout = ff::chooseLayout({1902, 867, 1, 1}, more, 2);
-    EXPECT_NEAR(layout.scale, 867.0f / 880, 0.001);
+    EXPECT_NEAR(layout.scale, 867.0f / 900, 0.001);
 }
 
 TEST(UiLayout, APageThatNeedsMoreRoomGetsASmallerScale) {

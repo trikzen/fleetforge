@@ -5,6 +5,7 @@
 #include <tuple>
 #include <utility>
 
+#include "engine/pathfinding.hpp"
 #include "engine/strategies/make_strategy.hpp"
 
 namespace ff {
@@ -33,7 +34,6 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
       rng_(config.seed),
       orderRng_(orderGenerator(config.seed)) {
     bool hasShelf = false;
-    bool hasDropOff = false;
     shelfAreas_.resize(static_cast<std::size_t>(map_.width() * map_.height()));
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
@@ -47,14 +47,14 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
                 }
             }
             if (scenario_->isDropOffSpot(map_, cell)) {
-                hasDropOff = true;
+                dropOffs_.push_back(cell);
             }
             if (scenario_->isChargingSpot(map_, cell)) {
                 chargers_.push_back(cell);
             }
         }
     }
-    if (!hasShelf || !hasDropOff) {
+    if (!hasShelf || dropOffs_.empty()) {
         throw std::runtime_error("the map needs at least one shelf (S) and one packing station (P)");
     }
     if (shelves_.empty()) {
@@ -486,41 +486,17 @@ const StepsToGoal& Simulation::goalOf(const Agent& agent) {
 const StepsToGoal& Simulation::stepsToShelf(GridPos shelf) {
     auto& steps = cellSteps_[static_cast<std::size_t>(shelf.y * map_.width() + shelf.x)];
     if (!steps) {
-        steps.emplace(map_, *scenario_, pickupSpots(shelf), brokenRobotCells(agents_));
+        steps.emplace(map_, *scenario_, pickupSpots(map_, *scenario_, shelf),
+                      brokenRobotCells(agents_));
     }
     return *steps;
 }
 
 const StepsToGoal& Simulation::stepsToDropOff() {
     if (!dropOffSteps_) {
-        dropOffSteps_.emplace(map_, *scenario_, dropOffSpots(), brokenRobotCells(agents_));
+        dropOffSteps_.emplace(map_, *scenario_, dropOffs_, brokenRobotCells(agents_));
     }
     return *dropOffSteps_;
-}
-
-// The scenario decides where a robot can pick up from, and where it can deliver.
-std::vector<GridPos> Simulation::pickupSpots(GridPos shelf) const {
-    std::vector<GridPos> spots;
-    for (int y = 0; y < map_.height(); ++y) {
-        for (int x = 0; x < map_.width(); ++x) {
-            if (scenario_->isPickupSpot(map_, shelf, {x, y})) {
-                spots.push_back({x, y});
-            }
-        }
-    }
-    return spots;
-}
-
-std::vector<GridPos> Simulation::dropOffSpots() const {
-    std::vector<GridPos> spots;
-    for (int y = 0; y < map_.height(); ++y) {
-        for (int x = 0; x < map_.width(); ++x) {
-            if (scenario_->isDropOffSpot(map_, {x, y})) {
-                spots.push_back({x, y});
-            }
-        }
-    }
-    return spots;
 }
 
 // Call this when a robot breaks, is repaired or leaves: broken robots count as walls, so the

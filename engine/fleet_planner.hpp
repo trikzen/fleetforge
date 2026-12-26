@@ -92,6 +92,7 @@ private:
     std::vector<int> reserved_;
     // Search notes, laid out like reserved_. Members, so the memory is reused between searches.
     std::vector<int> cost_;
+    std::vector<int> usedCosts_;  // the indexes in cost_ that aren't "unknown" any more
     std::vector<int> cameFrom_;
 };
 

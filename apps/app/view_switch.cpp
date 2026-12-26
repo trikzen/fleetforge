@@ -16,6 +16,7 @@ constexpr float kPad = 4;      // round the buttons of a group
 constexpr float kButton = 28;  // height
 constexpr float kViewWidth = 48;
 constexpr float kCameraWidth = 92;
+constexpr float kForFps = 96;  // the frame counter is at the top left
 
 constexpr float groupWidth(float button, float count) { return button * count + 2 * kPad; }
 
@@ -25,11 +26,11 @@ Rectangle viewGroup(Rectangle mapArea) {
             kButton + 2 * kPad};
 }
 
-// To the left of the first group, or under it where the map is too narrow for both.
+// To the left of the first group, or under it where the map is too narrow for that.
 Rectangle cameraGroup(Rectangle mapArea) {
     const Rectangle view = viewGroup(mapArea);
     const float width = groupWidth(kCameraWidth, 3);
-    if (view.x - kGap - width >= mapArea.x + kMargin) {
+    if (view.x - kGap - width >= mapArea.x + kMargin + kForFps) {
         return {view.x - kGap - width, view.y, width, view.height};
     }
     return {view.x + view.width - width, view.y + view.height + kGap, width, view.height};

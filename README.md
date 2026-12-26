@@ -113,12 +113,12 @@ The top bar has pause, a Reset button, the speed (with a Max button) and live co
 legend under it, and the settings are on cards on the right, in two columns, or three where the window is wide and low: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
 **Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
-break a robot), **Appearance** (realistic or flat, day or night shift, light or dark, battery bars) and
+break a robot), **Appearance** (realistic or flat, day or night shift, light or dark, 3D quality, battery bars) and
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
 The buttons at the top right of the map switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
 turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinch to zoom; click *Free* again to see the
-whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser, and turns its
-own quality down where it would not run smoothly.
+whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser. The top left shows
+the frames per second. *3D quality* on the Appearance card is *Auto* at first: as good as still runs smoothly. *Low*, *Mid* and *High* keep it fixed.
 Drag the line between the map and the cards to make either one bigger, and double-click it to go back.
 Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Most settings have a key too: the **?** lists them.
 

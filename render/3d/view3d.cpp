@@ -159,8 +159,8 @@ std::optional<int> View3D::handleInput(const Simulation& sim, Rectangle area, bo
     return std::nullopt;
 }
 
-void View3D::draw(const Simulation& sim, float alpha, Shift shift, BatteryBars bars, Rectangle area,
-                  bool measure) {
+void View3D::draw(const Simulation& sim, float alpha, Shift shift, BatteryBars bars,
+                  QualityChoice quality, Rectangle area, bool measure) {
     if (area.width < 1 || area.height < 1) {
         return;
     }
@@ -176,7 +176,7 @@ void View3D::draw(const Simulation& sim, float alpha, Shift shift, BatteryBars b
         camera_.showWholeMap(false);
     }
     camera_.update(input_, sim.map(), scene_.robot(robotId_), seconds, area.height);
-    adaptQuality(area, measure);
+    chooseQuality(quality, area, measure);
     renderer_.setQuality(quality_);
 
     const Rectangle pixels = realPixels(area);
@@ -200,6 +200,18 @@ void View3D::drawOver(const Simulation& sim, Rectangle area) const {
                        sim.batteryLevel(*agent));
         endClip();
     }
+}
+
+void View3D::chooseQuality(QualityChoice choice, Rectangle area, bool measure) {
+    switch (choice) {
+        case QualityChoice::Auto:   adaptQuality(area, measure); return;
+        case QualityChoice::Low:    quality_ = Quality::Low; break;
+        case QualityChoice::Medium: quality_ = Quality::Medium; break;
+        case QualityChoice::High:   quality_ = Quality::High; break;
+    }
+    // Auto, when you go back to it, starts from here and measures everything again.
+    tooSlow_ = 99;
+    skipFrames_ = kFramesToSkip;
 }
 
 // Looks at the average of a second or so, then goes up or down one step.

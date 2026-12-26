@@ -25,21 +25,22 @@ std::vector<Assignment> GlobalAuctionStrategy::choose(const std::vector<const Or
         routesOf.emplace_back(world.map, world.scenario, robot->current, isBroken);
     }
 
+    const RouteTraffic traffic(world);
+
     // One row per order, one column per robot.
     std::vector<std::vector<std::optional<double>>> bids;
     std::vector<std::vector<double>> costs;
     for (const Order* order : waiting) {
         const double bonus =
             waitingBonus_ * static_cast<double>(world.tick - order->createdTick);
+        const std::vector<GridPos> spots = pickupSpots(world.map, world.scenario, order->shelf);
         auto& bidRow = bids.emplace_back();
         auto& costRow = costs.emplace_back();
         for (std::size_t r = 0; r < freeRobots.size(); ++r) {
-            const std::vector<GridPos> route = routesOf[r].toNearest([&](GridPos p) {
-                return world.scenario.isPickupSpot(world.map, order->shelf, p);
-            });
+            const std::vector<GridPos> route = routesOf[r].toNearest(spots);
             std::optional<double> bid;  // no bid if the robot can't get there
             if (!route.empty()) {
-                bid = auction_.bidForRoute(*freeRobots[r], route, world);
+                bid = auction_.bidForRoute(*freeRobots[r], route, world, traffic);
             }
             bidRow.push_back(bid);
             costRow.push_back(bid ? *bid - bonus : kImpossible);

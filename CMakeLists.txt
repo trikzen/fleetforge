@@ -208,6 +208,7 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/charts.cpp
     apps/app/compare_page.cpp
     apps/app/control_panel.cpp
+    apps/app/fps_counter.cpp
     apps/app/help_card.cpp
     apps/app/main.cpp
     apps/app/map_list.cpp

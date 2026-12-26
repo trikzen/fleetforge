@@ -145,9 +145,10 @@ public:
     }
 
     // A label and a few short choices on one line, which takes less height than choice().
-    int inlineChoice(const std::string& label, const std::vector<std::string>& names,
-                     int current) {
-        return choiceRow(label, names, current, 0, true);
+    // Dimmed while it has no effect.
+    int inlineChoice(const std::string& label, const std::vector<std::string>& names, int current,
+                     bool enabled = true) {
+        return choiceRow(label, names, current, 0, enabled);
     }
 
     // A full-width button, with a small drawing before its text if `icon` is given.
@@ -184,7 +185,7 @@ public:
 private:
     int choiceRow(const std::string& label, const std::vector<std::string>& names, int current,
                   float indent, bool enabled) {
-        constexpr float kLabelsEnd = 72;  // the same for every row, so the choices line up
+        constexpr float kLabelsEnd = 88;  // the same for every row, so the choices line up
         const Rectangle box{x_ + kLabelsEnd, y_, width_ - kLabelsEnd, kButtonHeight};
         if (!measuring_) {
             const Theme& t = w_.theme();
@@ -411,8 +412,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
         settings.repairSeconds = static_cast<int>(std::lround(repair / config_.repairSecondsStep)) *
                                  config_.repairSecondsStep;
         clicks.breakRobot = c.button("Break a robot", targetIcon);
-        c.hint("or click a robot to break it");
-        c.hint("click it again to fix it now");
+        c.hint("or click a robot to break or fix it");
     }});
     all.push_back({1, 1, [&](Card& c) {
         c.title("APPEARANCE");
@@ -426,6 +426,9 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
         }
         settings.theme = static_cast<ThemeKind>(
             c.inlineChoice("Theme", themeNames, static_cast<int>(settings.theme)));
+        settings.quality = static_cast<view3d::QualityChoice>(
+            c.inlineChoice("3D quality", {"Auto", "Low", "Mid", "High"},
+                           static_cast<int>(settings.quality), settings.in3D()));
         settings.batteryBars = static_cast<BatteryBars>(c.choice(
             "Battery bars", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
     }});

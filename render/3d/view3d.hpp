@@ -6,6 +6,7 @@
 #include "engine/simulation.hpp"
 #include "raylib.h"
 #include "render/3d/camera_rig.hpp"
+#include "render/3d/quality.hpp"
 #include "render/3d/renderer3d.hpp"
 #include "render/3d/scene.hpp"
 #include "render/renderer.hpp"
@@ -30,14 +31,15 @@ public:
 
     // Draws into `area`. Call it outside beginScaledDrawing(): it works in real pixels. alpha is as
     // for Renderer::draw(). measure: this frame's time says something about how fast 3D is, so the
-    // quality may follow from it.
-    void draw(const Simulation& sim, float alpha, Shift shift, BatteryBars bars, Rectangle area,
-              bool measure);
+    // automatic quality may follow from it.
+    void draw(const Simulation& sim, float alpha, Shift shift, BatteryBars bars,
+              QualityChoice quality, Rectangle area, bool measure);
     // What lies over the picture, in layout pixels: the battery of the robot under the mouse.
     void drawOver(const Simulation& sim, Rectangle area) const;
 
 private:
     int robotUnder(const Simulation& sim, Rectangle area, Vector2 mouse) const;  // its id, or -1
+    void chooseQuality(QualityChoice choice, Rectangle area, bool measure);
     void adaptQuality(Rectangle area, bool measure);
 
     Renderer3D renderer_;
@@ -55,8 +57,8 @@ private:
     bool sliding_ = false;  // the same for the right or middle button
     float pinch_ = 0;       // distance between two fingers in the last frame, 0 = no pinch
 
-    // The best quality that still runs smoothly
     Quality quality_ = Quality::Medium;
+    // For the automatic one: the best that still runs smoothly
     int tooSlow_ = 99;  // the lowest quality that didn't
     int skipFrames_ = 0;
     double measuredSeconds_ = 0;

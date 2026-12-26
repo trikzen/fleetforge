@@ -66,7 +66,10 @@ std::vector<TimedPath> FleetPlanner::plan(const Map& map, const Scenario& scenar
     width_ = map.width();
     cellCount_ = map.width() * map.height();
     const auto size = static_cast<std::size_t>(cellCount_) * static_cast<std::size_t>(window_ + 1);
-    cost_.resize(size);
+    if (cost_.size() != size) {  // the first plan, or another map
+        cost_.assign(size, kUnknown);
+        usedCosts_.clear();
+    }
     cameFrom_.resize(size);
 
     std::vector<int> order = ranking;
@@ -209,7 +212,12 @@ void FleetPlanner::reserve(const TimedPath& path, int id) {
 // without a job pays 1 for every move, so it only moves if somebody needs its cell.
 bool FleetPlanner::planOne(const Map& map, const Scenario& scenario, const PlanRequest& robot,
                            TimedPath& path) {
-    std::fill(cost_.begin(), cost_.end(), kUnknown);
+    // Only the entries the last search filled in. That is a small part of the table, and clearing all
+    // of it for every robot took longer than the search itself.
+    for (const int index : usedCosts_) {
+        cost_[index] = kUnknown;
+    }
+    usedCosts_.clear();
     const auto stepsLeft = [&](GridPos p) {
         const int steps = robot.goal ? robot.goal->from(p) : 0;
         return steps == StepsToGoal::kUnreachable ? cellCount_ : steps;  // no way: far away
@@ -219,6 +227,7 @@ bool FleetPlanner::planOne(const Map& map, const Scenario& scenario, const PlanR
     std::priority_queue<Candidate, std::vector<Candidate>, std::greater<>> open;
     const int start = cellOf(robot.start);
     cost_[start] = 0;
+    usedCosts_.push_back(start);
     cameFrom_[start] = -1;
     open.push({stepsLeft(robot.start), window_, start});
 
@@ -255,6 +264,9 @@ bool FleetPlanner::planOne(const Map& map, const Scenario& scenario, const PlanR
             const int cost = cost_[best.index] + (pays ? 1 : 0);
             const int index = nextLayer + nextCell;
             if (cost < cost_[index]) {
+                if (cost_[index] == kUnknown) {
+                    usedCosts_.push_back(index);
+                }
                 cost_[index] = cost;
                 cameFrom_[index] = best.index;
                 open.push({cost + stepsLeft(next), window_ - tick - 1, index});

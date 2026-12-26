@@ -12,6 +12,7 @@
 #include "engine/stress_test.hpp"
 #include "raylib.h"
 #include "render/3d/camera_rig.hpp"
+#include "render/3d/quality.hpp"
 #include "render/renderer.hpp"
 #include "render/theme.hpp"
 
@@ -47,6 +48,7 @@ struct Settings {
     Shift shift = Shift::Day;  // of the realistic map
     bool view3d = false;       // the realistic map in 3D
     view3d::CameraMode camera = view3d::CameraMode::Free;  // in 3D
+    view3d::QualityChoice quality = view3d::QualityChoice::Auto;
 
     // The flat look has no 3D, so without the realistic look you see 2D.
     bool in3D() const { return realistic && view3d; }

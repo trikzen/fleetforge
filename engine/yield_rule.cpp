@@ -227,10 +227,10 @@ Agent* Simulation::agentAt(GridPos cell) {
 // Returns false, and leaves the old route alone, if there is no route.
 bool Simulation::planRoute(Agent& agent, bool avoidRobots) {
     const std::vector<GridPos> goals =
-        agent.state == AgentState::ToPickup    ? pickupSpots(orderById(agent.orderId).shelf)
+        agent.state == AgentState::ToPickup    ? pickupSpots(map_, *scenario_, orderById(agent.orderId).shelf)
         : agent.state == AgentState::ToCharger ? std::vector<GridPos>{agent.charger}
-        : agent.parking                        ? pickupSpots(agent.parkShelf)
-                                               : dropOffSpots();
+        : agent.parking                        ? pickupSpots(map_, *scenario_, agent.parkShelf)
+                                               : dropOffs_;
     const std::vector<GridPos> broken = brokenRobotCells(agents_);
     const auto isBlocked = [&](GridPos p) {
         return avoidRobots ? isOccupied(p)

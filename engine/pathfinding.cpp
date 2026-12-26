@@ -157,46 +157,66 @@ std::vector<GridPos> findPathToNearest(const Map& map, const Scenario& scenario,
     return {};
 }
 
+std::vector<GridPos> pickupSpots(const Map& map, const Scenario& scenario, GridPos shelf) {
+    std::vector<GridPos> spots;
+    const auto addIfSpot = [&](GridPos cell) {
+        if (scenario.isPickupSpot(map, shelf, cell)) {
+            spots.push_back(cell);
+        }
+    };
+    addIfSpot(shelf);
+    for (const GridPos d : scenario.moves()) {
+        addIfSpot({shelf.x + d.x, shelf.y + d.y});
+    }
+    return spots;
+}
+
 RoutesFrom::RoutesFrom(const Map& map, const Scenario& scenario, GridPos start,
                        const std::function<bool(GridPos)>& isBlocked)
-    : width_(map.width()), cameFrom_(map.width() * map.height(), -1) {
+    : width_(map.width()),
+      reachedAs_(static_cast<std::size_t>(map.width() * map.height()), -1),
+      cameFrom_(reachedAs_.size(), -1) {
     if (!scenario.canEnter(map, start)) {
         return;
     }
-    std::vector<bool> seen(cameFrom_.size(), false);
     const int startIndex = start.y * width_ + start.x;
-    seen[startIndex] = true;
-    cellsByDistance_.push_back(startIndex);
+    // Every reached cell, closest first. It is also the queue: i is the next one to look around from.
+    std::vector<int> reached = {startIndex};
+    reachedAs_[startIndex] = 0;
 
-    // The list of reached cells is also the queue: i is the next cell to look around from.
-    for (std::size_t i = 0; i < cellsByDistance_.size(); ++i) {
-        const int current = cellsByDistance_[i];
+    for (std::size_t i = 0; i < reached.size(); ++i) {
+        const int current = reached[i];
         for (const GridPos d : scenario.moves()) {
             const GridPos next{current % width_ + d.x, current / width_ + d.y};
             if (!canPass(map, scenario, next) || (isBlocked && isBlocked(next))) {
                 continue;
             }
             const int nextIndex = next.y * width_ + next.x;
-            if (!seen[nextIndex]) {
-                seen[nextIndex] = true;
+            if (reachedAs_[nextIndex] == -1) {
+                reachedAs_[nextIndex] = static_cast<int>(reached.size());
                 cameFrom_[nextIndex] = current;
-                cellsByDistance_.push_back(nextIndex);
+                reached.push_back(nextIndex);
             }
         }
     }
 }
 
-std::vector<GridPos> RoutesFrom::toNearest(const std::function<bool(GridPos)>& isGoal) const {
-    const auto posOf = [this](int i) { return GridPos{i % width_, i / width_}; };
-    const auto goal = std::find_if(cellsByDistance_.begin(), cellsByDistance_.end(),
-                                   [&](int cell) { return isGoal(posOf(cell)); });
-    std::vector<GridPos> path;
-    if (goal != cellsByDistance_.end()) {
-        for (int i = *goal; i != -1; i = cameFrom_[i]) {
-            path.push_back(posOf(i));
+// The goal that was reached first is the nearest one. Going by that number, and not by the distance,
+// also picks the same one as findPathToNearest when two are equally far.
+std::vector<GridPos> RoutesFrom::toNearest(const std::vector<GridPos>& goals) const {
+    int nearest = -1;
+    for (const GridPos goal : goals) {
+        const int cell = goal.y * width_ + goal.x;
+        const bool reached = reachedAs_[cell] != -1;
+        if (reached && (nearest == -1 || reachedAs_[cell] < reachedAs_[nearest])) {
+            nearest = cell;
         }
-        std::reverse(path.begin(), path.end());
     }
+    std::vector<GridPos> path;
+    for (int i = nearest; i != -1; i = cameFrom_[i]) {
+        path.push_back({i % width_, i / width_});
+    }
+    std::reverse(path.begin(), path.end());
     return path;
 }
 

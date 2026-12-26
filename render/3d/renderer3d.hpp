@@ -6,11 +6,10 @@
 #include "render/3d/camera_rig.hpp"
 #include "render/3d/gpu.hpp"
 #include "render/3d/look.hpp"
+#include "render/3d/quality.hpp"
 #include "render/3d/scene.hpp"
 
 namespace ff::view3d {
-
-enum class Quality { Lowest, Low, Medium, High };
 
 // Draws a Scene. Each frame: the shadow map, the scene, darker corners, glow, and the final mix.
 class Renderer3D {

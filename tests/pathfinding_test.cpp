@@ -116,9 +116,41 @@ TEST(RoutesFrom, GivesTheSameRoutesAsFindPathToNearest) {
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
             const auto isGoal = [&](GridPos p) { return p == GridPos{x, y}; };
-            EXPECT_EQ(routes.toNearest(isGoal),
+            EXPECT_EQ(routes.toNearest({{x, y}}),
                       findPathToNearest(map, kWarehouse, {1, 1}, isGoal, isBlocked))
                 << x << ", " << y;
+        }
+    }
+}
+
+TEST(RoutesFrom, PicksTheSamePickupSpotForEveryShelf) {
+    // Most shelves have two spots, often equally far away, so this also checks the ties.
+    const Map map = test::shopWithChargers();
+    const RoutesFrom routes(map, kWarehouse, {4, 6});
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            if (map.at(x, y) == Cell::Shelf) {
+                const auto isSpot = [&](GridPos p) { return kWarehouse.isPickupSpot(map, {x, y}, p); };
+                EXPECT_EQ(routes.toNearest(pickupSpots(map, kWarehouse, {x, y})),
+                          findPathToNearest(map, kWarehouse, {4, 6}, isSpot))
+                    << x << ", " << y;
+            }
+        }
+    }
+}
+
+TEST(PickupSpots, FindsEverySpotOnTheMap) {
+    const Map map = test::shopWithChargers();
+    for (int y = 0; y < map.height(); ++y) {
+        for (int x = 0; x < map.width(); ++x) {
+            const std::vector<GridPos> spots = pickupSpots(map, kWarehouse, {x, y});
+            for (int spotY = 0; spotY < map.height(); ++spotY) {
+                for (int spotX = 0; spotX < map.width(); ++spotX) {
+                    const GridPos spot{spotX, spotY};
+                    EXPECT_EQ(std::count(spots.begin(), spots.end(), spot),
+                              kWarehouse.isPickupSpot(map, {x, y}, spot) ? 1 : 0);
+                }
+            }
         }
     }
 }

@@ -10,6 +10,7 @@
 
 #include "apps/app/analytics_tab.hpp"
 #include "apps/app/control_panel.hpp"
+#include "apps/app/fps_counter.hpp"
 #include "apps/app/help_card.hpp"
 #include "apps/app/map_list.hpp"
 #include "apps/app/panel_divider.hpp"
@@ -123,6 +124,7 @@ struct App {
     ff::Screens screens;       // welcome screen or warehouse, and the help card
     int columns = 2;           // of cards in the panel, if you don't drag it; see chooseLayout()
     ff::PanelDivider divider;
+    ff::FpsCounter fps;
     ff::HelpCard help;
     int cursor = MOUSE_CURSOR_DEFAULT;  // what the mouse looks like now
     ff::Settings settings;
@@ -246,7 +248,8 @@ void showHand(App& app, bool hand) {
 
 // The Reset button: a fresh run from tick 0 with every simulation setting back to its default
 // (from Config), and empty live charts. What only changes how you look at it stays: the tab, the
-// theme, the realistic look, 2D or 3D, the battery bars, the speed and pause. So does the seed you picked: a reset to try other
+// theme, the realistic look, 2D or 3D and its quality, the battery bars, the speed and pause.
+// So does the seed you picked: a reset to try other
 // settings on the same orders is what makes two saved runs fair to compare. So do the saved runs, and a Run button run that
 // is still going: they are what you compare the new run with.
 void resetRun(App& app) {
@@ -257,6 +260,7 @@ void resetRun(App& app) {
     fresh.shift = app.settings.shift;
     fresh.view3d = app.settings.view3d;
     fresh.camera = app.settings.camera;
+    fresh.quality = app.settings.quality;
     fresh.batteryBars = app.settings.batteryBars;
     fresh.speed = app.settings.speed;
     fresh.paused = app.settings.paused;
@@ -317,7 +321,7 @@ void draw3D(App& app, float alpha, Rectangle mapArea) {
         const bool busy = app.settings.speed == ff::Config::kMaxSpeed || app.headless ||
                           app.sim.stressTest().running();
         app.view3d->draw(app.sim, alpha, app.settings.shift, app.settings.batteryBars,
-                         viewArea(app, mapArea), !busy);
+                         app.settings.quality, viewArea(app, mapArea), !busy);
         app.viewSwitch.setFailed(false);
     } catch (const std::exception& error) {
         TraceLog(LOG_WARNING, "3D view: %s", error.what());
@@ -609,6 +613,7 @@ void UpdateDrawFrame(App& app) {
         if (app.settings.in3D()) {
             const Rectangle view = viewArea(app, mapArea);
             app.view3d->drawOver(app.sim, view);
+            app.fps.draw(view, theme);
             app.renderer->drawLegendStrip(app.sim.map(), {view.x, view.y + view.height, view.width,
                                                           mapArea.height - view.height});
         } else {
