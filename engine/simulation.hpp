@@ -29,9 +29,11 @@ public:
     // robots can reach, or too few cells for the robots to start on.
     Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config& config);
 
-    // How many robots fit on this map: the cells a robot may start on. The constructor throws
-    // if Config::robotCount is more, so the app lowers its robot count to this before it
-    // switches to a smaller map. `static`: it needs no simulation, only the map and the rules.
+    // How many robots fit on this map: the cells a robot may start on, so none that are sealed off
+    // from the work (see Areas::hasWork). 0 on a map where no order can be delivered. The
+    // constructor throws if Config::robotCount is more, so the app lowers its robot count to this
+    // before it switches to a smaller map. `static`: it needs no simulation, only the map and the
+    // rules.
     static int roomForRobots(const Map& map, const Scenario& scenario);
 
     void step();  // advance the world by exactly one tick
@@ -65,8 +67,9 @@ public:
     // the same ticks give the same run, so a run with controls can still be replayed.
     void setOrdersPerMinute(double ordersPerMinute);
 
-    // Adds robots on random free cells, or removes the ones with the highest ids. Stops early
-    // if the map is full. An order held by a removed robot goes back to waiting at its shelf.
+    // Adds robots on random free cells they can work from, or removes the ones with the highest
+    // ids. Stops early if the map is full. An order held by a removed robot goes back to waiting at
+    // its shelf.
     void setRobotCount(int count);
 
     // Creates `count` orders at once, on shelves picked like any other order's.

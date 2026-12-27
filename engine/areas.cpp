@@ -52,6 +52,16 @@ Areas::Areas(const Map& map, const Scenario& scenario)
             }
         }
     }
+    hasWork_.assign(hasDropOff_.size(), false);
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            if (map.at(x, y) == Cell::Shelf) {
+                for (const int area : ofShelf(map, scenario, {x, y})) {
+                    hasWork_[static_cast<std::size_t>(area)] = true;
+                }
+            }
+        }
+    }
 }
 
 int Areas::at(GridPos cell) const {
@@ -63,6 +73,14 @@ int Areas::at(GridPos cell) const {
 
 bool Areas::canDeliver(int area) const {
     return area != kNone && hasDropOff_[static_cast<std::size_t>(area)];
+}
+
+bool Areas::hasWork(int area) const {
+    return area != kNone && hasWork_[static_cast<std::size_t>(area)];
+}
+
+bool Areas::anyHasWork() const {
+    return std::find(hasWork_.begin(), hasWork_.end(), true) != hasWork_.end();
 }
 
 std::vector<int> Areas::ofShelf(const Map& map, const Scenario& scenario, GridPos shelf) const {

@@ -65,7 +65,7 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
     startForecast();
     std::vector<GridPos> freeCells = startCells();
     if (static_cast<int>(freeCells.size()) < config.robotCount) {
-        throw std::runtime_error("the map has fewer free cells than robots");
+        throw std::runtime_error("the map has fewer free cells that robots can work from than robots");
     }
 
     for (int i = 0; i < config.robotCount; ++i) {
@@ -77,19 +77,21 @@ Simulation::Simulation(Map map, std::unique_ptr<Scenario> scenario, const Config
 
 namespace {
 
-// A cell a robot may start on: one it can enter, that isn't a drop-off or a charging station.
-bool canStartOn(const Map& map, const Scenario& scenario, GridPos cell) {
-    return scenario.canEnter(map, cell) && !scenario.isDropOffSpot(map, cell) &&
-           !scenario.isChargingSpot(map, cell);
+// A cell a robot may start on: floor in an area with work, that isn't a drop-off or a charging
+// station (those belong to no area). In a sealed off area a robot would stand idle for the whole run
+// and pull down the numbers of the fleet.
+bool canStartOn(const Map& map, const Scenario& scenario, const Areas& areas, GridPos cell) {
+    return areas.hasWork(areas.at(cell)) && !scenario.isDropOffSpot(map, cell);
 }
 
 }  // namespace
 
 int Simulation::roomForRobots(const Map& map, const Scenario& scenario) {
+    const Areas areas(map, scenario);
     int room = 0;
     for (int y = 0; y < map.height(); ++y) {
         for (int x = 0; x < map.width(); ++x) {
-            room += canStartOn(map, scenario, {x, y}) ? 1 : 0;
+            room += canStartOn(map, scenario, areas, {x, y}) ? 1 : 0;
         }
     }
     return room;
@@ -101,7 +103,7 @@ std::vector<GridPos> Simulation::startCells() const {
     for (int y = 0; y < map_.height(); ++y) {
         for (int x = 0; x < map_.width(); ++x) {
             const GridPos cell{x, y};
-            if (canStartOn(map_, *scenario_, cell) && !isOccupied(cell)) {
+            if (canStartOn(map_, *scenario_, areas_, cell) && !isOccupied(cell)) {
                 cells.push_back(cell);
             }
         }

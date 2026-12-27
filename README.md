@@ -63,7 +63,8 @@ reasons, and the times a result turned out to be something else.
     fleets can freeze ([GIFs of both](DEVLOG.md#4-planning-together-replaces-the-yield-rule)).
 - **Maps** are text files (`#` wall, `S` shelf, `.` floor, `P` packing station,
   `C` charging station, `X` no access zone: machinery, stacked boxes, any place robots may never go).
-  Shelves that robots can't reach get no orders.
+  Shelves that robots can't reach get no orders, and robots never start in a part that is cut off
+  from the work.
 - **Auction-based task allocation:** every free robot bids its cost for an order (the real route
   length plus a penalty for robots in the way), and the lowest bid wins. Nearest-robot is the baseline.
 - **Global auction:** the same bids, but for all waiting orders at once, matched for the lowest

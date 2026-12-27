@@ -52,9 +52,13 @@ MapChecks checkMap(const Map& map, const Scenario& scenario, int robots) {
     } else {
         add(Check::Level::Error, "No packing station to deliver to");
     }
-    // The same count the simulation goes by: robots don't start on packing or charging stations.
+    // The same count the simulation goes by: robots don't start on packing or charging stations, or
+    // where they are sealed off from the work. Without any work the other errors say what is wrong.
+    const Areas areas(map, scenario);
     const int room = Simulation::roomForRobots(map, scenario);
-    if (room >= robots) {
+    if (!areas.anyHasWork()) {
+        // nothing to add
+    } else if (room >= robots) {
         add(Check::Level::Ok, "Room for your " + count(robots, "robot", "robots"));
     } else {
         add(Check::Level::Error, "Only " + count(room, "floor cell", "floor cells") + " for " +
@@ -64,8 +68,8 @@ MapChecks checkMap(const Map& map, const Scenario& scenario, int robots) {
         return result;  // nowhere to measure from
     }
 
-    // The simulation goes by the same areas when it decides which shelves get orders.
-    const Areas areas(map, scenario);
+    // The simulation goes by the same areas when it decides which shelves get orders and where
+    // robots start.
     std::set<int> workAreas;  // areas with a shelf and a packing station
     int lostShelves = 0;
     int sealedFloor = 0;
@@ -77,7 +81,9 @@ MapChecks checkMap(const Map& map, const Scenario& scenario, int robots) {
             cutOff = reachedFrom.empty();
             lostShelves += cutOff ? 1 : 0;
         } else if (areas.at(p) != Areas::kNone) {
-            cutOff = !areas.canDeliver(areas.at(p));
+            // With no work anywhere, only mark what has no packing station: not the whole map.
+            cutOff = areas.anyHasWork() ? !areas.hasWork(areas.at(p))
+                                        : !areas.canDeliver(areas.at(p));
             sealedFloor += cutOff ? 1 : 0;
         }
         result.cutOff[static_cast<std::size_t>(p.y * map.width() + p.x)] = cutOff;
