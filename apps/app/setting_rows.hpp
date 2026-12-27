@@ -46,6 +46,9 @@ public:
     // Dimmed while it has no effect. In a very narrow card the choices go under the label.
     int inlineChoice(const std::string& label, const std::vector<std::string>& names, int current,
                      bool enabled = true);
+    // The same with a slider, and its value on the right.
+    double inlineSlider(const std::string& label, const std::string& value, int id, double current,
+                        double min, double max, bool enabled = true);
     // A full-width button, with a small drawing before its text if `icon` is given.
     bool button(const std::string& text, void (*icon)(Vector2 at, Color colour) = nullptr);
     void hint(const std::string& text);

@@ -102,12 +102,14 @@ if(FLEETFORGE_BUILD_TESTS)
     editor/tests/map_checks_test.cpp
     editor/tests/map_document_test.cpp
     editor/tests/map_files_test.cpp
+    render/3d/brightness.cpp
     render/charger_facing.cpp
     render/floor_paint.cpp
     tests/areas_test.cpp
     tests/axis_test.cpp
     tests/battery_test.cpp
     tests/breakdowns_test.cpp
+    tests/brightness_test.cpp
     tests/fleet_planner_test.cpp
     tests/forecasting_test.cpp
     tests/global_auction_test.cpp
@@ -170,6 +172,7 @@ if(FLEETFORGE_BUILD_APP)
 
   # Drawing: the renderers, themes, text and screen scaling.
   add_library(render STATIC
+    render/3d/brightness.cpp
     render/3d/camera_rig.cpp
     render/3d/gpu.cpp
     render/3d/look.cpp

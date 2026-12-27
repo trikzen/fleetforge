@@ -9,7 +9,7 @@ namespace {
 using ff::Box;
 using ff::MapButtons;
 
-constexpr float kMenuContent = 200;  // about as high as what is in the menu
+constexpr float kMenuContent = 240;  // about as high as what is in the menu
 
 // Under a top bar of 60, as in the app. From the narrowest map that a low, zoomed-in window can
 // leave next to the cards, to a very wide one.

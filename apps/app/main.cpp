@@ -75,6 +75,7 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.realistic = config.realistic;
     settings.shift = config.shift;
     settings.view3d = config.view3d;
+    settings.brightness = {config.dayBrightness, config.nightBrightness};
     return settings;
 }
 
@@ -248,8 +249,8 @@ void showHand(App& app, bool hand) {
 
 // The Reset button: a fresh run from tick 0 with every simulation setting back to its default
 // (from Config), and empty live charts. What only changes how you look at it stays: the tab, the
-// theme, the realistic look, 2D or 3D and its quality, the battery bars, the speed and pause. The
-// View menu on the map stays open or closed too: ViewSwitch remembers that, not the settings.
+// theme, the realistic look, 2D or 3D and its quality and brightness, the battery bars, the speed
+// and pause. The View menu on the map stays open or closed too: ViewSwitch remembers that, not the settings.
 // So does the seed you picked: a reset to try other
 // settings on the same orders is what makes two saved runs fair to compare. So do the saved runs, and a Run button run that
 // is still going: they are what you compare the new run with.
@@ -262,6 +263,7 @@ void resetRun(App& app) {
     fresh.view3d = app.settings.view3d;
     fresh.camera = app.settings.camera;
     fresh.quality = app.settings.quality;
+    fresh.brightness = app.settings.brightness;
     fresh.batteryBars = app.settings.batteryBars;
     fresh.speed = app.settings.speed;
     fresh.paused = app.settings.paused;
@@ -321,7 +323,8 @@ void draw3D(App& app, float alpha, Rectangle mapArea) {
         // With this much else to do, a slow frame says nothing about 3D.
         const bool busy = app.settings.speed == ff::Config::kMaxSpeed || app.headless ||
                           app.sim.stressTest().running();
-        app.view3d->draw(app.sim, alpha, app.settings.shift, app.settings.batteryBars,
+        app.view3d->draw(app.sim, alpha, app.settings.shift,
+                         app.settings.brightness.of(app.settings.shift), app.settings.batteryBars,
                          app.settings.quality, viewArea(app, mapArea), !busy);
         app.viewSwitch.setFailed(false);
     } catch (const std::exception& error) {

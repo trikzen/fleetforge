@@ -30,6 +30,20 @@ bool isWorking(const Agent& agent) {
 
 bool isDown(int key) { return IsKeyDown(key); }
 
+// A copy, and only for the renderer: the scene keeps the Look it was built with, so another
+// brightness doesn't build it again.
+Look brightened(Look look, Shift shift, int percent) {
+    const float factor = brightnessFactor(shift, percent);
+    if (shift == Shift::Night) {  // lamps and everything that glows keep their own light
+        look.sun = Vector3Scale(look.sun, factor);
+        look.sky = Vector3Scale(look.sky, factor);
+        look.ground = Vector3Scale(look.ground, factor);
+    } else {
+        look.exposure *= factor;
+    }
+    return look;
+}
+
 }  // namespace
 
 View3D::View3D() : skipFrames_(kFramesToSkip) {}
@@ -159,7 +173,7 @@ std::optional<int> View3D::handleInput(const Simulation& sim, Rectangle area, bo
     return std::nullopt;
 }
 
-void View3D::draw(const Simulation& sim, float alpha, Shift shift, BatteryBars bars,
+void View3D::draw(const Simulation& sim, float alpha, Shift shift, int brightness, BatteryBars bars,
                   QualityChoice quality, Rectangle area, bool measure) {
     if (area.width < 1 || area.height < 1) {
         return;
@@ -180,7 +194,7 @@ void View3D::draw(const Simulation& sim, float alpha, Shift shift, BatteryBars b
     renderer_.setQuality(quality_);
 
     const Rectangle pixels = realPixels(area);
-    renderer_.draw(scene_, look, camera_.view(), static_cast<int>(pixels.x),
+    renderer_.draw(scene_, brightened(look, shift, brightness), camera_.view(), static_cast<int>(pixels.x),
                    GetRenderHeight() - static_cast<int>(pixels.y + pixels.height),
                    static_cast<int>(pixels.width), static_cast<int>(pixels.height));
 }

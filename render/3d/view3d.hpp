@@ -5,6 +5,7 @@
 #include "engine/config.hpp"
 #include "engine/simulation.hpp"
 #include "raylib.h"
+#include "render/3d/brightness.hpp"
 #include "render/3d/camera_rig.hpp"
 #include "render/3d/quality.hpp"
 #include "render/3d/renderer3d.hpp"
@@ -31,8 +32,8 @@ public:
 
     // Draws into `area`. Call it outside beginScaledDrawing(): it works in real pixels. alpha is as
     // for Renderer::draw(). measure: this frame's time says something about how fast 3D is, so the
-    // automatic quality may follow from it.
-    void draw(const Simulation& sim, float alpha, Shift shift, BatteryBars bars,
+    // automatic quality may follow from it. brightness: in percent, of this shift.
+    void draw(const Simulation& sim, float alpha, Shift shift, int brightness, BatteryBars bars,
               QualityChoice quality, Rectangle area, bool measure);
     // What lies over the picture, in layout pixels: the battery of the robot under the mouse.
     void drawOver(const Simulation& sim, Rectangle area) const;

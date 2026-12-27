@@ -1,6 +1,7 @@
 #include "apps/app/view_switch.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,8 @@ Rectangle insideOf(Rectangle group) {
             group.height - 2 * kGroupPad};
 }
 
+constexpr int kBrightnessSlider = 0;  // its id: this menu has its own Widgets, so any number will do
+
 // What is in the menu. A new way of looking at the map is one more line here.
 void menuRows(Card& c, Settings& settings) {
     settings.realistic = c.toggle("Realistic", settings.realistic);
@@ -36,6 +39,10 @@ void menuRows(Card& c, Settings& settings) {
     settings.quality = static_cast<view3d::QualityChoice>(
         c.inlineChoice("3D quality", {"Auto", "Low", "Mid", "High"},
                        static_cast<int>(settings.quality), settings.in3D()));
+    int& brightness = settings.brightness.of(settings.shift);
+    brightness = static_cast<int>(
+        std::lround(c.inlineSlider("Brightness", std::to_string(brightness) + "%", kBrightnessSlider,
+                                   brightness, 0, 100, settings.in3D())));
     settings.batteryBars = static_cast<BatteryBars>(c.inlineChoice(
         "Battery bars", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
 }

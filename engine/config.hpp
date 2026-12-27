@@ -130,6 +130,8 @@ struct Config {
     bool realistic = true;         // racks with boxes on the map, not plain squares; L key switches
     Shift shift = Shift::Day;      // and then: with the lights on or off; N key switches
     bool view3d = false;           // and from above or in 3D; M key switches
+    int dayBrightness = 25;        // of the 3D view, 0 to 100%: the slider in the View menu
+    int nightBrightness = 25;
     int targetFps = 60;
     double maxFrameSeconds = 0.25; // longest pause the simulation tries to catch up on
     double maxTickSecondsPerFrame = 0.012;  // time a frame may spend on ticks, so it stays smooth

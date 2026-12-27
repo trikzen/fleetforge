@@ -7,6 +7,7 @@ namespace {
 constexpr float kCardPad = 16;  // inside a card
 constexpr float kRowGap = 12;   // between the rows of a card
 constexpr float kIndent = 12;   // sub-settings, under the switch they belong to
+constexpr float kLabelsEnd = 112;  // of labels with their control on the same line, so those line up
 
 }  // namespace
 
@@ -86,6 +87,33 @@ int Card::inlineChoice(const std::string& label, const std::vector<std::string>&
     return choiceRow(label, names, current, 0, enabled);
 }
 
+double Card::inlineSlider(const std::string& label, const std::string& value, int id, double current,
+                          double min, double max, bool enabled) {
+    constexpr float kHeight = 26;
+    constexpr float kKnob = 8;         // it sticks out this far at both ends
+    constexpr float kValueWidth = 52;  // "100%", and room before it
+    constexpr float kLeastTrack = 80;
+    const bool under = width_ - kLabelsEnd - kValueWidth - 2 * kKnob < kLeastTrack;
+    const float left = x_ + (under ? 0 : kLabelsEnd) + kKnob;
+    const float right = x_ + width_ - (under ? 0 : kValueWidth) - kKnob;
+    const float top = under ? y_ + kHeight : y_;
+    if (!measuring_) {
+        const Theme& t = w_.theme();
+        const Color colour = enabled ? t.text : Fade(t.text, 0.5f);
+        drawMiddle(label, x_, y_ + kHeight / 2, TextStyle::Body, colour);
+        const Vector2 size = measureText(value, TextStyle::Strong);
+        drawMiddle(value, x_ + width_ - size.x, y_ + kHeight / 2, TextStyle::Strong, colour);
+        const Rectangle box{left, top + 3, right - left, kHeight - 6};
+        current = w_.slider(id, box, current, min, max);
+        if (!enabled) {
+            DrawRectangleRec({box.x - kKnob, box.y, box.width + 2 * kKnob, box.height},
+                             Fade(t.card, 0.5f));
+        }
+    }
+    y_ += (under ? 2 * kHeight : kHeight) + kRowGap;
+    return current;
+}
+
 bool Card::button(const std::string& text, void (*icon)(Vector2 at, Color colour)) {
     const Rectangle box{x_, y_, width_, kButtonHeight};
     y_ += kButtonHeight + kRowGap;
@@ -117,7 +145,6 @@ Rectangle Card::reserve(float height) {
 
 int Card::choiceRow(const std::string& label, const std::vector<std::string>& names, int current,
                     float indent, bool enabled) {
-    constexpr float kLabelsEnd = 112;  // the same for every row, so the choices line up
     constexpr float kLeastChoice = 46;  // with less, "Night" touches the edges
     const bool under = width_ - kLabelsEnd < kLeastChoice * static_cast<float>(names.size());
     const float labelHeight = under ? 24.0f : kButtonHeight;

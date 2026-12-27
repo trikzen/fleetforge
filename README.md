@@ -115,11 +115,12 @@ legend under it, and the settings are on cards on the right, in two columns, or 
 **Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
 break a robot) and
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
-At the top right of the map, **View** opens a menu with how the map looks: realistic or flat, day or night shift, 3D quality and
-battery bars. It stays open until you press *Hide*. The buttons next to it switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
+At the top right of the map, **View** opens a menu with how the map looks: realistic or flat, day or night shift, 3D quality,
+brightness and battery bars. It stays open until you press *Hide*. The buttons next to it switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
 turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinch to zoom; click *Free* again to see the
 whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser. The top left shows
 the frames per second. *3D quality* in the View menu is *Auto* at first: as good as still runs smoothly. *Low*, *Mid* and *High* keep it fixed.
+*Brightness* makes the 3D view darker or lighter. Day and night each keep their own, and both start at 25%.
 Drag the line between the map and the cards to make either one bigger, and double-click it to go back.
 Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Most settings have a key too: the **?** lists them.
 
