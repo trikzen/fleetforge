@@ -221,21 +221,61 @@ TEST(SeparateAreas, ALongQueueInOneDoesNotStopTheOther) {
     });
 }
 
-// A robot in a room without packing could pick up from the shelf in the wall, and then hold the
-// order for ever.
-TEST(SeparateAreas, ARobotThatCannotDeliverGetsNoOrders) {
+// Robots only start where there is work, also the ones added later. On the left a box with nothing in
+// it, a room with a shelf but no packing, and one with packing but no shelf.
+TEST(SealedOff, NoRobotStartsThere) {
+    const Map map = makeMap({"###############",
+                             "#.XXXX........#",
+                             "#.X..X..S..S..#",
+                             "#.X..X........#",
+                             "#.XXXX..S..S..#",
+                             "####..........#",
+                             "#S.#..........#",
+                             "####..........#",
+                             "#P.#..PPPPPP..#",
+                             "###############"});
+    const Areas areas(map, kWarehouse);
+    const int room = Simulation::roomForRobots(map, kWarehouse);
+    for (const std::uint32_t seed : {1u, 2u, 3u}) {
+        Config config = test::testConfig();
+        config.seed = seed;
+        config.robotCount = 5;
+        Simulation sim = test::makeWarehouseSim(map, config);
+        sim.setRobotCount(room + 10);
+        EXPECT_EQ(static_cast<int>(sim.agents().size()), room);  // fills up and stops
+        for (const Agent& agent : sim.agents()) {
+            EXPECT_EQ(areas.at(agent.current), areas.at({7, 1}));
+        }
+        config.robotCount = room + 1;
+        EXPECT_THROW(test::makeWarehouseSim(map, config), std::runtime_error);
+    }
+}
+
+// Rooms that all work are all used, not only the biggest.
+TEST(SealedOff, RobotsStartInEveryRoomWithWork) {
+    const Map map = makeMap({"###########", "#S..X....S#", "#PP.X...PP#", "###########"});
+    Config config = test::testConfig();
+    config.robotCount = Simulation::roomForRobots(map, kWarehouse);
+    EXPECT_EQ(config.robotCount, 3 + 7);
+    const Simulation sim = test::makeWarehouseSim(map, config);
+    EXPECT_EQ(std::count_if(sim.agents().begin(), sim.agents().end(),
+                            [](const Agent& a) { return a.current.x < 4; }), 3);
+}
+
+// No robot starts in a room without packing, although it could pick up from the shelf in the wall.
+TEST(SeparateAreas, ARoomThatCannotDeliverGetsNoRobots) {
     const Map map = makeMap({"#########",
                              "#...S...#",
                              "#...#...#",
                              "#...#PPP#",
                              "#########"});
     forEveryFleet([&](Config config) {
-        config.robotCount = 8;
+        config.robotCount = 3;
         Simulation sim = test::makeWarehouseSim(map, config);
         for (int i = 0; i < 3000; ++i) {
             sim.step();
             for (const Agent& agent : sim.agents()) {
-                ASSERT_TRUE(agent.current.x > 3 || agent.orderId == -1);
+                ASSERT_GT(agent.current.x, 3);
             }
         }
         EXPECT_GT(sim.ordersDelivered(), 50);

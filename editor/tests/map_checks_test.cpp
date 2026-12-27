@@ -92,6 +92,22 @@ TEST(MapChecks, AShelfInTheMiddleOfABlockCannotBeReached) {
     EXPECT_TRUE(checks.cutOff[3 * 7 + 3]);
 }
 
+// Robots don't start in the sealed room, so its floor is no room for them.
+TEST(MapChecks, SealedOffFloorIsNoRoomForRobots) {
+    const Map map = makeMap({"########", "#S.X...#", "#..X...#", "#PPX...#", "########"});
+    EXPECT_TRUE(check(map, 3).canRun());
+    EXPECT_TRUE(says(check(map, 4), Check::Level::Error, "Only 3 floor cells for 4 robots"));
+    expectSameAsSimulation(map, 3);
+    expectSameAsSimulation(map, 4);
+}
+
+// A room with packing but no shelf has no work either.
+TEST(MapChecks, ARoomWithoutAShelfIsSealedOff) {
+    const MapChecks checks = check(makeMap({"########", "#S.X...#", "#PPX.PP#", "########"}));
+    EXPECT_TRUE(checks.canRun());
+    EXPECT_TRUE(says(checks, Check::Level::Warning, "6 floor cells sealed off"));
+}
+
 // Robots drive into a charging station to charge, and never through one.
 TEST(MapChecks, AChargerIsNotAWayThrough) {
     const MapChecks checks = check(makeMap({"#######", "#P..C.#", "#S..#S#", "#######"}));
@@ -136,7 +152,7 @@ TEST(MapChecks, SeparateAreasThatBothWorkAreAWarning) {
     EXPECT_EQ(cutOffCells(checks), 0);
 }
 
-// Amber means "it runs", so it must: also for robots that start in the sealed room.
+// Amber means "it runs", so it must.
 TEST(MapChecks, AMapWithWarningsKeepsRunning) {
     const Map map = makeMap({"###########",
                              "#...S#..S.#",
