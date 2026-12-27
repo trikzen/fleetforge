@@ -82,8 +82,8 @@ constexpr Theme dayShift() {
 constexpr Theme nightShift() {
     Theme theme = kDark;
     theme.background = {9, 12, 24, 255};
-    theme.floor = {42, 49, 78, 255};
-    theme.wall = {30, 38, 74, 255};
+    theme.floor = {52, 53, 56, 255};
+    theme.wall = {38, 39, 42, 255};
     theme.shelf = {112, 88, 66, 255};
     theme.dropOff = {48, 55, 78, 255};
     theme.charger = {28, 92, 214, 255};
