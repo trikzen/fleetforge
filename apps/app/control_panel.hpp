@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -58,6 +59,11 @@ struct Settings {
     }
 };
 
+// After the last theme comes the first again.
+inline ThemeKind nextTheme(ThemeKind now) {
+    return kAllThemes[(static_cast<std::size_t>(now) + 1) % kAllThemes.size()];
+}
+
 // Buttons that do something once, rather than change a setting.
 struct PanelClicks {
     bool rushHour = false;
@@ -70,10 +76,11 @@ struct PanelClicks {
     bool reset = false;       // a fresh run: tick 0, every simulation setting back to default
 };
 
-class Card;  // the inside of one card, see control_panel.cpp
+class Card;  // the inside of one card, see setting_rows.hpp
 
-// The top bar (tabs, pause, speed, and what is running) and, on the Simulation tab, the cards on
-// the right (fleet, orders, map, things that go wrong, appearance, experiments). It never touches the simulation: it only edits
+// The top bar (tabs, pause, speed, what is running, and the theme) and, on the Simulation tab, the
+// cards on the right (fleet, orders, map, things that go wrong, experiments). How the map looks is
+// set on the map itself, see view_switch.hpp. It never touches the simulation: it only edits
 // the settings and reports clicks. The counters and the stress test are handed to it to show.
 class ControlPanel {
 public:
@@ -113,7 +120,8 @@ private:
     std::vector<PanelCard> cards(Settings& settings, PanelClicks& clicks, const StressTest& stress);
     void drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
                     bool helpOpen, PanelClicks& clicks);
-    // Both go between `leftEnd` and `right`, and end at `right`, before the "?" button.
+    void drawThemeButton(Rectangle box, Settings& settings);
+    // Both go between `leftEnd` and `right`, and end at `right`, before the theme button.
     void drawCounters(Rectangle area, float leftEnd, float right,
                       const Counters& counters);  // Simulation tab
     void drawRunSetup(Rectangle area, float leftEnd, float right,

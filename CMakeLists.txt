@@ -92,6 +92,7 @@ if(FLEETFORGE_BUILD_TESTS)
   enable_testing()
   add_executable(tests
     apps/app/axis.cpp
+    apps/app/map_buttons.cpp
     apps/app/map_list.cpp
     apps/app/saved_runs.cpp
     apps/app/shortcuts.cpp
@@ -110,6 +111,7 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/fleet_planner_test.cpp
     tests/forecasting_test.cpp
     tests/global_auction_test.cpp
+    tests/map_buttons_test.cpp
     tests/map_list_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
@@ -211,11 +213,13 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/fps_counter.cpp
     apps/app/help_card.cpp
     apps/app/main.cpp
+    apps/app/map_buttons.cpp
     apps/app/map_list.cpp
     apps/app/panel_divider.cpp
     apps/app/save_csv.cpp
     apps/app/saved_runs.cpp
     apps/app/scenario_pictures.cpp
+    apps/app/setting_rows.cpp
     apps/app/shortcuts.cpp
     apps/app/ui_layout.cpp
     apps/app/view_switch.cpp

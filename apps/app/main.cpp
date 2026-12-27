@@ -174,7 +174,7 @@ void runShortcut(App& app, ff::Action action, int which, ff::Settings& settings,
         case ff::Action::VariableTravel: settings.variableTravel = !settings.variableTravel; break;
         case ff::Action::Forecasting: settings.forecasting = !settings.forecasting; break;
         case ff::Action::NextTheme:
-            settings.theme = next(settings.theme, ff::kAllThemes.size());
+            settings.theme = ff::nextTheme(settings.theme);
             break;
         case ff::Action::Realistic: settings.realistic = !settings.realistic; break;
         case ff::Action::NextShift:
@@ -248,7 +248,8 @@ void showHand(App& app, bool hand) {
 
 // The Reset button: a fresh run from tick 0 with every simulation setting back to its default
 // (from Config), and empty live charts. What only changes how you look at it stays: the tab, the
-// theme, the realistic look, 2D or 3D and its quality, the battery bars, the speed and pause.
+// theme, the realistic look, 2D or 3D and its quality, the battery bars, the speed and pause. The
+// View menu on the map stays open or closed too: ViewSwitch remembers that, not the settings.
 // So does the seed you picked: a reset to try other
 // settings on the same orders is what makes two saved runs fair to compare. So do the saved runs, and a Run button run that
 // is still going: they are what you compare the new run with.
@@ -283,7 +284,7 @@ Rectangle viewArea(const App& app, Rectangle mapArea) {
 void handleMapMouse(App& app, Rectangle mapArea) {
     const Vector2 mouse = ff::mousePosition();
     const bool onMap = !app.panel.isMapListOpen() && CheckCollisionPointRec(mouse, mapArea) &&
-                       !ff::ViewSwitch::covers(mouse, mapArea, app.settings);
+                       !app.viewSwitch.covers(mouse, mapArea, app.settings);
     std::optional<int> clicked;
     if (app.settings.in3D()) {
         if (app.view3d) {

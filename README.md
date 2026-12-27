@@ -71,7 +71,7 @@ reasons, and the times a result turned out to be something else.
   far-away ones aren't left behind.
 - **Batteries**, if you switch them on: robots drain as they drive, and go to a charging station
   before they run out. Hover over a robot to see its battery, or show
-  every robot's battery bar with the *Bars* switch. Then planning well matters earlier: with 10 robots and 75 orders per minute
+  every robot's battery bar with *Battery bars* in the View menu. Then planning well matters earlier: with 10 robots and 75 orders per minute
   in the big warehouse, the global auction still delivers 74 a minute, and the other two 60.
 - **Random breakdowns**, if you switch them on: a robot can break down while driving. It blocks its
   cell, its order goes to another robot, and it is repaired after 30 seconds
@@ -109,16 +109,17 @@ and later drones. Nothing runs until you do. Clicking the FleetForge name at the
 and goes on where it was. The **?** at the top right shows what the app is and all the keys. The browser
 version is the same app, filling the page.
 
-The top bar has pause, a Reset button, the speed (with a Max button) and live counters. The map is on the left with a
+The top bar has pause, a Reset button, the speed (with a Max button), live counters, and a sun or moon button for the light or dark theme. The map is on the left with a
 legend under it, and the settings are on cards on the right, in two columns, or three where the window is wide and low: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
 **Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
-break a robot), **Appearance** (realistic or flat, day or night shift, light or dark, 3D quality, battery bars) and
+break a robot) and
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
-The buttons at the top right of the map switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
+At the top right of the map, **View** opens a menu with how the map looks: realistic or flat, day or night shift, 3D quality and
+battery bars. It stays open until you press *Hide*. The buttons next to it switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
 turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinch to zoom; click *Free* again to see the
 whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser. The top left shows
-the frames per second. *3D quality* on the Appearance card is *Auto* at first: as good as still runs smoothly. *Low*, *Mid* and *High* keep it fixed.
+the frames per second. *3D quality* in the View menu is *Auto* at first: as good as still runs smoothly. *Low*, *Mid* and *High* keep it fixed.
 Drag the line between the map and the cards to make either one bigger, and double-click it to go back.
 Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Most settings have a key too: the **?** lists them.
 

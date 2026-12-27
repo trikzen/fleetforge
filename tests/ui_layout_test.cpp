@@ -11,7 +11,7 @@ using ff::UiLayout;
 using ff::WindowSize;
 
 // About as big as the real panel, but these tests are about the rules, not about its cards.
-const ff::UiNeeds kNeeds{60, 64, {620, 762}, {920, 548}};
+const ff::UiNeeds kNeeds{60, 64, {620, 728}, {920, 526}};
 
 UiLayout layoutOf(WindowSize window, int columnsNow = 2) {
     return ff::chooseLayout(window, kNeeds, columnsNow);
@@ -111,7 +111,7 @@ TEST(UiLayout, ManyMoreCardsDontMakeTheTextTiny) {
     more.two.height = 1600;
     more.three.height = 1400;
     const UiLayout layout = ff::chooseLayout({1902, 867, 1, 1}, more, 2);
-    EXPECT_NEAR(layout.scale, 867.0f / 900, 0.001);
+    EXPECT_NEAR(layout.scale, 867.0f / 880, 0.001);
 }
 
 TEST(UiLayout, APageThatNeedsMoreRoomGetsASmallerScale) {

@@ -5,10 +5,9 @@ namespace ff {
 namespace {
 
 // Colours taken from the cards mockups (renderer-2d/revised-panel/cards-light.png and
-// cards-dark.png). Designated initializers (.name = ...), the same as in C99. C++ got them in
+// cards-dark.png). Designated initializers (.floor = ...), the same as in C99. C++ got them in
 // C++20, and here they must be in the order the struct declares them.
 constexpr Theme kLight = {
-    .name = "Light",
     .background = {226, 228, 233, 255},
     .floor = {243, 244, 246, 255},
     .wall = {121, 127, 139, 255},
@@ -37,7 +36,6 @@ constexpr Theme kLight = {
 };
 
 constexpr Theme kDark = {
-    .name = "Dark",
     .background = {27, 28, 32, 255},
     .floor = {42, 44, 49, 255},
     .wall = {90, 95, 105, 255},
