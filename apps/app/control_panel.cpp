@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "apps/app/saved_runs.hpp"
+#include "apps/app/setting_rows.hpp"
 #include "render/logo.hpp"
 #include "render/screen_scale.hpp"
 #include "render/text.hpp"
@@ -19,18 +20,13 @@ namespace ff {
 namespace {
 
 constexpr float kTopBarPad = 20;
-constexpr float kButtonHeight = 34;
 constexpr float kPanelPad = 16;    // round the two columns of cards
 constexpr float kCardGap = 12;     // between cards, and between the columns
-constexpr float kCardPad = 16;     // inside a card
-constexpr float kRowGap = 12;      // between the rows of a card
-constexpr float kLabelGap = 8;     // between a label and its control
-constexpr float kIndent = 12;      // sub-settings, under the switch they belong to
-constexpr float kSpeedSlider = 100;    // at 1360 wide; in a wider window it is longer
+constexpr float kSpeedSlider = 60;     // at 1360 wide; in a wider window it is longer
 constexpr float kMinSpeedSlider = 50;
-constexpr float kMaxSpeedSlider = 220;
-constexpr float kRoomForWords = 160;   // Pause and Reset get their words in a window this much wider
-constexpr float kIconButton = 44;
+constexpr float kMaxSpeedSlider = 170;
+constexpr float kRoomForWords = 180;   // Pause and Reset get their words in a window this much wider
+constexpr float kIconButton = 38;
 
 // In the order of the Tab enum.
 const std::vector<std::string> kTabNames = {"Simulation", "Analytics", "Map editor"};
@@ -48,152 +44,11 @@ float columnWidthOf(const Config& config) {
 
 constexpr float kRandomButton = 104;  // width of the seed's Random button
 
-// Draws text with its middle at `middle`, starting at x.
-void drawMiddle(const std::string& text, float x, float middle, TextStyle style, Color colour) {
-    drawText(text, {x, middle - measureText(text, style).y / 2}, style, colour);
-}
-
 std::string oneDecimal(double value) {
     char text[16];
     std::snprintf(text, sizeof text, "%.1f", value);
     return text;
 }
-
-}  // namespace
-
-// The inside of one card, from top to bottom. Each row reserves its height and draws itself.
-//
-// A card's background has to be drawn before what is in it, but its height is only known after.
-// So every card is laid out twice: first `measuring`, where rows only add up their heights and
-// change nothing, then for real on top of the background. See ControlPanel::draw().
-class Card {
-public:
-    Card(Widgets& widgets, Rectangle area, bool measuring)
-        : w_(widgets), x_(area.x + kCardPad), y_(area.y + kCardPad),
-          width_(area.width - 2 * kCardPad), measuring_(measuring) {}
-
-    float height(float top) const { return y_ - top - kRowGap + kCardPad; }
-
-    void title(const std::string& text) {
-        if (!measuring_) {
-            drawText(text, {x_, y_}, TextStyle::Small, w_.theme().textMuted);
-        }
-        y_ += 18 + kRowGap;
-    }
-
-    // A label with its value on the right, and a slider under it.
-    double slider(const std::string& label, const std::string& value, int id, double current,
-                  double min, double max) {
-        labelRow(label, value, "");
-        const Rectangle box{x_, y_, width_, 18};
-        y_ += 18 + kRowGap;
-        return measuring_ ? current : w_.slider(id, box, current, min, max);
-    }
-
-    // A label with its key on the right, and a row of choices under it.
-    int choice(const std::string& label, const std::string& key,
-               const std::vector<std::string>& names, int current) {
-        labelRow(label, "", key);
-        const Rectangle box{x_, y_, width_, kButtonHeight};
-        y_ += kButtonHeight + kRowGap;
-        return measuring_ ? current : w_.choice(box, names, current);
-    }
-
-    // A label, its key, and an on/off switch on the right.
-    bool toggle(const std::string& label, const std::string& key, bool on) {
-        constexpr float kHeight = 26;
-        constexpr float kSwitchWidth = 44;
-        const Rectangle box{x_ + width_ - kSwitchWidth, y_ + 2, kSwitchWidth, kHeight - 4};
-        if (!measuring_) {
-            drawMiddle(label, x_, y_ + kHeight / 2, TextStyle::Body, w_.theme().text);
-            if (!key.empty()) {
-                w_.keyBadge({box.x - 10, y_ + 2}, key);
-            }
-            on = w_.toggle(box, on);
-        }
-        y_ += kHeight + kRowGap;
-        return on;
-    }
-
-    // A setting that belongs to the switch above it: indented, with a line on its left, and
-    // dimmed while that switch is off (it can still be changed then).
-    double subSlider(const std::string& label, const std::string& value, int id, double current,
-                     double min, double max, bool parentOn) {
-        constexpr float kHeight = 24;
-        constexpr float kLabelWidth = 72;
-        constexpr float kValueWidth = 60;
-        const float left = x_ + kIndent;
-        const Rectangle box{left + kLabelWidth, y_ + 2,
-                            width_ - kIndent - kLabelWidth - kValueWidth, kHeight - 4};
-        if (!measuring_) {
-            const Theme& t = w_.theme();
-            DrawRectangleRec({x_ + 2, y_ - 4, 2, kHeight + 8}, t.line);
-            const Color colour = parentOn ? t.textMuted : Fade(t.textMuted, 0.5f);
-            drawMiddle(label, left, y_ + kHeight / 2, TextStyle::Body, colour);
-            const Vector2 size = measureText(value, TextStyle::Strong);
-            drawMiddle(value, x_ + width_ - size.x, y_ + kHeight / 2, TextStyle::Strong,
-                       parentOn ? t.text : colour);
-            current = w_.slider(id, box, current, min, max);
-        }
-        y_ += kHeight + kRowGap;
-        return current;
-    }
-
-    // A full-width button, with a small drawing before its text if `icon` is given.
-    bool button(const std::string& text, void (*icon)(Vector2 at, Color colour) = nullptr) {
-        const Rectangle box{x_, y_, width_, kButtonHeight};
-        y_ += kButtonHeight + kRowGap;
-        if (measuring_) {
-            return false;
-        }
-        const std::string shown = icon ? "   " + text : text;  // room for the icon
-        const bool pressed = w_.button(box, shown);
-        if (icon) {
-            const float textWidth = measureText(shown, TextStyle::Body).x;
-            icon({box.x + (box.width - textWidth) / 2 + 7, box.y + box.height / 2},
-                 w_.theme().text);
-        }
-        return pressed;
-    }
-
-    void hint(const std::string& text) {
-        if (!measuring_) {
-            drawText(text, {x_, y_ - kRowGap / 2}, TextStyle::Small, w_.theme().textMuted);
-        }
-        y_ += 16 + kRowGap / 2;
-    }
-
-    // A full-width box for a control drawn elsewhere (the map picker).
-    Rectangle reserve(float height) {
-        const Rectangle box{x_, y_, width_, height};
-        y_ += height + kRowGap;
-        return box;
-    }
-
-private:
-    void labelRow(const std::string& label, const std::string& value, const std::string& key) {
-        if (!measuring_) {
-            const Theme& t = w_.theme();
-            drawText(label, {x_, y_}, TextStyle::Body, t.text);
-            if (!value.empty()) {
-                const Vector2 size = measureText(value, TextStyle::Strong);
-                drawText(value, {x_ + width_ - size.x, y_}, TextStyle::Strong, t.text);
-            }
-            if (!key.empty()) {
-                w_.keyBadge({x_ + width_, y_ - 2}, key);
-            }
-        }
-        y_ += 22 + kLabelGap;
-    }
-
-    Widgets& w_;
-    float x_;
-    float y_;
-    float width_;
-    bool measuring_;
-};
-
-namespace {
 
 void pauseIcon(Vector2 at, Color colour) {
     DrawRectangleRec({at.x - 5, at.y - 6, 4, 12}, colour);
@@ -219,6 +74,24 @@ void fullScreenIcon(Vector2 at, Color colour) {
                               2, kArm}, colour);
         }
     }
+}
+
+// For the button that goes to the light theme.
+void sunIcon(Vector2 at, Color colour) {
+    DrawCircleV(at, 3.5f, colour);
+    constexpr int kRays = 8;
+    for (int i = 0; i < kRays; ++i) {
+        const float angle = 2 * PI * static_cast<float>(i) / kRays;
+        const Vector2 way{std::cos(angle), std::sin(angle)};
+        DrawLineEx({at.x + way.x * 5.5f, at.y + way.y * 5.5f},
+                   {at.x + way.x * 8.5f, at.y + way.y * 8.5f}, 1.8f, colour);
+    }
+}
+
+// And to the dark one: a circle with a bite out of it, in the colour of the button behind it.
+void moonIcon(Vector2 at, Color colour, Color behind) {
+    DrawCircleV({at.x - 0.5f, at.y + 0.5f}, 7.5f, colour);
+    DrawCircleV({at.x + 3, at.y - 2.5f}, 6.5f, behind);
 }
 
 void playIcon(Vector2 at, Color colour) {
@@ -284,10 +157,11 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle area, const Theme& th
 
     const std::vector<PanelCard> all = cards(settings, clicks, stress);
     const float up = scroll_.begin(area, size(columns, settings, stress).height);
-    const float columnWidth = columnWidthOf(config_);
+    const float count = static_cast<float>(columns);
+    const float columnWidth = (area.width - 2 * kPanelPad - (count - 1) * kCardGap) / count;
     std::vector<float> ends(static_cast<std::size_t>(columns), area.y + kPanelPad - up);
     for (const PanelCard& card : all) {
-        const int column = columns == 3 ? card.columnOfThree : card.columnOfTwo;
+        const int column = card.columnOf(columns);
         float& y = ends[static_cast<std::size_t>(column)];  // where this column's next card starts
         const float x = area.x + kPanelPad + static_cast<float>(column) * (columnWidth + kCardGap);
         // The background first, then what is in it.
@@ -313,7 +187,7 @@ PanelSize ControlPanel::size(int columns, const Settings& settings, const Stress
     for (const PanelCard& card : cards(unchanged, none, stress)) {
         Card measure(widgets_, {0, 0, columnWidthOf(config_), 0}, true);
         card.contents(measure);
-        const int column = columns == 3 ? card.columnOfThree : card.columnOfTwo;
+        const int column = card.columnOf(columns);
         heights[static_cast<std::size_t>(column)] += measure.height(0) + kCardGap;
     }
     const float count = static_cast<float>(columns);
@@ -333,10 +207,10 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
                                        settings.robotCount, 1, config_.maxRobots);
         settings.robotCount = static_cast<int>(std::lround(robots));
         settings.strategy = static_cast<StrategyKind>(c.choice(
-            "Strategy", "S", kStrategyNames, static_cast<int>(settings.strategy)));
+            "Strategy", kStrategyNames, static_cast<int>(settings.strategy)));
         settings.pathfinding = static_cast<PathfindingKind>(c.choice(
-            "Pathfinding", "P", kPathfindingNames, static_cast<int>(settings.pathfinding)));
-        settings.forecasting = c.toggle("Forecasting", "F", settings.forecasting);
+            "Pathfinding", kPathfindingNames, static_cast<int>(settings.pathfinding)));
+        settings.forecasting = c.toggle("Forecasting", settings.forecasting);
     }});
     all.push_back({0, 1, [&](Card& c) {
         c.title("ORDERS");
@@ -347,7 +221,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
                                      kOrderRate, settings.ordersPerMinute, 0,
                                      config_.maxOrdersPerMinute);
         settings.ordersPerMinute = std::round(rate / config_.orderRateStep) * config_.orderRateStep;
-        settings.popularShelves = c.toggle("Popular shelves", "H", settings.popularShelves);
+        settings.popularShelves = c.toggle("Popular shelves", settings.popularShelves);
         const double skew = c.subSlider("Skew", oneDecimal(settings.shelfSkew), kSkew,
                                         settings.shelfSkew, 0, config_.maxShelfSkew,
                                         settings.popularShelves);
@@ -362,8 +236,8 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
     }});
     all.push_back({1, 2, [&](Card& c) {
         c.title("THINGS THAT GO WRONG");
-        settings.battery = c.toggle("Battery", "B", settings.battery);
-        settings.variableTravel = c.toggle("Variable travel times", "V", settings.variableTravel);
+        settings.battery = c.toggle("Battery", settings.battery);
+        settings.variableTravel = c.toggle("Variable travel times", settings.variableTravel);
         const double slow =
             c.subSlider("Slow", std::to_string(settings.slowStepPercent) + "%", kSlowSteps,
                         settings.slowStepPercent, 0, config_.maxSlowStepPercent,
@@ -371,7 +245,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
         settings.slowStepPercent =
             static_cast<int>(std::lround(slow / config_.slowStepPercentStep)) *
             config_.slowStepPercentStep;
-        settings.breakdowns = c.toggle("Breakdowns", "K", settings.breakdowns);
+        settings.breakdowns = c.toggle("Breakdowns", settings.breakdowns);
         const double often =
             c.subSlider("Often", std::to_string(settings.breakdownsPerHour) + "/h", kOften,
                         settings.breakdownsPerHour, 1, config_.maxBreakdownsPerHour,
@@ -384,19 +258,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
         settings.repairSeconds = static_cast<int>(std::lround(repair / config_.repairSecondsStep)) *
                                  config_.repairSecondsStep;
         clicks.breakRobot = c.button("Break a robot", targetIcon);
-        c.hint("or click a robot to break it");
-        c.hint("click it again to fix it now");
-    }});
-    all.push_back({1, 1, [&](Card& c) {
-        c.title("APPEARANCE");
-        std::vector<std::string> themeNames;
-        for (const ThemeKind kind : kAllThemes) {
-            themeNames.push_back(themeFor(kind).name);
-        }
-        settings.theme = static_cast<ThemeKind>(
-            c.choice("Theme", "T", themeNames, static_cast<int>(settings.theme)));
-        settings.batteryBars = static_cast<BatteryBars>(c.choice(
-            "Battery bars", "", {"Off", "Low", "All"}, static_cast<int>(settings.batteryBars)));
+        c.hint("or click a robot to break or fix it");
     }});
     all.push_back({1, 2, [&](Card& c) {
         c.title("EXPERIMENTS");
@@ -417,7 +279,7 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     // In a wider window, part of the extra width goes between the groups, and into the slider.
     const float extra = area.width - static_cast<float>(config_.windowWidth);
     const float spread = std::clamp(extra / 12, 0.0f, 24.0f);
-    const float sliderWidth = std::clamp(kSpeedSlider + extra / 4, kMinSpeedSlider, kMaxSpeedSlider);
+    const float sliderWidth = std::clamp(kSpeedSlider + extra / 8, kMinSpeedSlider, kMaxSpeedSlider);
 
     // The name is the way back to the welcome screen. As high as the bar, so it is easy to hit.
     const Vector2 logo = measureLogo(TextStyle::Logo);
@@ -430,7 +292,7 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     const Tab openTab = settings.tab;  // a click below changes settings.tab; see draw()
     for (std::size_t i = 0; i < kTabNames.size(); ++i) {
         const Tab tab = static_cast<Tab>(i);
-        const Rectangle box{x, area.y, measureText(kTabNames[i], TextStyle::Body).x + 28,
+        const Rectangle box{x, area.y, measureText(kTabNames[i], TextStyle::Body).x + 24,
                             area.height};
         if (widgets_.tab(box, kTabNames[i], tab == openTab)) {
             settings.tab = tab;
@@ -445,7 +307,9 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     fullScreenIcon({fullScreen.x + kButtonHeight / 2, middle}, t.text);
     helpButton_ = {fullScreen.x - 8 - kButtonHeight, top, kButtonHeight, kButtonHeight};
     clicks.help = widgets_.button(helpButton_, "?", helpOpen);
-    const float right = helpButton_.x - 14;
+    const Rectangle themeButton{helpButton_.x - 8 - kButtonHeight, top, kButtonHeight, kButtonHeight};
+    drawThemeButton(themeButton, settings);
+    const float right = themeButton.x - 14;
     freeBar_ = {x, area.y, right - x, area.height};
     if (openTab == Tab::MapEditor) {
         return;
@@ -467,6 +331,9 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     resetIcon({reset.x + (words ? 20 : kIconButton / 2), middle}, t.text);
     x += reset.width + 20 + spread;
 
+    drawMiddle("Speed", x, middle, TextStyle::Body, t.text);
+    x += measureText("Speed", TextStyle::Body).x + 12;
+
     // The slider covers 1x to maxSliderSpeed; the Max button next to it is the special speed.
     // At max the knob sits at the right end, and moving it gives a normal speed again.
     const bool atMax = settings.speed == Config::kMaxSpeed;
@@ -480,7 +347,7 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
     x += sliderWidth + 14;
     const std::string speedText = atMax ? "Max" : std::to_string(settings.speed) + "x";
     drawMiddle(speedText, x, middle, TextStyle::Strong, t.text);
-    x += 44;
+    x += 36;  // room for "Max", and a gap
     if (widgets_.button({x, top, 56, kButtonHeight}, "Max", atMax)) {
         settings.speed = atMax ? config_.maxSliderSpeed : Config::kMaxSpeed;
     }
@@ -490,6 +357,22 @@ void ControlPanel::drawTopBar(Rectangle area, Settings& settings, const Counters
         drawCounters(area, x, right, counters);
     } else {
         drawRunSetup(area, x, right, settings);
+    }
+}
+
+// Goes to the next theme, as the T key does. The icon is what a click gives you.
+void ControlPanel::drawThemeButton(Rectangle box, Settings& settings) {
+    const Theme& t = widgets_.theme();
+    const Vector2 middle{box.x + box.width / 2, box.y + box.height / 2};
+    const bool dark = settings.theme == ThemeKind::Dark;
+    const bool pressed = widgets_.button(box, "");
+    if (dark) {
+        sunIcon(middle, t.text);
+    } else {
+        moonIcon(middle, t.text, widgets_.hovered(box) ? t.controlHover : t.control);
+    }
+    if (pressed) {
+        settings.theme = nextTheme(settings.theme);
     }
 }
 

@@ -25,6 +25,8 @@ if(EMSCRIPTEN)
   # Our map loader reports errors with exceptions; Emscripten leaves them off unless asked.
   add_compile_options(-fexceptions)
   add_link_options(-fexceptions)
+  # The 3D view needs WebGL 2, which is OpenGL ES 3.
+  set(OPENGL_VERSION "ES 3.0" CACHE STRING "" FORCE)
 endif()
 
 # Our warnings. Linked only to our own targets, so raylib's code is left alone.
@@ -90,21 +92,28 @@ if(FLEETFORGE_BUILD_TESTS)
   enable_testing()
   add_executable(tests
     apps/app/axis.cpp
+    apps/app/map_buttons.cpp
     apps/app/map_list.cpp
     apps/app/saved_runs.cpp
     apps/app/shortcuts.cpp
     apps/app/ui_layout.cpp
     editor/tests/boundary_test.cpp
+    editor/tests/file_picker_test.cpp
     editor/tests/map_checks_test.cpp
     editor/tests/map_document_test.cpp
     editor/tests/map_files_test.cpp
+    render/3d/brightness.cpp
+    render/charger_facing.cpp
+    render/floor_paint.cpp
     tests/areas_test.cpp
     tests/axis_test.cpp
     tests/battery_test.cpp
     tests/breakdowns_test.cpp
+    tests/brightness_test.cpp
     tests/fleet_planner_test.cpp
     tests/forecasting_test.cpp
     tests/global_auction_test.cpp
+    tests/map_buttons_test.cpp
     tests/map_list_test.cpp
     tests/map_presets_test.cpp
     tests/pathfinding_test.cpp
@@ -119,6 +128,8 @@ if(FLEETFORGE_BUILD_TESTS)
     tests/simulation_test.cpp
     tests/stress_test_test.cpp
     tests/event_log_test.cpp
+    tests/charger_facing_test.cpp
+    tests/floor_paint_test.cpp
     tests/strategy_test.cpp
     tests/traffic_test.cpp
     tests/travel_times_test.cpp
@@ -161,14 +172,27 @@ if(FLEETFORGE_BUILD_APP)
 
   # Drawing: the renderers, themes, text and screen scaling.
   add_library(render STATIC
+    render/3d/brightness.cpp
+    render/3d/camera_rig.cpp
+    render/3d/gpu.cpp
+    render/3d/look.cpp
+    render/3d/renderer3d.cpp
+    render/3d/scene.cpp
+    render/3d/view3d.cpp
+    render/charger_facing.cpp
+    render/floor_paint.cpp
     render/full_screen.cpp
+    render/graphics_card.cpp
     render/logo.cpp
     render/renderer.cpp
     render/renderer2d.cpp
     render/screen_scale.cpp
     render/text.cpp
-    render/theme.cpp)
+    render/theme.cpp
+    render/warehouse_renderer.cpp)
   target_link_libraries(render PUBLIC engine raylib PRIVATE project_warnings)
+  # SYSTEM: no warnings about code inside raylib's own headers, such as raymath.h.
+  target_include_directories(render SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src)
   if(NOT EMSCRIPTEN)
     # GLFW, the window library inside raylib, for full screen (render/full_screen.cpp).
     target_include_directories(render SYSTEM PRIVATE ${raylib_SOURCE_DIR}/src/external/glfw/include)
@@ -189,14 +213,19 @@ if(FLEETFORGE_BUILD_APP)
     apps/app/charts.cpp
     apps/app/compare_page.cpp
     apps/app/control_panel.cpp
+    apps/app/fps_counter.cpp
     apps/app/help_card.cpp
     apps/app/main.cpp
+    apps/app/map_buttons.cpp
     apps/app/map_list.cpp
+    apps/app/panel_divider.cpp
     apps/app/save_csv.cpp
     apps/app/saved_runs.cpp
     apps/app/scenario_pictures.cpp
+    apps/app/setting_rows.cpp
     apps/app/shortcuts.cpp
     apps/app/ui_layout.cpp
+    apps/app/view_switch.cpp
     apps/app/welcome.cpp)
   target_link_libraries(app PRIVATE editor_ui widgets render engine loaders raylib project_warnings)
 
@@ -207,7 +236,7 @@ if(FLEETFORGE_BUILD_APP)
       "--preload-file=${PROJECT_SOURCE_DIR}/maps@/maps"
       "--preload-file=${PROJECT_SOURCE_DIR}/assets@/assets"
       "--shell-file=${PROJECT_SOURCE_DIR}/web/shell.html"
-      "-sALLOW_MEMORY_GROWTH=1")
+      "-sALLOW_MEMORY_GROWTH=1" "-sMIN_WEBGL_VERSION=2" "-sMAX_WEBGL_VERSION=2")
     set_property(TARGET app APPEND PROPERTY LINK_DEPENDS "${PROJECT_SOURCE_DIR}/web/shell.html"
       "${PROJECT_SOURCE_DIR}/web/favicon.svg")
     # The page's icon goes next to it.

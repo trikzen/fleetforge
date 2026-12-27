@@ -11,8 +11,6 @@ namespace ff {
 // The status colours (robots, shelves with orders) are not here on purpose: they mean the
 // same in every theme, see render/status_colours.hpp.
 struct Theme {
-    const char* name;  // shown on the theme button
-
     // Map side
     Color background;  // behind the map and its legend; also the thin grid lines
     Color floor;
@@ -45,5 +43,8 @@ struct Theme {
 };
 
 const Theme& themeFor(ThemeKind kind);
+
+// The colours of the map side in the realistic look, whatever the theme of the app is.
+const Theme& mapThemeFor(Shift shift);
 
 }  // namespace ff

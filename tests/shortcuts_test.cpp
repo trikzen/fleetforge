@@ -13,9 +13,11 @@ using ff::Action;
 using ff::Place;
 using ff::Shortcut;
 
-TEST(Shortcuts, OnTheWelcomeScreenOnlyThemeFullScreenAndEscapeWork) {
+TEST(Shortcuts, OnTheWelcomeScreenOnlyTheLookFullScreenAndEscapeWork) {
     for (const Shortcut& shortcut : ff::appShortcuts()) {
         const bool allowed = shortcut.action == Action::NextTheme ||
+                             shortcut.action == Action::Realistic ||
+                             shortcut.action == Action::NextShift ||
                              shortcut.action == Action::FullScreen ||
                              shortcut.action == Action::Escape;
         EXPECT_EQ(ff::works(shortcut, Place::Welcome, false), allowed) << shortcut.badge;

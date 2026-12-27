@@ -45,6 +45,19 @@ UiLayout chooseLayout(const WindowSize& window, const UiNeeds& needs, int column
 // The same scale, or a smaller one if a page that needs this many layout pixels would not fit.
 float scaleToFit(float scale, const WindowSize& window, float width, float height);
 
+// How wide the panel may become when you drag its edge, in layout pixels.
+struct PanelLimits {
+    float smallest = 0;
+    float biggest = 0;
+};
+// oneColumn: the panel with one column of cards, so every card stays usable. The map keeps a part of
+// the window too, but never more than it has when the app chooses, with the panel `usual` wide.
+PanelLimits panelLimits(float windowWidth, float oneColumn, float usual);
+float limitPanel(float wanted, const PanelLimits& limits);
+
+// How many columns of cards, 1 to 3, fit in a panel this wide. Each more adds `perColumn`.
+int columnsThatFit(float panelWidth, float oneColumn, float perColumn);
+
 constexpr float kRoomyScale = 1.2f;
 
 }  // namespace ff

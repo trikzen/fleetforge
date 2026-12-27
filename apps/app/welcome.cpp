@@ -35,12 +35,14 @@ void roundTopCorners(Rectangle box, Color behind) {
     DrawRing({box.x + box.width - kRadius, box.y + kRadius}, kRadius, outside, 270, 360, 12, behind);
 }
 
-void drawScenarioCard(Rectangle box, const Theme& t, void (*picture)(Rectangle, const Theme&),
+// `picture` is a function that draws into the box it gets.
+template <typename Picture>
+void drawScenarioCard(Rectangle box, const Theme& t, const Picture& picture,
                       const std::string& name, const std::string& line, Color nameColour,
                       Color border) {
     const float roundness = 2 * kRadius / std::min(box.width, box.height);
     DrawRectangleRounded(box, roundness, 8, t.card);
-    picture({box.x, box.y, box.width, kPictureHeight}, t);
+    picture({box.x, box.y, box.width, kPictureHeight});
     roundTopCorners(box, t.background);
     DrawRectangleRoundedLinesEx(box, roundness, 8, kBorder, border);
     drawText(name, {box.x + 24, box.y + kPictureHeight + 28}, TextStyle::CardName, nameColour);
@@ -49,7 +51,7 @@ void drawScenarioCard(Rectangle box, const Theme& t, void (*picture)(Rectangle, 
 
 }  // namespace
 
-WelcomeClicks drawWelcome(Vector2 size, const Theme& theme) {
+WelcomeClicks drawWelcome(Vector2 size, const Theme& theme, const Renderer& renderer) {
     Widgets widgets;  // only for hovered() and clicked(): nothing to remember between frames
     widgets.begin(theme, false);
     DrawRectangleRec({0, 0, size.x, size.y}, theme.background);
@@ -77,11 +79,12 @@ WelcomeClicks drawWelcome(Vector2 size, const Theme& theme) {
     WelcomeClicks clicks;
     clicks.overButton = widgets.hovered(warehouse);
     clicks.warehouse = widgets.clicked(warehouse);
-    drawScenarioCard(warehouse, theme, drawWarehousePicture, "Warehouse",
+    drawScenarioCard(warehouse, theme,
+                     [&](Rectangle area) { drawWarehousePicture(area, renderer); }, "Warehouse",
                      "Robots pick up orders and bring them to packing", theme.text,
                      clicks.overButton ? theme.accent : theme.line);
-    drawScenarioCard(drones, theme, drawDronesPicture, "Drones", "Coming soon", theme.textMuted,
-                     theme.line);
+    drawScenarioCard(drones, theme, [&](Rectangle area) { drawDronesPicture(area, theme); },
+                     "Drones", "Coming soon", theme.textMuted, theme.line);
     return clicks;
 }
 

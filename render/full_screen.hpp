@@ -7,4 +7,11 @@ namespace ff {
 void toggleFullScreen();
 bool isFullScreen();
 
+// Call once per frame: finishes what toggleFullScreen() had to put off.
+void finishFullScreen();
+
+// Call once, right after the window opens: no shadow around it, so none can stay behind on the
+// screen under WSL.
+void removeWindowShadow();
+
 }  // namespace ff

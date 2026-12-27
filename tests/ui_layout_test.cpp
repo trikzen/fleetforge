@@ -11,7 +11,7 @@ using ff::UiLayout;
 using ff::WindowSize;
 
 // About as big as the real panel, but these tests are about the rules, not about its cards.
-const ff::UiNeeds kNeeds{60, 64, {620, 762}, {920, 548}};
+const ff::UiNeeds kNeeds{60, 64, {620, 728}, {920, 526}};
 
 UiLayout layoutOf(WindowSize window, int columnsNow = 2) {
     return ff::chooseLayout(window, kNeeds, columnsNow);
@@ -119,6 +119,29 @@ TEST(UiLayout, APageThatNeedsMoreRoomGetsASmallerScale) {
     EXPECT_FLOAT_EQ(ff::scaleToFit(1.2f, window, 1360, 560), 1.2f);
     EXPECT_FLOAT_EQ(ff::scaleToFit(1.8f, window, 1360, 560), 1902.0f / 1360);
     EXPECT_FLOAT_EQ(ff::scaleToFit(1.8f, window, 1000, 867), 1);
+}
+
+TEST(UiLayout, ADraggedPanelNeverHidesACardOrTheMap) {
+    const ff::PanelLimits limits = ff::panelLimits(1500, 320, 900);
+    EXPECT_FLOAT_EQ(ff::limitPanel(-500, limits), 320);
+    EXPECT_FLOAT_EQ(ff::limitPanel(700, limits), 700);
+    EXPECT_FLOAT_EQ(ff::limitPanel(5000, limits), 1100);  // 400 left for the map
+}
+
+// Zoomed in far, the map is already smaller than it should be. Dragging must still not make it
+// smaller, and the width the app chose must be allowed.
+TEST(UiLayout, InATinyWindowTheUsualPanelStaysPossible) {
+    const ff::PanelLimits limits = ff::panelLimits(1000, 320, 620);
+    EXPECT_FLOAT_EQ(ff::limitPanel(620, limits), 620);
+    EXPECT_FLOAT_EQ(ff::limitPanel(900, limits), 620);
+}
+
+TEST(UiLayout, TheColumnsFollowTheWidthOfThePanel) {
+    EXPECT_EQ(ff::columnsThatFit(320, 320, 300), 1);
+    EXPECT_EQ(ff::columnsThatFit(610, 320, 300), 1);
+    EXPECT_EQ(ff::columnsThatFit(620, 320, 300), 2);
+    EXPECT_EQ(ff::columnsThatFit(920, 320, 300), 3);
+    EXPECT_EQ(ff::columnsThatFit(1900, 320, 300), 3);
 }
 
 }  // namespace

@@ -71,7 +71,7 @@ reasons, and the times a result turned out to be something else.
   far-away ones aren't left behind.
 - **Batteries**, if you switch them on: robots drain as they drive, and go to a charging station
   before they run out. Hover over a robot to see its battery, or show
-  every robot's battery bar with the *Bars* switch. Then planning well matters earlier: with 10 robots and 75 orders per minute
+  every robot's battery bar with *Battery bars* in the View menu. Then planning well matters earlier: with 10 robots and 75 orders per minute
   in the big warehouse, the global auction still delivers 74 a minute, and the other two 60.
 - **Random breakdowns**, if you switch them on: a robot can break down while driving. It blocks its
   cell, its order goes to another robot, and it is repaired after 30 seconds
@@ -109,13 +109,20 @@ and later drones. Nothing runs until you do. Clicking the FleetForge name at the
 and goes on where it was. The **?** at the top right shows what the app is and all the keys. The browser
 version is the same app, filling the page.
 
-The top bar has pause, a Reset button, the speed (with a Max button) and live counters. The map is on the left with a
+The top bar has pause, a Reset button, the speed (with a Max button), live counters, and a sun or moon button for the light or dark theme. The map is on the left with a
 legend under it, and the settings are on cards on the right, in two columns, or three where the window is wide and low: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
 **Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
-break a robot), **Appearance** (light or dark, battery bars) and
+break a robot) and
 **Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
-Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Each switch shows its key.
+At the top right of the map, **View** opens a menu with how the map looks: realistic or flat, day or night shift, 3D quality,
+brightness and battery bars. It stays open until you press *Hide*. The buttons next to it switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
+turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinch to zoom; click *Free* again to see the
+whole map), *Follow* a robot, and *Robot eye*, from its front. 3D needs OpenGL 3.3, or WebGL 2 in the browser. The top left shows
+the frames per second. *3D quality* in the View menu is *Auto* at first: as good as still runs smoothly. *Low*, *Mid* and *High* keep it fixed.
+*Brightness* makes the 3D view darker or lighter. Day and night each keep their own, and both start at 25%.
+Drag the line between the map and the cards to make either one bigger, and double-click it to go back.
+Clicking a robot breaks it, and clicking it again fixes it before its repair time is over. Most settings have a key too: the **?** lists them.
 
 The **Analytics** tab has charts of the run you are watching, and a page to compare saved runs. *Run* and
 *Run 10 seeds* play 20 simulated minutes of the current settings in the background, and *Export CSV* does
@@ -123,12 +130,13 @@ The **Analytics** tab has charts of the run you are watching, and a page to comp
 
 The **Map editor** tab lets you draw your own warehouse: paint walls, shelves, packing stations, chargers and no access zones with
 a brush, lines, boxes or fill, with undo. It checks the map while you draw (can robots reach every shelf?), and
-*Run this map* starts a run on it. Maps are plain text files: *Save* puts them in `maps/saved/`, or downloads them in the browser.
+*Run this map* starts a run on it. Maps are plain text files: *Save* puts them in `maps/saved/`, or downloads them in the browser, and
+*Open* also takes a map from anywhere on your computer.
 
 Text is set in [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) (SIL Open Font License,
 `assets/fonts/OFL.txt`).
 
-Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> switch theme, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). <kbd>Esc</kbd> also closes the **?** card. On the welcome screen only the theme and full screen keys work. On the Map editor tab <kbd>1</kbd> to <kbd>6</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room, and with space to spare the text grows a little too. In the browser, zoom (<kbd>Ctrl</kbd> with <kbd>+</kbd>, <kbd>-</kbd> or the mouse wheel) makes everything bigger or smaller; cards that no longer fit can be scrolled.
+Keys: <kbd>Space</kbd> pause, <kbd>R</kbd> reset (tick 0, default settings; saved runs and the seed you picked stay), <kbd>1</kbd> to <kbd>4</kbd> speed 1×/5×/20×/max, <kbd>S</kbd> switch strategy, <kbd>P</kbd> switch pathfinding, <kbd>B</kbd> batteries on or off, <kbd>K</kbd> random breakdowns on or off, <kbd>H</kbd> popular shelves on or off, <kbd>V</kbd> variable travel times on or off, <kbd>F</kbd> forecasting on or off, <kbd>T</kbd> light or dark theme, <kbd>L</kbd> realistic look on or off (on: the warehouse from above with boxes on its racks; off: plain squares), <kbd>N</kbd> day or night shift in the realistic look, <kbd>M</kbd> 2D or 3D map, <kbd>C</kbd> next camera in 3D, <kbd>Tab</kbd> follow the next robot in 3D, <kbd>F11</kbd> full screen (<kbd>Esc</kbd> to leave it; in the browser, use the button at the top right). <kbd>Esc</kbd> also closes the **?** card. On the welcome screen only the theme, look and full screen keys work. On the Map editor tab <kbd>1</kbd> to <kbd>6</kbd> pick what to paint, and <kbd>Ctrl</kbd>+<kbd>Z</kbd> and <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo. A bigger window gives the map and the charts more room, and with space to spare the text grows a little too. In the browser, zoom (<kbd>Ctrl</kbd> with <kbd>+</kbd>, <kbd>-</kbd> or the mouse wheel) makes everything bigger or smaller; cards that no longer fit can be scrolled.
 
 Batch mode runs many simulations with no window and writes one CSV row per run (to `results/`):
 

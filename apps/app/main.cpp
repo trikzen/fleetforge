@@ -10,13 +10,16 @@
 
 #include "apps/app/analytics_tab.hpp"
 #include "apps/app/control_panel.hpp"
+#include "apps/app/fps_counter.hpp"
 #include "apps/app/help_card.hpp"
 #include "apps/app/map_list.hpp"
+#include "apps/app/panel_divider.hpp"
 #include "apps/app/save_csv.hpp"
 #include "apps/app/saved_runs.hpp"
 #include "apps/app/screens.hpp"
 #include "apps/app/shortcuts.hpp"
 #include "apps/app/ui_layout.hpp"
+#include "apps/app/view_switch.hpp"
 #include "apps/app/welcome.hpp"
 #include "editor/ui/map_editor.hpp"
 #include "engine/config.hpp"
@@ -26,7 +29,9 @@
 #include "engine/warehouse_scenario.hpp"
 #include "loaders/text_map_loader.hpp"
 #include "raylib.h"
+#include "render/3d/view3d.hpp"
 #include "render/full_screen.hpp"
+#include "render/graphics_card.hpp"
 #include "render/renderer.hpp"
 #include "render/screen_scale.hpp"
 #include "render/text.hpp"
@@ -67,6 +72,10 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.mapIndex = config.startMap;
     settings.seed = config.seed;
     settings.theme = config.theme;
+    settings.realistic = config.realistic;
+    settings.shift = config.shift;
+    settings.view3d = config.view3d;
+    settings.brightness = {config.dayBrightness, config.nightBrightness};
     return settings;
 }
 
@@ -106,7 +115,7 @@ struct App {
           settings(startSettings(config)),
           sim(makeSimulation(config, settings, maps)),
           timeline(configFor(config, settings)),
-          renderer(ff::makeRenderer(settings.theme)),
+          renderer(ff::makeRenderer(settings.theme, settings.realistic, settings.shift)),
           panel(config),
           editor("My warehouse", sim.map(), "maps"),
           saved(config.maxSavedRuns) {}
@@ -114,13 +123,17 @@ struct App {
     ff::Config config;
     std::vector<ff::Map> maps;  // same order as config.maps; addMap() adds to both
     ff::Screens screens;       // welcome screen or warehouse, and the help card
-    int columns = 2;           // of cards in the panel; see chooseLayout()
+    int columns = 2;           // of cards in the panel, if you don't drag it; see chooseLayout()
+    ff::PanelDivider divider;
+    ff::FpsCounter fps;
     ff::HelpCard help;
-    bool handShown = false;    // the mouse is a pointing hand now
+    int cursor = MOUSE_CURSOR_DEFAULT;  // what the mouse looks like now
     ff::Settings settings;
     ff::Simulation sim;
     ff::RunTimeline timeline;  // the numbers behind the charts, for the run in sim
     std::unique_ptr<ff::Renderer> renderer;
+    std::unique_ptr<ff::view3d::View3D> view3d;  // made when you first look at it
+    ff::ViewSwitch viewSwitch;
     ff::ControlPanel panel;
     ff::AnalyticsTab analytics;
     ff::editor::MapEditor editor;
@@ -134,7 +147,7 @@ struct App {
 
 // The numbers in the list of shortcuts are raylib's. It can't use the names itself, see there.
 static_assert(KEY_SPACE == ' ' && KEY_ONE == '1' && KEY_R == 'R' && KEY_ESCAPE == 256 &&
-              KEY_F11 == 300);
+              KEY_F11 == 300 && KEY_TAB == 258);
 
 // Does what one shortcut does. `which` is the how-manieth of its keys, for 1 to 4.
 void runShortcut(App& app, ff::Action action, int which, ff::Settings& settings, bool& reset) {
@@ -162,7 +175,26 @@ void runShortcut(App& app, ff::Action action, int which, ff::Settings& settings,
         case ff::Action::VariableTravel: settings.variableTravel = !settings.variableTravel; break;
         case ff::Action::Forecasting: settings.forecasting = !settings.forecasting; break;
         case ff::Action::NextTheme:
-            settings.theme = next(settings.theme, ff::kAllThemes.size());
+            settings.theme = ff::nextTheme(settings.theme);
+            break;
+        case ff::Action::Realistic: settings.realistic = !settings.realistic; break;
+        case ff::Action::NextShift:
+            settings.shift = next(settings.shift, ff::kAllShifts.size());
+            break;
+        case ff::Action::View3D: settings.show3D(!settings.in3D()); break;
+        case ff::Action::NextCamera:
+            if (settings.in3D()) {
+                settings.camera = next(settings.camera, 3);
+            }
+            break;
+        case ff::Action::NextRobot:
+            if (settings.in3D() && app.view3d) {
+                if (settings.camera == ff::view3d::CameraMode::Free) {
+                    settings.camera = ff::view3d::CameraMode::Follow;
+                } else {
+                    app.view3d->followNext(app.sim);
+                }
+            }
             break;
         // In the browser, F11 and Escape are the browser's own keys for full screen.
         case ff::Action::FullScreen:
@@ -202,23 +234,36 @@ bool handleKeys(App& app, ff::Settings& settings) {
     return reset;
 }
 
+// The mouse arrow, or another cursor.
+void showCursor(App& app, int cursor) {
+    if (cursor != app.cursor) {  // only when it changes: on the desktop raylib makes a new one each time
+        SetMouseCursor(cursor);
+        app.cursor = cursor;
+    }
+}
+
 // The mouse arrow, or the hand that says "you can click this".
 void showHand(App& app, bool hand) {
-    if (hand != app.handShown) {  // only when it changes: on the desktop raylib makes a new one each time
-        SetMouseCursor(hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
-        app.handShown = hand;
-    }
+    showCursor(app, hand ? MOUSE_CURSOR_POINTING_HAND : MOUSE_CURSOR_DEFAULT);
 }
 
 // The Reset button: a fresh run from tick 0 with every simulation setting back to its default
 // (from Config), and empty live charts. What only changes how you look at it stays: the tab, the
-// theme, the battery bars, the speed and pause. So does the seed you picked: a reset to try other
+// theme, the realistic look, 2D or 3D and its quality and brightness, the battery bars, the speed
+// and pause. The View menu on the map stays open or closed too: ViewSwitch remembers that, not the settings.
+// So does the seed you picked: a reset to try other
 // settings on the same orders is what makes two saved runs fair to compare. So do the saved runs, and a Run button run that
 // is still going: they are what you compare the new run with.
 void resetRun(App& app) {
     ff::Settings fresh = startSettings(app.config);
     fresh.tab = app.settings.tab;
     fresh.theme = app.settings.theme;
+    fresh.realistic = app.settings.realistic;
+    fresh.shift = app.settings.shift;
+    fresh.view3d = app.settings.view3d;
+    fresh.camera = app.settings.camera;
+    fresh.quality = app.settings.quality;
+    fresh.brightness = app.settings.brightness;
     fresh.batteryBars = app.settings.batteryBars;
     fresh.speed = app.settings.speed;
     fresh.paused = app.settings.paused;
@@ -230,22 +275,63 @@ void resetRun(App& app) {
     app.settings = fresh;
 }
 
-// Clicking a robot on the map breaks it, clicking a broken one repairs it.
-void handleMapClick(App& app, Rectangle mapArea) {
+// The part of the map's area that the 3D view fills: all of it but the legend.
+Rectangle viewArea(const App& app, Rectangle mapArea) {
+    mapArea.height -= app.renderer->legendHeight(app.sim.map(), mapArea.width);
+    return mapArea;
+}
+
+// The mouse on the map. Clicking a robot breaks it, clicking a broken one repairs it. In 3D the
+// mouse also moves the camera.
+void handleMapMouse(App& app, Rectangle mapArea) {
     const Vector2 mouse = ff::mousePosition();
-    if (!IsMouseButtonPressed(MOUSE_BUTTON_LEFT) || app.panel.isMapListOpen() ||
-        !CheckCollisionPointRec(mouse, mapArea)) {
-        return;
+    const bool onMap = !app.panel.isMapListOpen() && CheckCollisionPointRec(mouse, mapArea) &&
+                       !app.viewSwitch.covers(mouse, mapArea, app.settings);
+    std::optional<int> clicked;
+    if (app.settings.in3D()) {
+        if (app.view3d) {
+            const Rectangle view = viewArea(app, mapArea);
+            clicked = app.view3d->handleInput(app.sim, view,
+                                              onMap && CheckCollisionPointRec(mouse, view));
+        }
+    } else if (onMap && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
+        const ff::Agent* robot =
+            ff::robotUnder(app.sim, app.renderer->layout(app.sim.map(), mapArea), mouse);
+        if (robot != nullptr) {
+            clicked = robot->id;
+        }
     }
-    const ff::Agent* clicked =
-        ff::robotUnder(app.sim, app.renderer->layout(app.sim.map(), mapArea), mouse);
-    if (clicked == nullptr) {
-        return;
+    for (const ff::Agent& robot : app.sim.agents()) {
+        if (robot.id == clicked) {
+            if (robot.state == ff::AgentState::Broken) {
+                app.sim.repairRobot(robot.id);
+            } else {
+                app.sim.breakRobot(robot.id);
+            }
+            return;  // that may have changed the list we are walking through
+        }
     }
-    if (clicked->state == ff::AgentState::Broken) {
-        app.sim.repairRobot(clicked->id);
-    } else {
-        app.sim.breakRobot(clicked->id);
+}
+
+// Draws the 3D view. Where the graphics card can't do that, it goes back to 2D and says so.
+void draw3D(App& app, float alpha, Rectangle mapArea) {
+    try {
+        if (!app.view3d) {
+            app.view3d = std::make_unique<ff::view3d::View3D>();
+        }
+        app.view3d->setCamera(app.sim, app.settings.camera);
+        // With this much else to do, a slow frame says nothing about 3D.
+        const bool busy = app.settings.speed == ff::Config::kMaxSpeed || app.headless ||
+                          app.sim.stressTest().running();
+        app.view3d->draw(app.sim, alpha, app.settings.shift,
+                         app.settings.brightness.of(app.settings.shift), app.settings.batteryBars,
+                         app.settings.quality, viewArea(app, mapArea), !busy);
+        app.viewSwitch.setFailed(false);
+    } catch (const std::exception& error) {
+        TraceLog(LOG_WARNING, "3D view: %s", error.what());
+        app.view3d.reset();
+        app.settings.view3d = false;
+        app.viewSwitch.setFailed(true);
     }
 }
 
@@ -332,8 +418,9 @@ void applySettings(App& app, ff::Settings wanted) {
             wanted.speed == ff::Config::kMaxSpeed || old.speed == ff::Config::kMaxSpeed;
         app.unsimulatedSeconds *= eitherIsMax ? 0.0 : static_cast<double>(old.speed) / wanted.speed;
     }
-    if (wanted.theme != old.theme) {
-        app.renderer = ff::makeRenderer(wanted.theme);  // the old one is deleted by unique_ptr
+    if (wanted.theme != old.theme || wanted.realistic != old.realistic ||
+        wanted.shift != old.shift) {
+        app.renderer = ff::makeRenderer(wanted.theme, wanted.realistic, wanted.shift);  // the old one is deleted by unique_ptr
     }
     app.renderer->setBatteryBars(wanted.batteryBars);  // a new renderer needs it too
     app.settings = wanted;
@@ -451,7 +538,7 @@ void updateDrawWelcome(App& app, Vector2 window) {
     const ff::Theme& theme = ff::themeFor(app.settings.theme);
     ClearBackground(theme.background);
     ff::beginScaledDrawing();
-    const ff::WelcomeClicks clicks = ff::drawWelcome(window, theme);
+    const ff::WelcomeClicks clicks = ff::drawWelcome(window, theme, *app.renderer);
     ff::endScaledDrawing();
     EndDrawing();
 
@@ -477,7 +564,18 @@ void UpdateDrawFrame(App& app) {
     const float width = window.x;
     const float height = window.y;
     const float bar = static_cast<float>(app.config.topBarHeight);
-    const float panelWidth = app.panel.size(app.columns, app.settings, app.sim.stressTest()).width;
+    const ff::StressTest& stress = app.sim.stressTest();
+    const float usual = app.panel.size(app.columns, app.settings, stress).width;
+    const float oneColumn = app.panel.size(1, app.settings, stress).width;
+    const float perColumn = app.panel.size(2, app.settings, stress).width - oneColumn;
+    const ff::PanelLimits limits = ff::panelLimits(width, oneColumn, usual);
+    if (app.settings.tab == ff::Tab::Simulation && !app.screens.helpOpen()) {
+        app.divider.handleMouse(app.divider.width(usual, limits), width, height, bar);
+    }
+    const float panelWidth = app.divider.width(usual, limits);
+    const int columns = ff::columnsThatFit(panelWidth, oneColumn, perColumn);
+    const bool onDivider = app.settings.tab == ff::Tab::Simulation && !app.screens.helpOpen() &&
+                           app.divider.active();
     const Rectangle topBar{0, 0, width, bar};
     const Rectangle mapArea{0, bar, width - panelWidth, height - bar};
     const Rectangle panelArea{width - panelWidth, bar, panelWidth, height - bar};
@@ -492,9 +590,10 @@ void UpdateDrawFrame(App& app) {
     // Looked at here and used at the end of the frame. EndDrawing() ends raylib's view of this
     // frame's keys, and in the browser a key pressed now is no longer "just pressed" after it.
     const bool resetKey = handleKeys(app, wanted);
-    ff::hideMouse(underCard);  // until the card itself is drawn
+    // Until the card itself is drawn. On the divider, the map and the cards don't see the mouse.
+    ff::hideMouse(underCard || onDivider);
     if (tab == ff::Tab::Simulation) {
-        handleMapClick(app, mapArea);  // on the other tabs there are no robots to click
+        handleMapMouse(app, mapArea);  // on the other tabs there are no robots to click
     }
     // With a headless run going, the live one may use half of the time for ticks, and the headless
     // one all that is left. So together they don't slow the window down.
@@ -507,10 +606,24 @@ void UpdateDrawFrame(App& app) {
     BeginDrawing();
     const ff::Theme& theme = ff::themeFor(app.settings.theme);
     ClearBackground(theme.background);
+    if (tab == ff::Tab::Simulation && app.settings.in3D()) {
+        draw3D(app, alpha, mapArea);
+        wanted.view3d = wanted.view3d && app.settings.view3d;  // it may have failed
+    }
     ff::beginScaledDrawing();
     ff::AnalyticsClicks analyticsClicks;
+    bool wholeMap = false;
     if (tab == ff::Tab::Simulation) {
-        app.renderer->draw(app.sim, alpha, mapArea);
+        if (app.settings.in3D()) {
+            const Rectangle view = viewArea(app, mapArea);
+            app.view3d->drawOver(app.sim, view);
+            app.fps.draw(view, theme);
+            app.renderer->drawLegendStrip(app.sim.map(), {view.x, view.y + view.height, view.width,
+                                                          mapArea.height - view.height});
+        } else {
+            app.renderer->draw(app.sim, alpha, mapArea);
+        }
+        wholeMap = app.viewSwitch.draw(mapArea, theme, wanted, app.panel.isMapListOpen());
     } else if (tab == ff::Tab::Analytics) {
         ff::HeadlessStatus headless;
         headless.running = app.headless.has_value();
@@ -528,7 +641,10 @@ void UpdateDrawFrame(App& app) {
     }
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
-                       app.sim.stressTest(), app.screens.helpOpen(), app.columns);
+                       app.sim.stressTest(), app.screens.helpOpen(), columns);
+    if (tab == ff::Tab::Simulation) {
+        app.divider.draw(panelArea, theme);
+    }
     std::optional<ff::editor::MapToRun> painted;
     if (tab == ff::Tab::MapEditor) {
         painted = app.editor.draw(app.panel.freeBar(), page, theme, app.settings.robotCount,
@@ -541,9 +657,16 @@ void UpdateDrawFrame(App& app) {
     ff::endScaledDrawing();
     EndDrawing();
 
-    showHand(app, clicks.overHome);
+    if (onDivider) {
+        showCursor(app, MOUSE_CURSOR_RESIZE_EW);
+    } else {
+        showHand(app, clicks.overHome);
+    }
     if (clicks.help) {
         app.screens.openHelp();
+    }
+    if (wholeMap) {
+        app.view3d->showWholeMap();
     }
     // Before applySettings, which may start another run.
     if (analyticsClicks.saveRun) {
@@ -612,8 +735,10 @@ int main() {
         // makes raylib report a smaller screen than the mouse moves on, so clicks land wrong.
         flags |= FLAG_WINDOW_HIGHDPI;
 #endif
+        ff::askForGraphicsCard();
         SetConfigFlags(flags);
         InitWindow(config.windowWidth, config.windowHeight, "FleetForge");
+        ff::removeWindowShadow();
         SetWindowMinSize(config.minWindowWidth, config.minWindowHeight);
         // raylib closes the window on Escape. Here Escape leaves full screen, and pressing it
         // once too often must not throw away the saved runs.
@@ -635,6 +760,7 @@ int main() {
             SetTargetFPS(config.targetFps);
             while (!WindowShouldClose()) {
                 UpdateDrawFrame(app);
+                ff::finishFullScreen();
             }
 #endif
         }

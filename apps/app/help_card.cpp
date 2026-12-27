@@ -63,12 +63,17 @@ float contents(Widgets& widgets, float x, float y, bool wide, bool measuring) {
         x += kWidth - kPad;
         y = top + measureLogo(TextStyle::Logo).y + 8 + 2 * kLine;  // next to the first title
     }
+    title("IN THE 3D VIEW");
+    for (const KeyHelp& key : viewKeys()) {
+        keyRow(key.badge, key.text);
+    }
     title("IN THE MAP EDITOR");
     for (const KeyHelp& key : editorKeys()) {
         keyRow(key.badge, key.text);
     }
     title("TRY THIS");
     line("Click a robot to break it, click again to fix it", TextStyle::Body, t.text);
+    line("Drag the edge of the cards for a bigger map", TextStyle::Body, t.text);
     line("Draw your own warehouse in the Map editor", TextStyle::Body, t.text);
 
     y += kSectionGap;

@@ -18,6 +18,11 @@ enum class Action {
     VariableTravel,
     Forecasting,
     NextTheme,
+    Realistic,
+    NextShift,
+    View3D,
+    NextCamera,
+    NextRobot,
     FullScreen,
     Escape,
 };
@@ -48,6 +53,8 @@ struct KeyHelp {
     const char* text;
 };
 std::span<const KeyHelp> editorKeys();
+// And what the mouse and the arrow keys do in the 3D view (render/3d/view3d.cpp).
+std::span<const KeyHelp> viewKeys();
 
 // While a seed or a name is typed, 1 to 4 are digits and R is just a letter; only Escape still works.
 bool works(const Shortcut& shortcut, Place place, bool typing);

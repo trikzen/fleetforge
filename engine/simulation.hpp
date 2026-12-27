@@ -181,8 +181,6 @@ private:
     const StepsToGoal& goalOf(const Agent& agent);
     const StepsToGoal& stepsToShelf(GridPos shelf);
     const StepsToGoal& stepsToDropOff();
-    std::vector<GridPos> pickupSpots(GridPos shelf) const;
-    std::vector<GridPos> dropOffSpots() const;
     void forgetDistances();
 
     bool isOccupied(GridPos cell) const;
@@ -201,6 +199,9 @@ private:
     std::vector<GridPos> shelvesInUse_;  // the part of shelves_ that gets orders now
     std::vector<GridPos> shelvesByPopularity_;  // most popular first
     std::vector<double> shelfWeightsUpTo_;  // running total of the weights, in that order
+    // Found once, in the constructor. They can't go out of date: map_ never changes, and another map
+    // (also one from the map editor) means a new Simulation.
+    std::vector<GridPos> dropOffs_;
     std::vector<GridPos> chargers_;
     // Forecasting: one filter per shelf (same order as shelves_), and this window's counts.
     std::vector<int> shelfIndexByCell_;  // index = cell; -1 = not a shelf

@@ -13,6 +13,7 @@ constexpr float kMostHeight = 880;
 // a top bar with fewer counters.
 constexpr float kSmallestWidth = 1000;
 constexpr float kSmallestHeight = 420;
+constexpr float kSmallestMap = 400;  // wide, next to a panel that was dragged bigger
 constexpr float kMapLoss = 0.8f;    // three columns may cost this share of the map, if two don't fit
 constexpr float kAdvantage = 0.02f;  // for the number of columns there is now
 
@@ -31,6 +32,20 @@ bool fits(float height, const UiNeeds& needs, const PanelSize& panel) {
 
 float scaleToFit(float scale, const WindowSize& window, float width, float height) {
     return std::min({scale, window.width / width, window.height / height});
+}
+
+PanelLimits panelLimits(float windowWidth, float oneColumn, float usual) {
+    const float forMap = std::min(kSmallestMap, windowWidth - usual);
+    return {std::min(oneColumn, usual), windowWidth - forMap};
+}
+
+float limitPanel(float wanted, const PanelLimits& limits) {
+    return std::clamp(wanted, limits.smallest, std::max(limits.smallest, limits.biggest));
+}
+
+int columnsThatFit(float panelWidth, float oneColumn, float perColumn) {
+    // A bit extra, because widths are not exact: 620.0001 is 620.
+    return std::clamp(1 + static_cast<int>((panelWidth - oneColumn + 0.5f) / perColumn), 1, 3);
 }
 
 UiLayout chooseLayout(const WindowSize& window, const UiNeeds& needs, int columnsNow) {

@@ -80,6 +80,32 @@ TEST(FleetPlanner, BrokenRobotNeverMoves) {
 }
 
 // Five robots and one gap: only shuffling up gets anybody anywhere.
+// The planner keeps its search table between plans. What an earlier plan left in it must not count.
+TEST(FleetPlanner, EarlierPlansLeaveNothingBehind) {
+    const Map wide = test::smallShop();
+    const Map narrow = test::makeMap({"####.##",  //
+                                      ".......",  //
+                                      "#######"});
+    const Map tall = test::makeMap({"#.#", "#.#", "#..", "#.#", "#.#", "#.#", "#.#"});  // as many cells as narrow
+    const StepsToGoal wideGoal(wide, kWarehouse, {{8, 7}}, {});
+    const StepsToGoal narrowGoal(narrow, kWarehouse, {{6, 1}}, {});
+    const StepsToGoal narrowBack(narrow, kWarehouse, {{0, 1}}, {});
+    const StepsToGoal tallGoal(tall, kWarehouse, {{1, 6}}, {});
+    const std::vector<PlanRequest> inWide = {{{1, 1}, &wideGoal}, {{2, 1}, &wideGoal}, {{4, 3}}};
+    const std::vector<PlanRequest> inNarrow = {{{0, 1}, &narrowGoal}, {{6, 1}, &narrowBack}};
+    const std::vector<PlanRequest> inTall = {{{1, 0}, &tallGoal}, {{1, 3}}};
+
+    FleetPlanner used(kWindow, 3);
+    for (int round = 0; round < 3; ++round) {
+        EXPECT_EQ(used.plan(wide, kWarehouse, inWide, {0, 1, 2}),
+                  FleetPlanner(kWindow, 3).plan(wide, kWarehouse, inWide, {0, 1, 2}));
+        EXPECT_EQ(used.plan(narrow, kWarehouse, inNarrow, {0, 1}),
+                  FleetPlanner(kWindow, 3).plan(narrow, kWarehouse, inNarrow, {0, 1}));
+        EXPECT_EQ(used.plan(tall, kWarehouse, inTall, {0, 1}),
+                  FleetPlanner(kWindow, 3).plan(tall, kWarehouse, inTall, {0, 1}));
+    }
+}
+
 TEST(FleetPlanner, PushingWorksWithOneFreeCell) {
     const Map map = test::makeMap({"...",  //
                                    "..."});

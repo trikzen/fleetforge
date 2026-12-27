@@ -121,6 +121,34 @@ TEST(Simulation, SameSeedGivesSameRun) {
 
 // Before the yield rule, these runs froze for good (DEVLOG.md #1): small shop seeds 1 and 7
 // at 50 orders/min. Now orders must still be getting delivered at the end.
+// The app puts a new simulation in the place of the old one when you pick or paint another map. The
+// packing stations the old one remembered must go with it.
+TEST(Simulation, ANewMapForgetsTheOldPackingStations) {
+    Map moved = test::smallShop();  // the packing row at the top instead of at the bottom
+    for (int x = 1; x <= 8; ++x) {
+        moved.set(x, 7, Cell::Floor);
+        moved.set(x, 1, Cell::DropOff);
+    }
+    moved.set(3, 3, Cell::Shelf);
+    Config config = test::testConfig();
+    config.pathfinding = PathfindingKind::PlainAStar;
+    config.robotCount = 4;
+    Simulation sim = test::makeWarehouseSim(test::smallShop(), config);
+    for (int i = 0; i < 500; ++i) {
+        sim.step();
+    }
+    sim = test::makeWarehouseSim(moved, config);
+    for (int i = 0; i < 2000; ++i) {
+        sim.step();
+    }
+    EXPECT_GT(sim.ordersDelivered(), 0);
+    for (const Event& event : sim.log().events()) {
+        if (event.type == EventType::Delivered) {
+            EXPECT_EQ(event.where.y, 1);
+        }
+    }
+}
+
 TEST(Simulation, BusyRunsDoNotFreeze) {
     for (const std::uint32_t seed : {1u, 7u}) {
         Config config = test::testConfig();
