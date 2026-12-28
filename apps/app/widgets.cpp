@@ -99,8 +99,8 @@ double Widgets::slider(int id, Rectangle box, double value, double min, double m
         const float share = std::clamp((mousePosition().x - box.x) / box.width, 0.0f, 1.0f);
         value = min + share * (max - min);
     }
-    // Clamped: the stress test can add more robots than the slider goes up to, and then the
-    // knob stays at the end instead of being drawn outside the card.
+    // Clamped: a value past the end of the slider keeps the knob at the end instead of drawing
+    // it outside the card.
     const float share =
         max > min ? std::clamp(static_cast<float>((value - min) / (max - min)), 0.0f, 1.0f) : 0;
     const float middle = box.y + box.height / 2;

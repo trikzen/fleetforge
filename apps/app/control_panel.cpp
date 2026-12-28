@@ -102,45 +102,13 @@ void boltIcon(Vector2 at, Color colour) {
     drawBolt(at, 22, colour);
 }
 
-void targetIcon(Vector2 at, Color colour) {
-    DrawRing(at, 4.5f, 6.5f, 0, 360, 24, colour);
-    DrawCircleV(at, 2, colour);
-}
-
-// Three rising bars, for the stress test.
-void barsIcon(Vector2 at, Color colour) {
-    for (int i = 0; i < 3; ++i) {
-        const float height = 5.0f + 3.5f * static_cast<float>(i);
-        DrawRectangleRec({at.x - 7 + 5.0f * static_cast<float>(i), at.y + 6 - height, 3.5f, height},
-                         colour);
-    }
-}
-
-// What the stress test is doing, in one short line.
-std::string stressStatus(const StressTest& stress, int robots, int maxRobots) {
-    switch (stress.phase) {
-        case StressTest::Phase::Off:
-            return "adds robots until it peaks";
-        case StressTest::Phase::WarmingUp:
-        case StressTest::Phase::Measuring:
-            return "round " + std::to_string(stress.rounds + 1) + ": " + std::to_string(robots) +
-                   " robots, best " + oneDecimal(stress.bestRate) + "/min";
-        case StressTest::Phase::Done:
-            // Stopped by the limit, not by a peak: more robots might still help.
-            return (stress.bestRobots >= maxRobots ? "still rising at " : "peak: ") +
-                   std::to_string(stress.bestRobots) + " robots, " + oneDecimal(stress.bestRate) +
-                   "/min";
-    }
-    return "";
-}
-
 }  // namespace
 
 ControlPanel::ControlPanel(const Config& config) : config_(config) {}
 
 PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle area, const Theme& theme,
                                Settings& settings, const Counters& counters,
-                               const StressTest& stress, bool helpOpen, int columns) {
+                               bool helpOpen, int columns) {
     PanelClicks clicks;
     // While the map list is open it lies over other controls, so those must ignore the mouse.
     widgets_.begin(theme, mapListOpen_);
@@ -155,8 +123,8 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle area, const Theme& th
     DrawRectangleRec(area, theme.panel);
     DrawRectangleRec({area.x, area.y, 1, area.height}, theme.line);
 
-    const std::vector<PanelCard> all = cards(settings, clicks, stress);
-    const float up = scroll_.begin(area, size(columns, settings, stress).height);
+    const std::vector<PanelCard> all = cards(settings, clicks);
+    const float up = scroll_.begin(area, size(columns, settings).height);
     const float count = static_cast<float>(columns);
     const float columnWidth = (area.width - 2 * kPanelPad - (count - 1) * kCardGap) / count;
     std::vector<float> ends(static_cast<std::size_t>(columns), area.y + kPanelPad - up);
@@ -180,11 +148,11 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle area, const Theme& th
     return clicks;
 }
 
-PanelSize ControlPanel::size(int columns, const Settings& settings, const StressTest& stress) {
+PanelSize ControlPanel::size(int columns, const Settings& settings) {
     Settings unchanged = settings;  // measuring changes nothing, but the cards want to be able to
     PanelClicks none;
     std::vector<float> heights(static_cast<std::size_t>(columns), 0.0f);
-    for (const PanelCard& card : cards(unchanged, none, stress)) {
+    for (const PanelCard& card : cards(unchanged, none)) {
         Card measure(widgets_, {0, 0, columnWidthOf(config_), 0}, true);
         card.contents(measure);
         const int column = card.columnOf(columns);
@@ -197,8 +165,7 @@ PanelSize ControlPanel::size(int columns, const Settings& settings, const Stress
 
 // [&]: each lambda can use (and change) what is given to this function, like settings and
 // clicks, by reference, and the panel's own members. They only live as long as the frame.
-std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, PanelClicks& clicks,
-                                                         const StressTest& stress) {
+std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, PanelClicks& clicks) {
     std::vector<PanelCard> all;
     // The numbers: which column it is in, of two and of three.
     all.push_back({0, 0, [&](Card& c) {
@@ -257,13 +224,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
                                        config_.maxRepairSeconds);
         settings.repairSeconds = static_cast<int>(std::lround(repair / config_.repairSecondsStep)) *
                                  config_.repairSecondsStep;
-        clicks.breakRobot = c.button("Break a robot", targetIcon);
-        c.hint("or click a robot to break or fix it");
-    }});
-    all.push_back({1, 2, [&](Card& c) {
-        c.title("EXPERIMENTS");
-        clicks.stressTest = c.button(stress.running() ? "Stop stress test" : "Stress test", barsIcon);
-        c.hint(stressStatus(stress, settings.robotCount, config_.stressMaxRobots));
+        c.hint("Click a robot to break or fix it");
     }});
     return all;
 }
