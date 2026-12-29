@@ -8,32 +8,49 @@ namespace ff {
 
 namespace {
 
-constexpr Color kCircle = {26, 124, 249, 255};
-constexpr Color kSquare = {255, 208, 0, 255};
+// The colours of the realistic robot, the same in the light and the dark theme.
+constexpr Color kSkirt = {26, 140, 255, 255};
+constexpr Color kBody = {245, 138, 7, 255};
+constexpr Color kRing = {42, 34, 38, 255};
+constexpr Color kPlate = {185, 191, 202, 255};
 
-// As shares of the text size, worked out from the font file, so that the circle stands on the
+// As shares of the text size, worked out from the font file, so that the robot stands on the
 // line like the o it replaces.
 constexpr float kBaseline = 0.7727f;  // from the top of the text down to the line
-constexpr float kMiddle = 0.2087f;    // from that line up to the middle of the circle
-constexpr float kRadius = 0.2235f;
-constexpr float kSide = 0.187f;
+constexpr float kMiddle = 0.2087f;    // from that line up to the middle of the robot
+constexpr float kSide = 0.447f;       // the robot's width and length
 
-// A circle whose edge fades out over one real pixel. raylib's circles count on the graphics card to
-// smooth them (MSAA), which not every window gets, and next to letters a jagged edge stands out.
-void drawSmoothCircle(Vector2 middle, float radius, Color colour) {
-    constexpr int kCorners = 72;
+// As shares of the robot's width. web/favicon.svg is the same drawing.
+constexpr float kSkirtCorner = 0.242f;
+constexpr float kBodySide = 0.887f;
+constexpr float kBodyCorner = 0.21f;
+constexpr float kRingRadius = 0.323f;
+constexpr float kPlateRadius = 0.242f;
+
+// A square with round corners whose edge fades out over one real pixel. raylib's shapes count on the
+// graphics card to smooth them (MSAA), which not every window gets, and next to letters a jagged edge
+// stands out.
+void drawSmoothSquare(Vector2 middle, float side, float radius, Color colour) {
+    constexpr int kSteps = 18;  // per round corner
+    constexpr int kPoints = 4 * (kSteps + 1);
     const float inside = radius - realPixel() / 2;
     const float outside = radius + realPixel() / 2;
+    const float straight = side / 2 - radius;  // from the middle to where a corner's circle has its own
     const auto corner = [&](int i, float distance, unsigned char alpha) {
-        const float angle = 2 * PI * static_cast<float>(i) / kCorners;
+        const int quarter = i / (kSteps + 1) % 4;
+        const float angle = PI / 2 * (static_cast<float>(quarter) +
+                                      static_cast<float>(i % (kSteps + 1)) / kSteps);
+        const float x = quarter < 2 ? straight : -straight;
+        const float y = quarter == 0 || quarter == 3 ? straight : -straight;
         rlColor4ub(colour.r, colour.g, colour.b, alpha);
-        rlVertex2f(middle.x + distance * std::sin(angle), middle.y + distance * std::cos(angle));
+        rlVertex2f(middle.x + x + distance * std::sin(angle), middle.y + y + distance * std::cos(angle));
     };
     // rlgl is the layer under raylib: here each corner of a triangle can have its own colour, and
     // the graphics card blends between them. Corners go counterclockwise, as always.
     rlBegin(RL_TRIANGLES);
-    for (int i = 0; i < kCorners; ++i) {
-        corner(i, 0, colour.a);
+    for (int i = 0; i < kPoints; ++i) {
+        rlColor4ub(colour.r, colour.g, colour.b, colour.a);
+        rlVertex2f(middle.x, middle.y);
         corner(i, inside, colour.a);
         corner(i + 1, inside, colour.a);
 
@@ -48,6 +65,10 @@ void drawSmoothCircle(Vector2 middle, float radius, Color colour) {
     rlEnd();
 }
 
+void drawSmoothCircle(Vector2 middle, float radius, Color colour) {
+    drawSmoothSquare(middle, 2 * radius, radius, colour);
+}
+
 }  // namespace
 
 void drawLogo(Vector2 at, TextStyle style, const Theme& theme) {
@@ -59,21 +80,14 @@ void drawLogo(Vector2 at, TextStyle style, const Theme& theme) {
     const float letter = before / 6;
     drawText("rge", {start.x + before + letter, start.y}, style, theme.logoText);
 
-    // raylib rounds the line the letters stand on down to a whole pixel, so the circle follows that.
+    // raylib rounds the line the letters stand on down to a whole pixel, so the robot follows that.
     const float line = std::floor(kBaseline * size / realPixel()) * realPixel();
     const Vector2 middle{start.x + before + letter / 2, start.y + line - kMiddle * size};
-    drawSmoothCircle(middle, kRadius * size, kCircle);
-    // On whole real pixels, so that all four sides are sharp. In the top bar the corners would be
-    // rounded by less than a pixel, which only looks like a dent: there it is a plain square.
-    const float side = std::round(kSide * size / realPixel()) * realPixel();
-    const Vector2 corner = onPixel({middle.x - side / 2, middle.y - side / 2});
-    const Rectangle square{corner.x, corner.y, side, side};
-    constexpr float kRoundness = 0.23f;  // the corners' radius, as a share of half a side
-    if (kRoundness * side / 2 < 1.5f * realPixel()) {
-        DrawRectangleRec(square, kSquare);
-    } else {
-        DrawRectangleRounded(square, kRoundness, 6, kSquare);
-    }
+    const float side = kSide * size;
+    drawSmoothSquare(middle, side, kSkirtCorner * side, kSkirt);
+    drawSmoothSquare(middle, kBodySide * side, kBodyCorner * side, kBody);
+    drawSmoothCircle(middle, kRingRadius * side, kRing);
+    drawSmoothCircle(middle, kPlateRadius * side, kPlate);
 }
 
 Vector2 measureLogo(TextStyle style) { return measureText("FleetForge", style); }
