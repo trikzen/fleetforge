@@ -10,7 +10,6 @@
 #include "apps/app/ui_layout.hpp"
 #include "apps/app/widgets.hpp"
 #include "engine/config.hpp"
-#include "engine/stress_test.hpp"
 #include "raylib.h"
 #include "render/3d/camera_rig.hpp"
 #include "render/3d/brightness.hpp"
@@ -69,8 +68,6 @@ inline ThemeKind nextTheme(ThemeKind now) {
 // Buttons that do something once, rather than change a setting.
 struct PanelClicks {
     bool rushHour = false;
-    bool breakRobot = false;
-    bool stressTest = false;  // start it, or stop it if it is running
     bool fullScreen = false;  // go full screen, or back
     bool help = false;        // the "?" button
     bool home = false;        // the name at the top left: back to the welcome screen
@@ -81,19 +78,19 @@ struct PanelClicks {
 class Card;  // the inside of one card, see setting_rows.hpp
 
 // The top bar (tabs, pause, speed, what is running, and the theme) and, on the Simulation tab, the
-// cards on the right (fleet, orders, map, things that go wrong, experiments). How the map looks is
+// cards on the right (fleet, orders, map, things that go wrong). How the map looks is
 // set on the map itself, see view_switch.hpp. It never touches the simulation: it only edits
-// the settings and reports clicks. The counters and the stress test are handed to it to show.
+// the settings and reports clicks. The counters are handed to it to show.
 class ControlPanel {
 public:
     explicit ControlPanel(const Config& config);
 
     // How big the panel is with its cards in one, two or three columns, worked out from what is on them.
-    PanelSize size(int columns, const Settings& settings, const StressTest& stress);
+    PanelSize size(int columns, const Settings& settings);
 
     // `columns`: how many to put the cards in, 1 to 3. They get as wide as the panel allows.
     PanelClicks draw(Rectangle topBar, Rectangle cards, const Theme& theme, Settings& settings,
-                     const Counters& counters, const StressTest& stress, bool helpOpen, int columns);
+                     const Counters& counters, bool helpOpen, int columns);
 
     // The part of the top bar that was left empty: on the Map editor tab there is no run to
     // control, so that page puts its own buttons there.
@@ -119,7 +116,7 @@ private:
     };
     // All cards of the panel. A new one is one more entry here, and a new setting one more line in
     // an entry: heights, columns and the scale follow from that.
-    std::vector<PanelCard> cards(Settings& settings, PanelClicks& clicks, const StressTest& stress);
+    std::vector<PanelCard> cards(Settings& settings, PanelClicks& clicks);
     void drawTopBar(Rectangle area, Settings& settings, const Counters& counters,
                     bool helpOpen, PanelClicks& clicks);
     void drawThemeButton(Rectangle box, Settings& settings);

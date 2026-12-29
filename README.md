@@ -86,9 +86,6 @@ reasons, and the times a result turned out to be something else.
   small Kalman filter per shelf, and idle robots go and wait next to the busiest shelves instead of
   where they finished. In the big warehouse with 10 robots and 30 to 60 orders a minute, orders are
   delivered about 1.8 seconds sooner (around 30%) on every one of 20 seeds.
-- **Stress test** (a button): adds two robots at a time and measures deliveries per minute until
-  more robots stop helping, then goes back to the best count and shows it. It keeps enough orders
-  waiting that it measures the fleet, not the order rate. The narrow aisle peaks at 16 robots.
 - **Deterministic:** fixed time step and seeded random generators, so every run can be replayed exactly. Orders have a generator of their own, so on the same seed every strategy and pathfinding method gets exactly the same orders.
 - **Engine separate from drawing:** the engine is a library with no graphics. It records an event
   log that stats and exports read. Scenarios (the world's rules) and strategies are plug-ins.
@@ -113,9 +110,8 @@ version is the same app, filling the page.
 The top bar has pause, a Reset button, the speed (with a Max button), live counters, and a sun or moon button for the light or dark theme. The map is on the left with a
 legend under it, and the settings are on cards on the right, in two columns, or three where the window is wide and low: **Fleet** (robots, strategy, pathfinding),
 **Orders** (order rate, popular shelves with their skew, a rush hour of 100 orders), **Map and seed** (type a seed or pick a random one),
-**Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes,
-break a robot) and
-**Experiments** (the stress test). Forecasting is on the Fleet card. Popular shelves are drawn darker.
+and **Things that go wrong** (batteries, variable travel times, random breakdowns, how long a repair takes).
+Forecasting is on the Fleet card. Popular shelves are drawn darker.
 At the top right of the map, **View** opens a menu with how the map looks: realistic or flat, day or night shift, 3D quality,
 brightness and battery bars. It stays open until you press *Hide*. The buttons next to it switch between **2D and 3D**. In 3D there are three cameras: *Free* (drag to
 turn, right-drag, <kbd>Shift</kbd>-drag or the arrow keys to move, wheel or pinch to zoom; click *Free* again to see the

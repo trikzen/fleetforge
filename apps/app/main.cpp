@@ -321,8 +321,7 @@ void draw3D(App& app, float alpha, Rectangle mapArea) {
         }
         app.view3d->setCamera(app.sim, app.settings.camera);
         // With this much else to do, a slow frame says nothing about 3D.
-        const bool busy = app.settings.speed == ff::Config::kMaxSpeed || app.headless ||
-                          app.sim.stressTest().running();
+        const bool busy = app.settings.speed == ff::Config::kMaxSpeed || app.headless;
         app.view3d->draw(app.sim, alpha, app.settings.shift,
                          app.settings.brightness.of(app.settings.shift), app.settings.batteryBars,
                          app.settings.quality, viewArea(app, mapArea), !busy);
@@ -337,9 +336,9 @@ void draw3D(App& app, float alpha, Rectangle mapArea) {
 
 // Starts a fresh run with these settings, on another map or seed.
 void startRun(App& app, ff::Settings wanted) {
-    // A stress test can leave more robots than a smaller map has room for, and the new
-    // simulation would throw (and close the app). So keep only as many as fit; the slider
-    // follows. Live, setRobotCount() already stops when the map is full.
+    // A small map can have room for fewer robots than there are now, and the new simulation
+    // would throw (and close the app). So keep only as many as fit; the slider follows. Live,
+    // setRobotCount() already stops when the map is full.
     const ff::WarehouseScenario rules;
     const int room = ff::Simulation::roomForRobots(
         app.maps[static_cast<std::size_t>(wanted.mapIndex)], rules);
@@ -368,7 +367,6 @@ void applySettings(App& app, ff::Settings wanted) {
         wanted.robotCount = app.settings.robotCount;  // fewer, if the map is small
     } else {
         if (wanted.robotCount != old.robotCount) {
-            app.sim.stopStressTest();  // you took over the robot count
             app.sim.setRobotCount(wanted.robotCount);
             wanted.robotCount = static_cast<int>(app.sim.agents().size());  // the map may be full
         }
@@ -510,12 +508,11 @@ Vector2 layOut(App& app) {
     if (picture.width <= 0 || picture.height <= 0) {
         return ff::updateScreenScale(picture, 1);
     }
-    const ff::StressTest& stress = app.sim.stressTest();
     const ff::WindowSize size{picture.width, picture.height, picture.pixelRatio,
                               picture.usualPixelRatio};
     const ff::UiNeeds needs{static_cast<float>(app.config.topBarHeight), ff::kLegendRoom,
-                            app.panel.size(2, app.settings, stress),
-                            app.panel.size(3, app.settings, stress)};
+                            app.panel.size(2, app.settings),
+                            app.panel.size(3, app.settings)};
     const ff::UiLayout layout = ff::chooseLayout(size, needs, app.columns);
     app.columns = layout.columns;
     float scale = layout.scale;
@@ -564,10 +561,9 @@ void UpdateDrawFrame(App& app) {
     const float width = window.x;
     const float height = window.y;
     const float bar = static_cast<float>(app.config.topBarHeight);
-    const ff::StressTest& stress = app.sim.stressTest();
-    const float usual = app.panel.size(app.columns, app.settings, stress).width;
-    const float oneColumn = app.panel.size(1, app.settings, stress).width;
-    const float perColumn = app.panel.size(2, app.settings, stress).width - oneColumn;
+    const float usual = app.panel.size(app.columns, app.settings).width;
+    const float oneColumn = app.panel.size(1, app.settings).width;
+    const float perColumn = app.panel.size(2, app.settings).width - oneColumn;
     const ff::PanelLimits limits = ff::panelLimits(width, oneColumn, usual);
     if (app.settings.tab == ff::Tab::Simulation && !app.screens.helpOpen()) {
         app.divider.handleMouse(app.divider.width(usual, limits), width, height, bar);
@@ -582,7 +578,7 @@ void UpdateDrawFrame(App& app) {
     const Rectangle page{0, bar, width, height - bar};
     const ff::Tab tab = app.settings.tab;  // this frame's page; a click on a tab counts from the next
 
-    // The stress test changes the robot count by itself; the slider follows.
+    // The slider shows how many robots there really are: a full map takes no more.
     app.settings.robotCount = static_cast<int>(app.sim.agents().size());
     ff::Settings wanted = app.settings;
     // How it was at the start of the frame: an Escape or a click that closes the card does only that.
@@ -641,7 +637,7 @@ void UpdateDrawFrame(App& app) {
     }
     const ff::PanelClicks clicks =
         app.panel.draw(topBar, panelArea, theme, wanted, ff::countersOf(app.sim),
-                       app.sim.stressTest(), app.screens.helpOpen(), columns);
+                       app.screens.helpOpen(), columns);
     if (tab == ff::Tab::Simulation) {
         app.divider.draw(panelArea, theme);
     }
@@ -703,16 +699,6 @@ void UpdateDrawFrame(App& app) {
     }
     if (clicks.rushHour) {
         app.sim.rushHour(app.config.rushHourOrders);
-    }
-    if (clicks.breakRobot) {
-        app.sim.breakRandomRobot();
-    }
-    if (clicks.stressTest) {
-        if (app.sim.stressTest().running()) {
-            app.sim.stopStressTest();
-        } else {
-            app.sim.startStressTest();
-        }
     }
 }
 
