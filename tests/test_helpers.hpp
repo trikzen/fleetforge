@@ -111,7 +111,6 @@ inline Config testConfig() {
     config.timelineWindowSeconds = 60;
     config.recentMinutes = 5;
     config.manySeeds = 10;
-    config.exportSeeds = 30;
     config.maxSavedRuns = 8;
     config.frozenAfterSeconds = 300;
     return config;

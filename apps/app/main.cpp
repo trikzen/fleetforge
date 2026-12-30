@@ -142,10 +142,10 @@ struct App {
     ff::AnalyticsTab analytics;
     ff::editor::MapEditor editor;
     ff::SavedRuns saved;                      // the run cards; gone when the app closes
-    std::optional<ff::HeadlessSeeds> headless;  // the run of a Run button or Export CSV, if any
-    bool exporting = false;                   // it is for Export CSV
+    std::optional<ff::HeadlessSeeds> headless;  // the run of a Run button, if any
     std::string headlessError;
-    std::string exported;                     // what the last Export CSV did
+    std::string exported;                     // what the last Export CSV did,
+    std::vector<int> exportedIds;             // and with which run cards
     double unsimulatedSeconds = 0;  // real time that hasn't been turned into ticks yet
 };
 
@@ -470,24 +470,22 @@ float runTicks(App& app, double budgetSeconds) {
     return static_cast<float>(app.unsimulatedSeconds / tickSeconds);
 }
 
-// The Run buttons and Export CSV: the current settings from the start, on their own simulation, on
+// The Run buttons: the current settings from the start, on their own simulation, on
 // this many seeds. One seed is the seed you picked. Several always start from the config's seed
 // (42, 43, ...), so every "10 seeds" card runs the same orders and they can be compared.
-void startHeadless(App& app, int seeds, bool exporting) {
+void startHeadless(App& app, int seeds) {
     ff::Config config = configFor(app.config, app.settings);
     if (seeds > 1) {
         config.seed = app.config.seed;
     }
     app.headlessError.clear();
-    app.exported.clear();
-    app.exporting = exporting;
     try {
         // emplace() builds the run inside the optional, from these constructor arguments.
         app.headless.emplace(app.maps[static_cast<std::size_t>(app.settings.mapIndex)],
                              [] { return std::make_unique<ff::WarehouseScenario>(); },
                              config, app.config.runCardMinutes, seeds);
     } catch (const std::exception& error) {
-        (exporting ? app.exported : app.headlessError) = error.what();
+        app.headlessError = error.what();
     }
 }
 
@@ -502,13 +500,19 @@ void runHeadlessTicks(App& app, double budgetSeconds) {
         app.headless->step();
     }
     if (app.headless->done()) {
-        if (app.exporting) {
-            app.exported = ff::saveCsv(app.headless->summary());
-        } else {
-            app.saved.add(app.headless->summary());
-        }
+        app.saved.add(app.headless->summary());
         app.headless.reset();
     }
+}
+
+// Export CSV: the ticked runs, the baseline first. They are finished already, so nothing is run.
+void exportTickedRuns(App& app) {
+    std::vector<ff::NamedRun> runs;
+    for (const ff::SavedRun* run : app.saved.shown()) {
+        runs.push_back({run->name, run->summary});
+    }
+    app.exported = ff::saveCsv(runs);
+    app.exportedIds = app.saved.shownIds();
 }
 
 // Chooses how big everything is and in how many columns the cards go. Returns the window's size in
@@ -637,10 +641,11 @@ void UpdateDrawFrame(App& app) {
         headless.progress = app.headless ? app.headless->progress() : 0;
         headless.seed = app.headless ? app.headless->current() : 1;
         headless.seeds = app.headless ? app.headless->seeds() : 1;
-        headless.exporting = app.exporting;
         headless.manySeeds = app.config.manySeeds;
-        headless.exportSeeds = app.config.exportSeeds;
-        headless.exported = app.exported;
+        // With other runs ticked, "saved ..." would be about something else than what you see.
+        if (app.exportedIds == app.saved.shownIds()) {
+            headless.exported = app.exported;
+        }
         headless.minutes = app.config.runCardMinutes;
         headless.error = app.headlessError;
         analyticsClicks = app.analytics.draw(page, theme, app.config, app.sim, app.timeline,
@@ -694,13 +699,13 @@ void UpdateDrawFrame(App& app) {
         return;  // nothing else this frame belongs to the run that was just thrown away
     }
     if (analyticsClicks.startHeadless) {
-        startHeadless(app, 1, false);
+        startHeadless(app, 1);
     }
     if (analyticsClicks.startSeeds) {
-        startHeadless(app, app.config.manySeeds, false);
+        startHeadless(app, app.config.manySeeds);
     }
     if (analyticsClicks.exportCsv) {
-        startHeadless(app, app.config.exportSeeds, true);
+        exportTickedRuns(app);
     }
     if (analyticsClicks.stopHeadless) {
         app.headless.reset();

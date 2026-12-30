@@ -336,19 +336,23 @@ AnalyticsClicks AnalyticsTab::drawPage(Rectangle area, const Theme& theme, const
     if (page == Page::CompareRuns) {
         constexpr float kExportWidth = 120;
         const Rectangle button{right - kExportWidth, top, kExportWidth, kButtonHeight};
+        const std::size_t ticked = saved.shownIds().size();
         std::string note = headless.exported;
-        if (!headless.running) {
+        float noteRight = right;
+        if (ticked == 0) {
+            note = "tick a run to export it";
+        } else {
             clicks.exportCsv = widgets_.button(button, "Export CSV");
+            noteRight = button.x - kCardGap;
             if (note.empty()) {
-                note = "the current settings on " + std::to_string(headless.exportSeeds) + " seeds";
+                note = (ticked == 1 ? "the ticked run" : "the " + std::to_string(ticked) + " ticked runs") +
+                       std::string(", one row per seed");
             }
-        } else if (headless.exporting) {
-            note = "making the CSV..";
         }
-        note = shortenText(note, TextStyle::Small, button.x - kCardGap - (left + 340 + kCardGap));
+        note = shortenText(note, TextStyle::Small, noteRight - (left + 340 + kCardGap));
         const Vector2 size = measureText(note, TextStyle::Small);
-        drawText(note, {button.x - kCardGap - size.x, top + (kButtonHeight - size.y) / 2},
-                 TextStyle::Small, theme.textMuted);
+        drawText(note, {noteRight - size.x, top + (kButtonHeight - size.y) / 2}, TextStyle::Small,
+                 theme.textMuted);
         drawComparePage(content, widgets_, saved, headless, clicks);
         return clicks;
     }
@@ -356,7 +360,7 @@ AnalyticsClicks AnalyticsTab::drawPage(Rectangle area, const Theme& theme, const
     constexpr float kSaveWidth = 100;
     constexpr float kRangeWidth = 240;
     const Rectangle save{right - kSaveWidth, top, kSaveWidth, kButtonHeight};
-    if (saved.full(headless.running && !headless.exporting ? 1 : 0)) {  // the headless run needs a place when it is done
+    if (saved.full(headless.running ? 1 : 0)) {  // the headless run needs a place when it is done
         const std::string text = "list is full";
         const Vector2 size = measureText(text, TextStyle::Small);
         drawText(text, {right - size.x, top + (kButtonHeight - size.y) / 2}, TextStyle::Small,

@@ -5,8 +5,6 @@
 #include <fstream>
 #include <sstream>
 
-#include "engine/run_csv.hpp"
-
 #if defined(__EMSCRIPTEN__)
 #include <emscripten/em_js.h>
 
@@ -41,11 +39,11 @@ std::string fileName() {
 
 }  // namespace
 
-std::string saveCsv(const RunSummary& run) {
+std::string saveCsv(const std::vector<NamedRun>& runs) {
     const std::string name = fileName();
 #if defined(__EMSCRIPTEN__)
     std::ostringstream text;
-    writeCsv(text, run);
+    writeCsv(text, runs);
     downloadCsv(name.c_str(), text.str().c_str());
     return "downloaded " + name;
 #else
@@ -55,7 +53,7 @@ std::string saveCsv(const RunSummary& run) {
     std::filesystem::create_directories("results", ignored);
     const std::string path = "results/" + name;
     std::ofstream file(path);
-    writeCsv(file, run);
+    writeCsv(file, runs);
     file.close();  // so that a full disk shows up here
     return file ? "saved " + path : "can't write " + path;
 #endif

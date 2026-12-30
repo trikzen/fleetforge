@@ -76,7 +76,7 @@ busy robots, traffic jams, and which shelves are most popular.
 
 **Compare runs** answers "what if?" questions. Change a setting, press *Run*, and 20 simulated minutes play in the
 background. Tick up to three runs to see them on the same charts, with the differences side by side.
-*Run 10 seeds* averages out luck, and *Export CSV* saves 30 seeds for your own analysis.
+*Run 10 seeds* averages out luck, and *Export CSV* saves the ticked runs in one file, with a row per seed.
 
 ![Compare runs: the global auction against nearest robot, on the same 10 seeds](docs/compare-runs.png)
 

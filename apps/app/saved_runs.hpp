@@ -69,6 +69,7 @@ public:
     // The ticked runs in the order they were ticked: the first is the baseline. The pointers are
     // good until a run is added or removed.
     std::vector<const SavedRun*> shown() const;
+    const std::vector<int>& shownIds() const { return shownIds_; }  // the same, as ids
 
 private:
     SavedRun* find(int id);

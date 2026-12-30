@@ -2,13 +2,14 @@
 
 #include <ostream>
 #include <string>
+#include <vector>
 
 #include "engine/config.hpp"
 #include "engine/run_stats.hpp"
 #include "engine/run_summary.hpp"
 
-// One table for every run, whoever did it: batch mode and the app's Export CSV write the same
-// columns, so the same Python scripts (and Excel) can read both.
+// One table for every run, whoever did it. The app's Export CSV writes batch mode's columns and a few
+// of its own round them, so the same Python scripts (and Excel) can read both.
 namespace ff {
 
 struct CsvRow {
@@ -28,7 +29,15 @@ std::string csvMapName(const std::string& mapPath);
 
 void writeCsvHeader(std::ostream& out);
 void writeCsvRow(std::ostream& out, const CsvRow& row);
-// The header and a row for every seed of this run.
-void writeCsv(std::ostream& out, const RunSummary& run);
+
+// A run with the name it has in the app.
+struct NamedRun {
+    std::string name;
+    RunSummary summary;
+};
+// The app's table: a header, and a row for every seed of every run. In front of batch mode's columns
+// is the run's name. After them is what only the app has: settings batch mode can't change, whether
+// somebody changed the run while it was going, and the other numbers of the Compare runs page.
+void writeCsv(std::ostream& out, const std::vector<NamedRun>& runs);
 
 }  // namespace ff

@@ -103,8 +103,8 @@ void drawRunButton(Rectangle box, Widgets& widgets, const SavedRuns& saved,
         const std::string which = headless.seeds > 1 ? " seed " + std::to_string(headless.seed) +
                                                            " of " + std::to_string(headless.seeds)
                                                      : "";
-        drawText((headless.exporting ? "Exporting" : "Running") + which + ", " + std::to_string(percent) + "%", {box.x, box.y}, TextStyle::Small,
-                 theme.textMuted);
+        drawText("Running" + which + ", " + std::to_string(percent) + "%", {box.x, box.y},
+                 TextStyle::Small, theme.textMuted);
         const Rectangle track{box.x, box.y + kLine + 4, box.width, 6};
         DrawRectangleRounded(track, 1, 6, theme.track);
         const float done = track.width * static_cast<float>(headless.progress);
