@@ -124,7 +124,10 @@ Counters countersOf(const Simulation& sim) {
     for (const Order& order : sim.orders()) {
         counters.waiting += order.status == OrderStatus::Waiting ? 1 : 0;
     }
-    counters.busy = static_cast<int>(sim.orders().size()) - counters.waiting;
+    // Robots, not orders: with batching one robot can have several.
+    for (const Agent& robot : sim.agents()) {
+        counters.busy += robot.orderId != -1 ? 1 : 0;
+    }
     counters.delivered = sim.ordersDelivered();
     counters.tick = sim.tick();
     return counters;

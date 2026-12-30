@@ -30,8 +30,9 @@ std::string csvMapName(const std::string& mapPath) {
 
 void writeCsvHeader(std::ostream& out) {
     out << "map,strategy,pathfinding,battery,breakdowns,popular_shelves,shelf_skew,"
-           "variable_travel,slow_step_percent,forecasting,robots,orders_per_minute,seed,minutes,"
-           "plan_attempts,created,delivered,deliveries_per_minute,mean_wait_s,max_wait_s,"
+           "variable_travel,slow_step_percent,forecasting,batching,max_orders_per_trip,"
+           "robots,orders_per_minute,seed,minutes,plan_attempts,created,delivered,deliveries_per_minute,mean_wait_s,max_wait_s,"
+           "mean_pickup_wait_s,orders_per_trip,"
            "oldest_open_s,longest_gap_s,frozen,ms_per_tick,error\n";
 }
 
@@ -48,11 +49,16 @@ void writeCsvRow(std::ostream& out, const CsvRow& row) {
     if (c.variableTravel) {
         out << c.slowStepPercent;
     }
-    out << ',' << nameOf(c.forecasting) << ',' << c.robotCount << ',' << std::setprecision(1)
+    out << ',' << nameOf(c.forecasting) << ',' << nameOf(c.batching) << ',';
+    if (c.batching) {
+        out << c.ordersPerTrip;
+    }
+    out << ',' << c.robotCount << ',' << std::setprecision(1)
         << c.ordersPerMinute << ',' << c.seed << ',' << row.minutes << ',' << c.planAttempts << ','
         << stats.created << ',' << stats.delivered << ',' << std::setprecision(3)
         << stats.deliveriesPerMinute << ',' << stats.meanWaitSeconds << ','
-        << stats.maxWaitSeconds << ',' << stats.oldestOpenSeconds << ','
+        << stats.maxWaitSeconds << ',' << stats.meanPickupWaitSeconds << ','
+        << stats.ordersPerTrip << ',' << stats.oldestOpenSeconds << ','
         << stats.longestGapSeconds << ',' << (stats.frozen ? 1 : 0) << ',';
     out << std::setprecision(4) << row.msPerTick << ',' << row.error << '\n';
 }

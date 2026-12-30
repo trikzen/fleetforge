@@ -92,6 +92,8 @@ inline Config testConfig() {
     config.variableTravel = false;
     config.slowStepPercent = 10;
     config.slowStepTicks = 2;
+    config.batching = false;
+    config.ordersPerTrip = 3;
     config.forecasting = false;
     config.forecastWindowSeconds = 30;
     config.forecastProcessNoise = 0.05;

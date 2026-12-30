@@ -69,6 +69,8 @@ ff::Settings startSettings(const ff::Config& config) {
     settings.variableTravel = config.variableTravel;
     settings.slowStepPercent = config.slowStepPercent;
     settings.forecasting = config.forecasting;
+    settings.batching = config.batching;
+    settings.ordersPerTrip = config.ordersPerTrip;
     settings.mapIndex = config.startMap;
     settings.seed = config.seed;
     settings.theme = config.theme;
@@ -96,6 +98,8 @@ ff::Config configFor(ff::Config config, const ff::Settings& settings) {
     config.variableTravel = settings.variableTravel;
     config.slowStepPercent = settings.slowStepPercent;
     config.forecasting = settings.forecasting;
+    config.batching = settings.batching;
+    config.ordersPerTrip = settings.ordersPerTrip;
     return config;
 }
 
@@ -174,6 +178,7 @@ void runShortcut(App& app, ff::Action action, int which, ff::Settings& settings,
         case ff::Action::PopularShelves: settings.popularShelves = !settings.popularShelves; break;
         case ff::Action::VariableTravel: settings.variableTravel = !settings.variableTravel; break;
         case ff::Action::Forecasting: settings.forecasting = !settings.forecasting; break;
+        case ff::Action::Batching: settings.batching = !settings.batching; break;
         case ff::Action::NextTheme:
             settings.theme = ff::nextTheme(settings.theme);
             break;
@@ -403,6 +408,12 @@ void applySettings(App& app, ff::Settings wanted) {
         }
         if (wanted.forecasting != old.forecasting) {
             app.sim.setForecasting(wanted.forecasting);
+        }
+        if (wanted.batching != old.batching) {
+            app.sim.setBatching(wanted.batching);
+        }
+        if (wanted.ordersPerTrip != old.ordersPerTrip) {
+            app.sim.setOrdersPerTrip(wanted.ordersPerTrip);
         }
         if (wanted.repairSeconds != old.repairSeconds) {  // seconds at 1x, the sim counts ticks
             app.sim.setRepairTicks(

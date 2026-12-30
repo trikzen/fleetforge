@@ -32,7 +32,7 @@ constexpr float kIconButton = 38;
 const std::vector<std::string> kTabNames = {"Simulation", "Analytics", "Map editor"};
 
 // Ids that tell the sliders apart while one is dragged.
-enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kOften, kRepair, kSlowSteps };
+enum SliderId { kSpeed, kRobots, kOrderRate, kSkew, kPerTrip, kOften, kRepair, kSlowSteps };
 
 // And the number boxes, while one is typed in.
 enum NumberBoxId { kSeedBox };
@@ -42,7 +42,32 @@ float columnWidthOf(const Config& config) {
     return (static_cast<float>(config.panelWidth) - 2 * kPanelPad - kCardGap) / 2;
 }
 
-constexpr float kRandomButton = 104;  // width of the seed's Random button
+constexpr float kRandomButton = 84;  // width of the seed's Random button
+
+// What the chosen strategy and pathfinding do, starting with the full name. In the order of their
+// enums, like the names of the buttons.
+const std::vector<std::string> kStrategyHints = {
+    "Nearest robot: the closest robot gets each order.",
+    "Auction: robots bid, and the lowest bid wins.",
+    "Global auction: looks at all waiting orders and free robots together, and picks the pairing "
+    "with the lowest total cost."};
+const std::vector<std::string> kPathfindingHints = {
+    "Plain A*: each robot plans its route alone.",
+    "Cooperative A*: the whole fleet plans together."};
+
+// Behind the "i" of a setting.
+const std::string kBatchingInfo =
+    "Robots collect several orders in one trip before heading to the drop-off. They only do it when "
+    "more orders are waiting than there are free robots.";
+const std::string kForecastingInfo =
+    "Robots without an order wait next to the shelves that will probably get the next ones.";
+const std::string kPopularInfo =
+    "A few shelves get most of the orders. Skew sets how uneven it is.";
+const std::string kTravelInfo =
+    "Some steps take longer, at random. Slow sets how many.";
+const std::string kSeedInfo =
+    "Decides everything random, like which shelf gets an order. The same seed and settings always "
+    "give the same run.";
 
 std::string oneDecimal(double value) {
     char text[16];
@@ -145,11 +170,16 @@ PanelClicks ControlPanel::draw(Rectangle topBar, Rectangle area, const Theme& th
     drawSeedRow(settings);
     drawMapList(settings, area);  // last, so when it is open it covers what is below it
     scroll_.end(theme);
+    widgets_.drawTip({area.x, area.y, area.width, area.height});
     return clicks;
 }
 
 PanelSize ControlPanel::size(int columns, const Settings& settings) {
     Settings unchanged = settings;  // measuring changes nothing, but the cards want to be able to
+    // With the slider that only shows while batching is on, and the longest description. Otherwise a
+    // click on those could change the size of everything on screen, see chooseLayout().
+    unchanged.batching = true;
+    unchanged.strategy = StrategyKind::GlobalAuction;
     PanelClicks none;
     std::vector<float> heights(static_cast<std::size_t>(columns), 0.0f);
     for (const PanelCard& card : cards(unchanged, none)) {
@@ -175,9 +205,11 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
         settings.robotCount = static_cast<int>(std::lround(robots));
         settings.strategy = static_cast<StrategyKind>(c.choice(
             "Strategy", kStrategyNames, static_cast<int>(settings.strategy)));
+        c.hint(kStrategyHints[static_cast<std::size_t>(settings.strategy)]);
         settings.pathfinding = static_cast<PathfindingKind>(c.choice(
             "Pathfinding", kPathfindingNames, static_cast<int>(settings.pathfinding)));
-        settings.forecasting = c.toggle("Forecasting", settings.forecasting);
+        c.hint(kPathfindingHints[static_cast<std::size_t>(settings.pathfinding)]);
+        settings.forecasting = c.toggle("Forecasting", settings.forecasting, kForecastingInfo);
     }});
     all.push_back({0, 1, [&](Card& c) {
         c.title("ORDERS");
@@ -188,7 +220,18 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
                                      kOrderRate, settings.ordersPerMinute, 0,
                                      config_.maxOrdersPerMinute);
         settings.ordersPerMinute = std::round(rate / config_.orderRateStep) * config_.orderRateStep;
-        settings.popularShelves = c.toggle("Popular shelves", settings.popularShelves);
+        // From before the switch: a click on it counts from the next frame, because the card's
+        // background is already drawn without (or with) this row.
+        const bool batching = settings.batching;
+        settings.batching = c.toggle("Batch orders", settings.batching, kBatchingInfo);
+        if (batching) {
+            const double most = c.subSlider("Max orders per trip", std::to_string(settings.ordersPerTrip),
+                                            kPerTrip, settings.ordersPerTrip,
+                                            config_.minOrdersPerTrip, config_.maxOrdersPerTrip, true);
+            settings.ordersPerTrip = static_cast<int>(std::lround(most));
+        }
+        settings.popularShelves =
+            c.toggle("Popular shelves", settings.popularShelves, kPopularInfo);
         const double skew = c.subSlider("Skew", oneDecimal(settings.shelfSkew), kSkew,
                                         settings.shelfSkew, 0, config_.maxShelfSkew,
                                         settings.popularShelves);
@@ -196,7 +239,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
         clicks.rushHour =
             c.button("Rush hour: +" + std::to_string(config_.rushHourOrders) + " orders", boltIcon);
     }});
-    all.push_back({0, 0, [&](Card& c) {
+    all.push_back({1, 0, [&](Card& c) {
         c.title("MAP AND SEED");
         mapBox_ = c.reserve(kButtonHeight);
         seedRow_ = c.reserve(kButtonHeight);
@@ -204,7 +247,7 @@ std::vector<ControlPanel::PanelCard> ControlPanel::cards(Settings& settings, Pan
     all.push_back({1, 2, [&](Card& c) {
         c.title("THINGS THAT GO WRONG");
         settings.battery = c.toggle("Battery", settings.battery);
-        settings.variableTravel = c.toggle("Variable travel times", settings.variableTravel);
+        settings.variableTravel = c.toggle("Variable travel times", settings.variableTravel, kTravelInfo);
         const double slow =
             c.subSlider("Slow", std::to_string(settings.slowStepPercent) + "%", kSlowSteps,
                         settings.slowStepPercent, 0, config_.maxSlowStepPercent,
@@ -435,6 +478,7 @@ void ControlPanel::drawSeedRow(Settings& settings) {
         // stoul: string to unsigned long. Nine digits always fit, so it can't overflow.
         settings.seed = static_cast<std::uint32_t>(std::stoul(seedText_));
     }
+    widgets_.info({box.x + box.width - 16, box.y + box.height / 2}, kSeedInfo);
     if (widgets_.button(random, "Random")) {
         // raylib's own random numbers, not the simulation's: picking a seed must not use up
         // numbers of the run it replaces. A new seed, never the same one again.

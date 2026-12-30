@@ -208,7 +208,9 @@ void drawTable(Rectangle box, const Theme& theme, const Runs& runs) {
     static const std::vector<TableRow> kRows = {
         {"Deliveries per min", [](const SeedResult& r) { return r.stats.deliveriesPerMinute; }, 1, ""},
         {"Order to delivery", [](const SeedResult& r) { return r.stats.meanWaitSeconds; }, 1, " s"},
+        {"Order wait time", [](const SeedResult& r) { return r.stats.meanPickupWaitSeconds; }, 1, " s"},
         {"Slowest order", [](const SeedResult& r) { return r.stats.maxWaitSeconds; }, 0, " s"},
+        {"Orders per trip", [](const SeedResult& r) { return r.stats.ordersPerTrip; }, 1, ""},
         {"Robots busy", [](const SeedResult& r) { return 100 * r.busyShare; }, 0, "%"},
         {"Jams per min", [](const SeedResult& r) { return r.jamsPerMinute; }, 1, ""},
     };
@@ -334,7 +336,7 @@ float drawDifferences(Rectangle at, const Theme& theme, const Runs& runs) {
 float comparePageHeight(const SavedRuns& saved) {
     constexpr float kCard = 60;  // the list's title, and the space round it
     const float list = static_cast<float>(saved.runs().size()) * (kItem + kItemGap);
-    return std::max(480.0f, kCard + list + kRunPart);
+    return std::max(540.0f, kCard + list + kRunPart);
 }
 
 void drawComparePage(Rectangle area, Widgets& widgets, SavedRuns& saved,
@@ -352,7 +354,7 @@ void drawComparePage(Rectangle area, Widgets& widgets, SavedRuns& saved,
         drawText(text, {right.x + (right.width - size.x) / 2, right.y + (right.height - size.y) / 2},
                  TextStyle::Body, theme.textMuted);
     } else {
-        const float tableHeight = 2 * kCardPadY + 28 + (hasAverages(runs) ? 8 : 7) * kTableRow;
+        const float tableHeight = 2 * kCardPadY + 28 + (hasAverages(runs) ? 10 : 9) * kTableRow;
         const float top = right.y + drawDifferences(right, theme, runs) + kCardGap;
         const float tableTop = right.y + right.height - tableHeight;
         const float chartWidth = (right.width - kCardGap) / 2;

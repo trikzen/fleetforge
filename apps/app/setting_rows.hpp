@@ -33,10 +33,12 @@ public:
                   double min, double max);
     // A label, and a row of choices under it.
     int choice(const std::string& label, const std::vector<std::string>& names, int current);
-    // A label, and an on/off switch on the right.
-    bool toggle(const std::string& label, bool on);
+    // A label, and an on/off switch on the right. With `info`, an "i" after the label shows that
+    // text while the mouse is on it.
+    bool toggle(const std::string& label, bool on, const std::string& info = "");
     // A setting that belongs to the switch above it: indented, with a line on its left, and
-    // dimmed while that switch is off (it can still be changed then).
+    // dimmed while that switch is off (it can still be changed then). A long label goes over the
+    // slider instead of in front of it.
     double subSlider(const std::string& label, const std::string& value, int id, double current,
                      double min, double max, bool parentOn);
     // The same with a few choices instead of a slider.
@@ -51,6 +53,7 @@ public:
                         double min, double max, bool enabled = true);
     // A full-width button, with a small drawing before its text if `icon` is given.
     bool button(const std::string& text, void (*icon)(Vector2 at, Color colour) = nullptr);
+    // Small text about the row above it, on as many lines as it needs.
     void hint(const std::string& text);
     // A full-width box for a control drawn elsewhere (the map picker).
     Rectangle reserve(float height);

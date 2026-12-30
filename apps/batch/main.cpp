@@ -43,6 +43,8 @@ struct Setup {
     bool travel = false;
     int slowPercent = 0;  // only used when travel is on
     bool forecast = false;
+    bool batching = false;
+    int perTrip = 0;  // only used when batching is on
     int robots = 0;
     double ordersPerMinute = 0;
     std::uint32_t seed = 0;
@@ -67,6 +69,8 @@ struct Options {
     std::vector<bool> travel{false};
     std::vector<int> slowPercents;
     std::vector<bool> forecast{false};
+    std::vector<bool> batching{false};
+    std::vector<int> perTrip;
     std::vector<int> robots;
     std::vector<double> rates;
     std::uint32_t firstSeed = 1;
@@ -142,6 +146,8 @@ void printHelp(const Config& config) {
         "  --travel LIST         off,on: variable travel times (default: off)\n"
         "  --slow LIST           % of steps that are slow, with travel on (default: " << config.slowStepPercent << ")\n"
         "  --forecast LIST       off,on: idle robots wait at busy shelves (default: off)\n"
+        "  --batching LIST       off,on: robots fetch several orders per trip (default: off)\n"
+        "  --per-trip LIST       at most this many, with batching on (default: " << config.ordersPerTrip << ")\n"
         "  --seeds A-B           seed range           (default: 1-10)\n"
         "  --minutes N           simulated minutes per run (default: " << config.batchMinutes << ")\n"
         "  --plan-attempts N     cooperative A* orders to try; 0 = push only, fastest (default: " << config.planAttempts << ")\n"
@@ -156,6 +162,7 @@ Options parseOptions(int argc, char** argv, const Config& config) {
     options.rates = {config.ordersPerMinute};
     options.skews = {config.shelfSkew};
     options.slowPercents = {config.slowStepPercent};
+    options.perTrip = {config.ordersPerTrip};
     options.minutes = config.batchMinutes;
     options.planAttempts = config.planAttempts;
     options.threads = std::max(1u, std::thread::hardware_concurrency() / 2);
@@ -195,6 +202,10 @@ Options parseOptions(int argc, char** argv, const Config& config) {
             options.slowPercents = parseList<int>(value, [](const std::string& s) { return std::stoi(s); });
         } else if (flag == "--forecast") {
             options.forecast = parseList<bool>(value, parseOnOff);
+        } else if (flag == "--batching") {
+            options.batching = parseList<bool>(value, parseOnOff);
+        } else if (flag == "--per-trip") {
+            options.perTrip = parseList<int>(value, [](const std::string& s) { return std::stoi(s); });
         } else if (flag == "--seeds") {
             const std::size_t dash = value.find('-');
             options.firstSeed = static_cast<std::uint32_t>(std::stoul(value.substr(0, dash)));
@@ -243,6 +254,16 @@ std::vector<Setup> allSetups(const Options& o) {
             }
         }
     }
+    std::vector<std::pair<bool, int>> trips;  // and for batch orders
+    for (const bool on : o.batching) {
+        if (!on) {
+            trips.push_back({false, 0});
+        } else {
+            for (const int count : o.perTrip) {
+                trips.push_back({true, count});
+            }
+        }
+    }
     std::vector<Setup> setups;
     for (std::size_t m = 0; m < o.maps.size(); ++m)
         for (const int robots : o.robots)
@@ -252,6 +273,7 @@ std::vector<Setup> allSetups(const Options& o) {
                         for (const auto& [popular, skew] : demand)
                             for (const auto& [slow, percent] : travel)
                                 for (const bool forecast : o.forecast)
+                                  for (const auto& [batching, perTrip] : trips)
                                     for (const PathfindingKind pathfinding : o.pathfinding)
                                         for (const StrategyKind strategy : o.strategies)
                                             for (std::uint32_t seed = o.firstSeed;; ++seed) {
@@ -266,6 +288,8 @@ std::vector<Setup> allSetups(const Options& o) {
                                                 s.travel = slow;
                                                 s.slowPercent = percent;
                                                 s.forecast = forecast;
+                                                s.batching = batching;
+                                                s.perTrip = perTrip;
                                                 s.robots = robots;
                                                 s.ordersPerMinute = rate;
                                                 s.seed = seed;
@@ -294,6 +318,10 @@ Config configFor(const Setup& setup, Config config) {
         config.slowStepPercent = setup.slowPercent;
     }
     config.forecasting = setup.forecast;
+    config.batching = setup.batching;
+    if (setup.batching) {
+        config.ordersPerTrip = setup.perTrip;
+    }
     return config;
 }
 

@@ -29,6 +29,8 @@ SETUP_COLUMNS = [
     "variable_travel",
     "slow_step_percent",  # empty when variable travel times are off
     "forecasting",
+    "batching",
+    "max_orders_per_trip",  # empty when batching is off
     "robots",
     "orders_per_minute",
     "minutes",
@@ -41,6 +43,8 @@ HIGHER_IS_BETTER = {
     "delivered": True,
     "mean_wait_s": False,
     "max_wait_s": False,
+    "mean_pickup_wait_s": False,
+    "orders_per_trip": True,
     "oldest_open_s": False,
     "longest_gap_s": False,
     "frozen": False,
@@ -52,6 +56,8 @@ LABELS = {
     "deliveries_per_minute": "Deliveries per minute",
     "delivered": "Orders delivered",
     "mean_wait_s": "Mean order-to-delivery time (s)",
+    "mean_pickup_wait_s": "Mean wait until pick-up (s)",
+    "orders_per_trip": "Orders per trip",
     "max_wait_s": "Longest order-to-delivery time (s)",
     "oldest_open_s": "Oldest open order at the end (s)",
     "longest_gap_s": "Longest time without a delivery (s)",
@@ -75,6 +81,8 @@ def load(*paths: str) -> pd.DataFrame:
         "variable_travel": "off",
         "slow_step_percent": "",
         "forecasting": "off",
+        "batching": "off",
+        "max_orders_per_trip": "",
     }.items():
         if column not in frame:
             frame[column] = value

@@ -21,6 +21,7 @@ constexpr Shortcut kShortcuts[] = {
     {'H', 1, "H", "Popular shelves", Action::PopularShelves, true},  // "hot"; P and S were taken
     {'V', 1, "V", "Variable travel times", Action::VariableTravel, true},
     {'F', 1, "F", "Forecasting", Action::Forecasting, true},
+    {'O', 1, "O", "Batch orders", Action::Batching, true},
     {'T', 1, "T", "Light or dark theme", Action::NextTheme, false},
     {'L', 1, "L", "Realistic look", Action::Realistic, false},  // R was taken
     {'N', 1, "N", "Day or night shift", Action::NextShift, false},

@@ -43,6 +43,8 @@ enum class EventType {
     StressTestStarted,  // value = the robot count it starts from
     StressTestMeasured,  // one round done: value = deliveries per minute with today's fleet
     StressTestDone,  // value = the robot count at the peak (its round has the deliveries)
+    BatchingSwitched,  // batch orders was switched on (value = 1) or off (0)
+    OrdersPerTripChanged,  // value = the new most orders per trip
 };
 
 struct Event {

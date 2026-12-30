@@ -10,6 +10,7 @@
 
 #include "engine/config.hpp"
 #include "engine/event_log.hpp"
+#include "engine/run_stats.hpp"
 
 namespace ff {
 
@@ -21,6 +22,8 @@ struct TimelinePoint {
     double ordersPerMinute = 0;     // orders coming in; a rush hour's extra ones don't count
     double waitSeconds = 0;         // order created to delivered, on average. NaN ("not a
                                     // number") if nothing was delivered: the line has a gap
+    double pickupWaitSeconds = 0;   // the part of that before a robot picked it up; NaN as well
+    double ordersPerTrip = 0;       // delivered per visit to a packing station; NaN as well
     int jams = 0;
     int newJams = 0;                // only since the point before this one
     double busyRobots = 0;          // with an order, on average
@@ -63,6 +66,8 @@ private:
         int created = 0;
         int delivered = 0;
         std::uint64_t waitTicks = 0;  // all delivered orders together
+        std::uint64_t pickupWaitTicks = 0;
+        int trips = 0;
         int jams = 0;
         std::uint64_t busyTicks = 0;   // one per tick for every robot with an order
         std::uint64_t robotTicks = 0;  // one per tick for every robot
@@ -70,6 +75,8 @@ private:
     void finishTicksBefore(std::uint64_t tick);
     void finishStep();
     void count(const Event& event);
+    void giveOrder(int robot);
+    void takeOrder(int robot);
 
     double ticksPerSecond_;
     std::uint64_t stepTicks_;
@@ -82,11 +89,17 @@ private:
     std::vector<TimelinePoint> points_;
     std::vector<double> rushHours_;
 
-    std::unordered_map<int, std::uint64_t> openSince_;  // order id → tick it was created
+    struct OpenOrder {
+        std::uint64_t created = 0;
+        std::uint64_t pickedUp = 0;  // the last time, if its first robot broke down
+    };
+    std::unordered_map<int, OpenOrder> open_;  // by order id
+    TripCounter trips_;
     int rushOrdersToCome_ = 0;     // the next so many OrderCreated events belong to a rush hour
     std::uint64_t nextTick_ = 0;   // the first tick that isn't final yet
     int robots_;
-    int busy_ = 0;
+    std::unordered_map<int, int> ordersOf_;  // robot id → orders it has now; several with batching
+    int busy_ = 0;                 // robots with at least one
     std::uint64_t busyTicks_ = 0;  // as in Step, for the whole run
     std::uint64_t robotTicks_ = 0;
     bool changedDuringRun_ = false;

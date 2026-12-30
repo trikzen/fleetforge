@@ -12,7 +12,7 @@ namespace ff {
 
 // Names of the settings' choices, in the order of their enums.
 inline const std::vector<std::string> kStrategyNames = {"Nearest", "Auction", "Global"};
-inline const std::vector<std::string> kPathfindingNames = {"Plain A*", "Cooperative"};
+inline const std::vector<std::string> kPathfindingNames = {"Plain A*", "Cooperative A*"};
 
 // One setting of a run, in words.
 struct SettingText {

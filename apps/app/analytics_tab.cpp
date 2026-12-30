@@ -44,7 +44,8 @@ void drawTile(Rectangle box, const Theme& theme, const std::string& name, const 
     drawText(number, {x, numberY}, TextStyle::Title, theme.text);
     const float unitY = numberY + size.y - measureText(unit, TextStyle::Body).y - 2;
     drawText(unit, {x + size.x + 8, unitY}, TextStyle::Body, theme.textMuted);
-    drawText(note, {x, box.y + box.height - kCardPadY - 16}, TextStyle::Small, theme.textMuted);
+    drawText(shortenText(note, TextStyle::Small, box.width - 2 * kCardPadX),
+             {x, box.y + box.height - kCardPadY - 16}, TextStyle::Small, theme.textMuted);
 }
 
 // What the robots without an order are doing, e.g. "3 idle, 1 charging".
@@ -69,7 +70,7 @@ std::string restOfFleet(const Simulation& sim) {
 
 void drawTiles(Rectangle row, const Theme& theme, const Simulation& sim,
                const RunTimeline& timeline) {
-    constexpr int kTiles = 5;
+    constexpr int kTiles = 7;
     const float width = (row.width - (kTiles - 1) * kCardGap) / kTiles;
     const auto tile = [&](int i) {
         return Rectangle{row.x + static_cast<float>(i) * (width + kCardGap), row.y, width, row.height};
@@ -82,17 +83,24 @@ void drawTiles(Rectangle row, const Theme& theme, const Simulation& sim,
     const std::string none = "-";
 
     drawTile(tile(0), theme, "Deliveries", started ? wholeNumber(now.deliveredPerMinute) : none,
-             "per min", started ? "orders come in at " + wholeNumber(now.ordersPerMinute) + " per min"
+             "per min", started ? "orders in: " + wholeNumber(now.ordersPerMinute) + "/min"
                                 : "just started");
     const bool anyDelivered = started && !std::isnan(now.waitSeconds);
     drawTile(tile(1), theme, "Order to delivery",
-             anyDelivered ? wholeNumber(now.waitSeconds) + " s" : none, "avg, last min",
+             anyDelivered ? wholeNumber(now.waitSeconds) + " s" : none, "avg",
              "longest so far " + wholeNumber(timeline.longestWaitSeconds()) + " s");
-    drawTile(tile(2), theme, "Robots busy", std::to_string(counters.busy),
+    // The part of the number before it that the order was still on its shelf.
+    drawTile(tile(2), theme, "Order wait time",
+             anyDelivered ? wholeNumber(now.pickupWaitSeconds) + " s" : none, "avg",
+             "until it is picked up");
+    drawTile(tile(3), theme, "Orders per trip", anyDelivered ? oneDecimal(now.ordersPerTrip) : none,
+             "avg", sim.batchingOn() ? "at most " + std::to_string(sim.ordersPerTrip())
+                                     : "batching is off");
+    drawTile(tile(4), theme, "Robots busy", std::to_string(counters.busy),
              "of " + std::to_string(sim.agents().size()), restOfFleet(sim));
-    drawTile(tile(3), theme, "Jams", started ? std::to_string(now.jams) : none, "in the last min",
+    drawTile(tile(5), theme, "Jams", started ? std::to_string(now.jams) : none, "last min",
              std::to_string(timeline.jams()) + " in the whole run");
-    drawTile(tile(4), theme, "Orders waiting", std::to_string(counters.waiting), "now",
+    drawTile(tile(6), theme, "Orders waiting", std::to_string(counters.waiting), "now",
              "most at once " + std::to_string(std::max(timeline.mostWaiting(), counters.waiting)));
 }
 

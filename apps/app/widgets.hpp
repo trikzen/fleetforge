@@ -42,11 +42,18 @@ public:
     // The key that does the same thing, in a small box, like [S].
     void keyBadge(Vector2 topRight, const std::string& key);
 
+    // A small "i" in a circle. With the mouse on it, `text` appears in a box next to it: only once
+    // drawTip() is called, at the end of the frame, so that it lies over everything else.
+    void info(Vector2 middle, const std::string& text);
+    void drawTip(Rectangle inside);  // the box stays within `inside`
+
     bool hovered(Rectangle box) const;
     bool clicked(Rectangle box) const;
     const Theme& theme() const { return *theme_; }
 
 private:
+    std::string tip_;       // the text of the "i" the mouse is on, or empty
+    Vector2 tipAt_{};       // and the middle of that "i"
     const Theme* theme_ = nullptr;  // a pointer, not a reference, so begin() can change it
     bool blocked_ = false;
     int dragging_ = -1;  // id of the slider held down, or -1

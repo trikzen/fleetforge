@@ -94,6 +94,12 @@ public:
     int slowStepPercent() const { return config_.slowStepPercent; }
     bool isSlowed(const Agent& agent) const;  // held up by a slow step this tick
 
+    // Batch orders: a robot may fetch up to `count` orders before it delivers them, all at once.
+    void setBatching(bool on);
+    bool batchingOn() const { return config_.batching; }
+    void setOrdersPerTrip(int count);
+    int ordersPerTrip() const { return config_.ordersPerTrip; }
+
     // Forecasting: idle robots wait next to the shelves expected to get the most orders.
     void setForecasting(bool on);
     bool forecastingOn() const { return config_.forecasting; }
@@ -134,6 +140,10 @@ private:
     void addRobot(std::vector<GridPos>& freeCells);
     void releaseOrder(Agent& agent);
     void assignOrders();
+
+    // Batch orders (engine/batching.cpp)
+    bool addToTrip(Agent& agent);
+    int stepsFromShelf(GridPos shelf);
 
     // Random breakdowns (engine/breakdowns.cpp)
     void updateBreakdowns();
