@@ -11,7 +11,7 @@ namespace ff {
 enum class AgentState {
     Idle,         // no order, standing still
     ToPickup,     // driving to the shelf of its order
-    ToDropOff,    // carrying its order to a packing station
+    ToDropOff,    // carrying its order, or orders, to a packing station
     ToCharger,    // battery low, driving to its charging station
     Charging,     // standing in its charging station until the battery is full
     Broken,       // disabled: stands where it broke down, in everyone's way, until repaired
@@ -21,7 +21,9 @@ enum class AgentState {
 struct Agent {
     int id = 0;
     AgentState state = AgentState::Idle;
-    int orderId = -1;          // the order it is handling, or -1 for none
+    int orderId = -1;          // the order it is handling, or -1 for none. With several on board
+                               // (batching): the one it is fetching, or else the first it picked up
+    std::vector<int> onBoard;  // ids of the orders it carries, first picked up first
     int battery = 0;           // steps it can still drive; only counts with batteries on
     std::uint64_t repairAt = 0;  // broken: repaired at this tick
     GridPos charger;           // ToCharger and Charging: the station it has claimed
@@ -37,7 +39,8 @@ struct Agent {
     std::vector<GridPos> path;  // the route ahead; path[0] is where it is now
     std::size_t nextStep = 0;   // index in path of the next cell to drive to
 
-    bool isCarrying() const { return state == AgentState::ToDropOff; }
+    // Also on its way to another shelf, with an order on board already.
+    bool isCarrying() const { return state == AgentState::ToDropOff || !onBoard.empty(); }
 };
 
 // The cells of broken robots. Unlike other robots they won't move out of the way, so routes

@@ -43,12 +43,16 @@ int Card::choice(const std::string& label, const std::vector<std::string>& names
     return measuring_ ? current : w_.choice(box, names, current);
 }
 
-bool Card::toggle(const std::string& label, bool on) {
+bool Card::toggle(const std::string& label, bool on, const std::string& info) {
     constexpr float kHeight = 26;
     constexpr float kSwitchWidth = 44;
     const Rectangle box{x_ + width_ - kSwitchWidth, y_ + 2, kSwitchWidth, kHeight - 4};
     if (!measuring_) {
         drawMiddle(label, x_, y_ + kHeight / 2, TextStyle::Body, w_.theme().text);
+        if (!info.empty()) {
+            constexpr float kInfoGap = 16;  // to the middle of the "i"
+            w_.info({x_ + measureText(label, TextStyle::Body).x + kInfoGap, y_ + kHeight / 2}, info);
+        }
         on = w_.toggle(box, on);
     }
     y_ += kHeight + kRowGap;
@@ -61,11 +65,14 @@ double Card::subSlider(const std::string& label, const std::string& value, int i
     constexpr float kLabelWidth = 72;
     constexpr float kValueWidth = 60;
     const float left = x_ + kIndent;
-    const Rectangle box{left + kLabelWidth, y_ + 2,
-                        width_ - kIndent - kLabelWidth - kValueWidth, kHeight - 4};
+    const bool under = measureText(label, TextStyle::Body).x > kLabelWidth;
+    const float height = under ? 2 * kHeight : kHeight;
+    const Rectangle box = under ? Rectangle{left + 8, y_ + kHeight + 2, width_ - kIndent - 16, kHeight - 4}
+                                : Rectangle{left + kLabelWidth, y_ + 2,
+                                            width_ - kIndent - kLabelWidth - kValueWidth, kHeight - 4};
     if (!measuring_) {
         const Theme& t = w_.theme();
-        DrawRectangleRec({x_ + 2, y_ - 4, 2, kHeight + 8}, t.line);
+        DrawRectangleRec({x_ + 2, y_ - 4, 2, height + 8}, t.line);
         const Color colour = parentOn ? t.textMuted : Fade(t.textMuted, 0.5f);
         drawMiddle(label, left, y_ + kHeight / 2, TextStyle::Body, colour);
         const Vector2 size = measureText(value, TextStyle::Strong);
@@ -73,7 +80,7 @@ double Card::subSlider(const std::string& label, const std::string& value, int i
                    parentOn ? t.text : colour);
         current = w_.slider(id, box, current, min, max);
     }
-    y_ += kHeight + kRowGap;
+    y_ += height + kRowGap;
     return current;
 }
 
@@ -131,10 +138,14 @@ bool Card::button(const std::string& text, void (*icon)(Vector2 at, Color colour
 }
 
 void Card::hint(const std::string& text) {
-    if (!measuring_) {
-        drawText(text, {x_, y_ - kRowGap / 2}, TextStyle::Small, w_.theme().textMuted);
+    constexpr float kLine = 16;
+    for (const std::string& line : wrapText(text, TextStyle::Small, width_)) {
+        if (!measuring_) {
+            drawText(line, {x_, y_ - kRowGap / 2}, TextStyle::Small, w_.theme().textMuted);
+        }
+        y_ += kLine;
     }
-    y_ += 16 + kRowGap / 2;
+    y_ += kRowGap / 2;
 }
 
 Rectangle Card::reserve(float height) {

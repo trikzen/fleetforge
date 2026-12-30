@@ -12,7 +12,7 @@ namespace ff {
 
 // Names of the settings' choices, in the order of their enums.
 inline const std::vector<std::string> kStrategyNames = {"Nearest", "Auction", "Global"};
-inline const std::vector<std::string> kPathfindingNames = {"Plain A*", "Cooperative"};
+inline const std::vector<std::string> kPathfindingNames = {"Plain A*", "Cooperative A*"};
 
 // One setting of a run, in words.
 struct SettingText {
@@ -69,6 +69,7 @@ public:
     // The ticked runs in the order they were ticked: the first is the baseline. The pointers are
     // good until a run is added or removed.
     std::vector<const SavedRun*> shown() const;
+    const std::vector<int>& shownIds() const { return shownIds_; }  // the same, as ids
 
 private:
     SavedRun* find(int id);

@@ -258,17 +258,22 @@ void Simulation::breakRandomRobot() {
     }
 }
 
-// Takes the robot off its order, if it has one. The order waits at its shelf again, even if
-// it was already on board: a replacement item gets picked by another robot.
+// Takes the robot off its order, if it has one, and off all others on board. They wait at their
+// shelves again, even if they were already on board: a replacement item gets picked by another robot.
 void Simulation::releaseOrder(Agent& agent) {
-    if (agent.orderId != -1) {
-        Order& order = orderById(agent.orderId);
+    std::vector<int> ids = agent.onBoard;
+    if (agent.state == AgentState::ToPickup) {
+        ids.push_back(agent.orderId);  // still at its shelf, so not on board
+    }
+    for (const int id : ids) {
+        Order& order = orderById(id);
         order.status = OrderStatus::Waiting;
         order.agentId = -1;
         record(EventType::OrderReleased, &agent, order.id, order.shelf);
     }
     agent.state = AgentState::Idle;
     agent.orderId = -1;
+    agent.onBoard.clear();
     agent.parking = false;
     agent.path.clear();
     agent.nextStep = 0;
@@ -396,7 +401,12 @@ std::vector<TimedPath> Simulation::planFleet() {
         const int group = agent.isCarrying() || agent.state == AgentState::ToCharger ? 0
                           : isGoingSomewhere(agent) && !agent.parking                ? 1
                                                                                      : 2;
-        return std::tuple(group, agent.orderId, agent.id);  // compared left to right
+        // On a trip with several orders the oldest one counts, not the one it is fetching now.
+        const int oldest =
+            agent.onBoard.empty()
+                ? agent.orderId
+                : std::min(agent.orderId, *std::min_element(agent.onBoard.begin(), agent.onBoard.end()));
+        return std::tuple(group, oldest, agent.id);  // compared left to right
     };
     std::sort(order.begin(), order.end(), [&](int a, int b) { return rank(a) < rank(b); });
 
@@ -450,21 +460,26 @@ void Simulation::recordJams() {
 }
 
 void Simulation::handleArrival(Agent& agent) {
-    Order& order = orderById(agent.orderId);
-
     if (agent.state == AgentState::ToPickup) {
+        Order& order = orderById(agent.orderId);
         order.status = OrderStatus::PickedUp;
-        agent.state = AgentState::ToDropOff;
+        agent.onBoard.push_back(order.id);
         record(EventType::PickedUp, &agent, order.id, agent.current);
+        if (!addToTrip(agent)) {  // batching: one more shelf first?
+            agent.state = AgentState::ToDropOff;
+            agent.orderId = agent.onBoard.front();
+        }
         planOwnRoute(agent);
         return;
     }
 
-    // Arrived at a packing station: the order is done.
-    const int id = order.id;
-    record(EventType::Delivered, &agent, id, agent.current);
-    std::erase_if(orders_, [id](const Order& o) { return o.id == id; });
-    ++ordersDelivered_;
+    // Arrived at a packing station: everything on board is done.
+    for (const int id : agent.onBoard) {
+        record(EventType::Delivered, &agent, id, agent.current);
+        std::erase_if(orders_, [id](const Order& o) { return o.id == id; });
+        ++ordersDelivered_;
+    }
+    agent.onBoard.clear();
     agent.state = AgentState::Idle;
     agent.orderId = -1;
     planOwnRoute(agent);  // no job, so no route

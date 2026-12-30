@@ -1,5 +1,7 @@
 #include "render/text.hpp"
 
+#include <sstream>
+#include <vector>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -113,6 +115,21 @@ std::string shortenText(const std::string& text, TextStyle style, float width) {
         shown = text.substr(0, --letters) + "..";
     }
     return shown;
+}
+
+std::vector<std::string> wrapText(const std::string& text, TextStyle style, float width) {
+    std::vector<std::string> lines(1);
+    std::istringstream words(text);
+    std::string word;
+    while (words >> word) {  // reads up to the next space
+        const std::string longer = lines.back().empty() ? word : lines.back() + " " + word;
+        if (lines.back().empty() || measureText(longer, style).x <= width) {
+            lines.back() = longer;
+        } else {
+            lines.push_back(word);
+        }
+    }
+    return lines;
 }
 
 }  // namespace ff

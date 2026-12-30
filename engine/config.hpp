@@ -54,6 +54,9 @@ struct Config {
                                    // finish an order across the whole map and reach a station.
     int crawlTicks = 4;            // a robot that ran empty only moves once every 4 ticks
     int chargePerTick = 3;         // steps gained per tick of charging
+    // Batch orders (v1.7)
+    bool batching = false;         // robots fetch several orders per trip; O key switches
+    int ordersPerTrip = 3;         // at most this many, with batching on
     // Popular shelves (v1.3)
     bool popularShelves = false;   // a few shelves get most orders; H key switches
     double shelfSkew = 1.0;        // 0 = every shelf as likely; higher = more lopsided
@@ -89,8 +92,7 @@ struct Config {
     double timelineWindowSeconds = 60;  // and each point covers this long: the last minute
     double recentMinutes = 5;           // what "Last 5 min" on the Analytics tab shows
     double runCardMinutes = 20;         // simulated minutes for the Run button there
-    int manySeeds = 10;                 // and how many seeds its Run 10 seeds button runs,
-    int exportSeeds = 30;               // and its Export CSV button
+    int manySeeds = 10;                 // and how many seeds its Run 10 seeds button runs
     int maxSavedRuns = 8;               // run cards kept at once: as many as fit in the list
     double frozenAfterSeconds = 300;  // no delivery this long at the end, orders waiting: frozen
 
@@ -108,6 +110,8 @@ struct Config {
     int maxRobots = 30;            // top of the robots slider
     int maxOrdersPerMinute = 300;  // top of the order rate slider
     int orderRateStep = 5;         // the order rate slider moves in steps of this
+    int minOrdersPerTrip = 2;      // the orders per trip slider: 1 would be the same as batching off
+    int maxOrdersPerTrip = 4;
     int maxRepairSeconds = 120;    // top of the repair time slider (it starts at 5 s)
     int repairSecondsStep = 5;
     int maxBreakdownsPerHour = 120;  // top of the breakdown slider: per robot, per hour of driving

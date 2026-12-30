@@ -92,6 +92,8 @@ inline Config testConfig() {
     config.variableTravel = false;
     config.slowStepPercent = 10;
     config.slowStepTicks = 2;
+    config.batching = false;
+    config.ordersPerTrip = 3;
     config.forecasting = false;
     config.forecastWindowSeconds = 30;
     config.forecastProcessNoise = 0.05;
@@ -109,7 +111,6 @@ inline Config testConfig() {
     config.timelineWindowSeconds = 60;
     config.recentMinutes = 5;
     config.manySeeds = 10;
-    config.exportSeeds = 30;
     config.maxSavedRuns = 8;
     config.frozenAfterSeconds = 300;
     return config;

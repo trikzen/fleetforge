@@ -41,6 +41,8 @@ struct Settings {
     bool variableTravel = false;
     int slowStepPercent = 0;
     bool forecasting = false;
+    bool batching = false;
+    int ordersPerTrip = 0;
     BatteryBars batteryBars = BatteryBars::LowOrCharging;
     int mapIndex = 0;    // index in Config::maps
     std::uint32_t seed = 0;  // changing it, like the map, starts a fresh run

@@ -81,6 +81,8 @@ void RunTimeline::finishStep() {
         sum.created += step.created;
         sum.delivered += step.delivered;
         sum.waitTicks += step.waitTicks;
+        sum.pickupWaitTicks += step.pickupWaitTicks;
+        sum.trips += step.trips;
         sum.jams += step.jams;
         sum.busyTicks += step.busyTicks;
         sum.robotTicks += step.robotTicks;
@@ -92,9 +94,15 @@ void RunTimeline::finishStep() {
     point.minute = static_cast<double>(stepEnd_) / ticksPerSecond_ / 60.0;
     point.deliveredPerMinute = sum.delivered / windowMinutes;
     point.ordersPerMinute = sum.created / windowMinutes;
-    point.waitSeconds =
-        sum.delivered > 0 ? static_cast<double>(sum.waitTicks) / ticksPerSecond_ / sum.delivered
-                          : std::numeric_limits<double>::quiet_NaN();
+    constexpr double kNone = std::numeric_limits<double>::quiet_NaN();
+    const auto perOrder = [&](std::uint64_t ticks) {
+        return sum.delivered > 0 ? static_cast<double>(ticks) / ticksPerSecond_ / sum.delivered
+                                 : kNone;
+    };
+    point.waitSeconds = perOrder(sum.waitTicks);
+    point.pickupWaitSeconds = perOrder(sum.pickupWaitTicks);
+    point.ordersPerTrip =
+        sum.trips > 0 ? static_cast<double>(sum.delivered) / sum.trips : kNone;
     point.jams = sum.jams;
     point.newJams = newJams;
     point.busyRobots = static_cast<double>(sum.busyTicks) / windowTicks;
@@ -106,6 +114,15 @@ void RunTimeline::finishStep() {
     stepEnd_ += stepTicks_;
 }
 
+// A robot is busy as long as it has an order, however many.
+void RunTimeline::giveOrder(int robot) {
+    busy_ += ++ordersOf_[robot] == 1 ? 1 : 0;
+}
+
+void RunTimeline::takeOrder(int robot) {
+    busy_ -= --ordersOf_[robot] == 0 ? 1 : 0;
+}
+
 void RunTimeline::count(const Event& event) {
     switch (event.type) {
         case EventType::RushHour:
@@ -113,7 +130,7 @@ void RunTimeline::count(const Event& event) {
             rushHours_.push_back(static_cast<double>(event.tick) / ticksPerSecond_ / 60.0);
             break;
         case EventType::OrderCreated:
-            openSince_[event.orderId] = event.tick;
+            open_[event.orderId] = {event.tick, event.tick};
             ++waiting_;
             ++shelfOrders_[{event.where.x, event.where.y}];
             recentOrders_.emplace_back(event.tick, event.where);
@@ -125,11 +142,14 @@ void RunTimeline::count(const Event& event) {
             break;
         case EventType::OrderAssigned:
             --waiting_;
-            ++busy_;
+            giveOrder(event.agentId);
+            break;
+        case EventType::PickedUp:
+            open_[event.orderId].pickedUp = event.tick;
             break;
         case EventType::OrderReleased:
             ++waiting_;
-            --busy_;
+            takeOrder(event.agentId);
             break;
         case EventType::RobotAdded:
         case EventType::RobotRemoved:
@@ -151,16 +171,20 @@ void RunTimeline::count(const Event& event) {
         case EventType::TravelTimesSwitched:
         case EventType::SlowStepChanged:
         case EventType::ForecastingSwitched:
+        case EventType::BatchingSwitched:
+        case EventType::OrdersPerTripChanged:
             changedDuringRun_ |= event.tick > 0;
             break;
         case EventType::Delivered: {
-            const auto it = openSince_.find(event.orderId);
-            if (it == openSince_.end()) {
+            const auto it = open_.find(event.orderId);
+            if (it == open_.end()) {
                 break;  // can't happen; ignored rather than counted wrong
             }
-            const std::uint64_t wait = event.tick - it->second;
-            openSince_.erase(it);
-            --busy_;
+            const std::uint64_t wait = event.tick - it->second.created;
+            current_.pickupWaitTicks += it->second.pickedUp - it->second.created;
+            open_.erase(it);
+            takeOrder(event.agentId);
+            current_.trips += trips_.countDelivery(event) ? 1 : 0;
             ++current_.delivered;
             current_.waitTicks += wait;
             longestWaitTicks_ = std::max(longestWaitTicks_, wait);

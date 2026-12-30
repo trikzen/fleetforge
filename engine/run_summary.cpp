@@ -35,6 +35,8 @@ RunStats averageStats(const std::vector<RunStats>& runs) {
     mean.delivered = rounded(average(runs, &RunStats::delivered));
     mean.deliveriesPerMinute = average(runs, &RunStats::deliveriesPerMinute);
     mean.meanWaitSeconds = average(runs, &RunStats::meanWaitSeconds);
+    mean.meanPickupWaitSeconds = average(runs, &RunStats::meanPickupWaitSeconds);
+    mean.ordersPerTrip = average(runs, &RunStats::ordersPerTrip);
     mean.maxWaitSeconds = average(runs, &RunStats::maxWaitSeconds);
     mean.oldestOpenSeconds = average(runs, &RunStats::oldestOpenSeconds);
     mean.longestGapSeconds = average(runs, &RunStats::longestGapSeconds);
@@ -48,6 +50,8 @@ TimelinePoint averagePoint(const std::vector<TimelinePoint>& points) {
     mean.deliveredPerMinute = average(points, &TimelinePoint::deliveredPerMinute);
     mean.ordersPerMinute = average(points, &TimelinePoint::ordersPerMinute);
     mean.waitSeconds = average(points, &TimelinePoint::waitSeconds);
+    mean.pickupWaitSeconds = average(points, &TimelinePoint::pickupWaitSeconds);
+    mean.ordersPerTrip = average(points, &TimelinePoint::ordersPerTrip);
     mean.jams = rounded(average(points, &TimelinePoint::jams));
     mean.newJams = rounded(average(points, &TimelinePoint::newJams));
     mean.busyRobots = average(points, &TimelinePoint::busyRobots);

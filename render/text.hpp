@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 #include "raylib.h"
 
@@ -42,5 +43,7 @@ float realPixel();
 Vector2 onPixel(Vector2 at);
 // The text itself if it fits in `width`, or else its beginning and "..".
 std::string shortenText(const std::string& text, TextStyle style, float width);
+// The text cut into lines of at most `width`, between words.
+std::vector<std::string> wrapText(const std::string& text, TextStyle style, float width);
 
 }  // namespace ff

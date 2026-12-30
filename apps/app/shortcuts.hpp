@@ -17,6 +17,7 @@ enum class Action {
     PopularShelves,
     VariableTravel,
     Forecasting,
+    Batching,
     NextTheme,
     Realistic,
     NextShift,

@@ -97,7 +97,7 @@ TEST(SavedRuns, ComparesTheSettings) {
     saved.add(card(StrategyKind::Auction));
     Comparison c = compareRuns(saved.shown());
     EXPECT_EQ(c.different, "Strategy");
-    EXPECT_EQ(c.same, "Big warehouse, 10 robots, Cooperative, 20 orders per min, seed 42, 20 min");
+    EXPECT_EQ(c.same, "Big warehouse, 10 robots, Cooperative A*, 20 orders per min, seed 42, 20 min");
     EXPECT_TRUE(c.notes.empty());
 
     RunSummary other = card(StrategyKind::Auction, 10, 7);

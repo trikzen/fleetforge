@@ -1,6 +1,7 @@
 #include "apps/app/widgets.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 #include "render/screen_scale.hpp"
 #include "render/text.hpp"
@@ -24,6 +25,7 @@ void drawCentred(const std::string& text, Rectangle box, TextStyle style, Color 
 void Widgets::begin(const Theme& theme, bool blocked) {
     theme_ = &theme;
     blocked_ = blocked;
+    tip_.clear();
     if (!IsMouseButtonDown(MOUSE_BUTTON_LEFT)) {
         dragging_ = -1;  // let go: no slider follows the mouse any more
     }
@@ -182,6 +184,52 @@ bool Widgets::textBox(int id, Rectangle box, const std::string& label, std::stri
         DrawRectangleRec({textX + size.x + 2, middle - 8, 2, 16}, theme_->text);
     }
     return done;
+}
+
+void Widgets::info(Vector2 middle, const std::string& text) {
+    constexpr float kRadius = 7.5f;
+    constexpr float kReach = 11;  // a bit more than the circle, so it is easy to hit
+    const bool over = hovered({middle.x - kReach, middle.y - kReach, 2 * kReach, 2 * kReach});
+    const Color colour = over ? theme_->accent : theme_->textMuted;
+    DrawRing(middle, kRadius - 1.3f, kRadius, 0, 360, 32, colour);
+    // Drawn, not a letter: at this size a letter never sits exactly in the middle.
+    DrawRectangleRec({middle.x - 0.8f, middle.y - 1.2f, 1.6f, 4.8f}, colour);
+    DrawRectangleRec({middle.x - 0.8f, middle.y - 3.8f, 1.6f, 1.6f}, colour);
+    if (over) {
+        tip_ = text;
+        tipAt_ = middle;
+    }
+}
+
+void Widgets::drawTip(Rectangle inside) {
+    if (tip_.empty()) {
+        return;
+    }
+    constexpr float kTextWidth = 260;
+    constexpr float kPad = 10;
+    constexpr float kLine = 18;
+    constexpr float kAway = 14;  // from the middle of the "i"
+    const std::vector<std::string> lines = wrapText(tip_, TextStyle::Small, kTextWidth);
+    float width = 0;
+    for (const std::string& line : lines) {
+        width = std::max(width, measureText(line, TextStyle::Small).x);
+    }
+    Rectangle box{0, 0, width + 2 * kPad, kLine * static_cast<float>(lines.size()) + 2 * kPad - 2};
+    // Under the "i", or over it if there is no room.
+    box.x = std::round(std::clamp(tipAt_.x - box.width / 2, inside.x + 4,
+                                  inside.x + inside.width - box.width - 4));
+    box.y = std::round(tipAt_.y + kAway + box.height <= inside.y + inside.height
+                           ? tipAt_.y + kAway
+                           : tipAt_.y - kAway - box.height);
+    DrawRectangleRounded({box.x - 2, box.y, box.width + 4, box.height + 4}, 0.12f, kSegments,
+                         Fade(BLACK, 0.12f));
+    DrawRectangleRounded(box, 0.12f, kSegments, theme_->control);
+    DrawRectangleRoundedLinesEx(box, 0.12f, kSegments, 1, theme_->line);
+    float y = box.y + kPad;
+    for (const std::string& line : lines) {
+        drawText(line, {box.x + kPad, y}, TextStyle::Small, theme_->text);
+        y += kLine;
+    }
 }
 
 void Widgets::keyBadge(Vector2 topRight, const std::string& key) {

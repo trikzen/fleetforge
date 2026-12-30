@@ -61,6 +61,8 @@ std::vector<SettingText> settingsOf(const RunSummary& run) {
                "popular shelves"),
         toggle("Travel times", c.variableTravel, "slow steps " + slow, "slow steps"),
         toggle("Forecasting", c.forecasting, "forecasting", "forecasting"),
+        toggle("Batch orders", c.batching,
+               "batching (max " + std::to_string(c.ordersPerTrip) + " per trip)", "batching"),
         toggle("Rush hours", !run.rushHours.empty(), rushes + "x rush hour", "rush hour"),
         {"Seed", seed, seedInName, true},
         {"Length", length, "", true},
