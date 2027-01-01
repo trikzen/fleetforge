@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-<h3 align="center"><a href="https://trikzen.github.io/fleetforge/">▶ Try the live demo in your browser</a></h3>
+<h3 align="center"><a href="https://trikzen.github.io/fleetforge/">▶ Try fleetforge in your browser</a></h3>
 
 <p align="center">
   A warehouse robot fleet simulator, written in C++20.<br>
