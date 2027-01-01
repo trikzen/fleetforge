@@ -150,6 +150,70 @@ python3 -m venv .venv && .venv/bin/pip install -r analysis/requirements.txt
 
 </details>
 
+## Project structure
+
+<details>
+<summary><b>Folders and files</b></summary>
+
+```text
+fleetforge/
+├── engine/                     the simulation itself, with no graphics code
+│   ├── simulation.cpp          one step: orders, assignment, moves, batteries
+│   ├── pathfinding.cpp         A*
+│   ├── fleet_planner.cpp       cooperative A* and PIBT
+│   ├── min_cost_matching.cpp   the Hungarian algorithm
+│   ├── batching.cpp            several orders per trip
+│   └── strategies/             nearest robot, auction, global auction
+├── estimation/                 the Kalman filter
+├── loaders/                    turns a .txt file into a map
+├── maps/                       the three built-in warehouses
+├── render/                     2D drawing, and 3D in render/3d/
+├── editor/                     the map editor: logic, screens and its tests
+├── apps/
+│   ├── app/                    the app: control panel, charts, compare page
+│   └── batch/                  the command-line tool for many runs
+├── analysis/                   Python statistics and graphs
+├── tests/                      GoogleTest tests
+├── web/                        the page around the browser version
+├── assets/                     fonts and shaders
+└── docs/                       images for this README and the dev log
+```
+
+</details>
+
+## Limitations
+
+- **Simple driving:** robots don't speed up, brake or take time to turn.
+- **Instant picking and packing:** real robots and packers need time for both.
+- **All orders are the same:** they have no size, weight or deadline.
+- **Good routes, not perfect ones:** cooperative A\* plans robots one after another, so it can miss the best plan for the whole fleet.
+- **Crowds can still freeze with plain A\*:** that is why cooperative A\* is the default.
+
+## Future plans
+
+- **Drones (v2.0), the big one:** a second scenario, where drones deliver across a city. They deal with wind, limited battery and noisy GPS, which a Kalman filter cleans up.
+- **Conflict-Based Search:** a third way to plan routes, to see how close cooperative A\* gets to the best possible answer.
+- **Order sizes, weights and deadlines:** a robot takes many small orders or a few big ones, and late orders count against a strategy.
+- **Picking and packing time:** so strategies also have to deal with busy packing stations.
+- **Layout optimizer:** try thousands of shelf layouts and show which one delivers the most.
+
+## Changelog
+
+| Version | What changed |
+| --- | --- |
+| **v1.7** | Robots can carry several orders per trip, and the runs you compare can be exported to CSV |
+| **v1.6** | Realistic warehouse in 2D and 3D, with day and night and a camera that follows a robot |
+| **v1.5** | Map editor to draw your own warehouse, and a welcome screen |
+| **v1.4** | Live charts, and saved runs to compare side by side |
+| **v1.3** | Batch mode and paired statistics, slow steps, and demand forecasting |
+| **v1.2** | Cooperative A\*, the global auction, batteries and random breakdowns |
+| **v1.1** | Control panel, light and dark themes, and three maps |
+| **v1.0** | Nearest robot against auction, and the first browser build |
+| **v0.4** | Event log, and right-of-way rules that end the first deadlocks |
+| **v0.3** | Orders, and a fleet of 10 robots to deliver them |
+| **v0.2** | One robot finds its way with A\* |
+| **v0.1** | A warehouse loaded from a text file |
+
 ---
 
 FleetForge grew out of [PathForge](https://github.com/trikzen/pathforge), my earlier path-planning simulator for a single robot.
